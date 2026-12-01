@@ -26,7 +26,8 @@ export function ProductToolsMenu({ canUseWorkbook, onOpen }: { canUseWorkbook: b
         Import / export <ChevronDown className={`size-4 transition-transform ${isOpen ? "rotate-180" : ""}`} />
       </Button>
       {isOpen && (
-        <ul role="menu" className="animate-enter absolute top-full right-0 z-30 mt-2 w-80 rounded-3xl bg-white/90 p-2 shadow-2xl ring-1 ring-black/5 backdrop-blur-2xl">
+        // On a phone the button sits on the left, so the menu opens from its left edge and never leaves the screen.
+        <ul role="menu" className="animate-enter absolute top-full left-0 z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-3xl bg-white p-2 shadow-2xl ring-1 ring-black/5 md:right-0 md:left-auto">
           {TOOLS.filter((tool) => canUseWorkbook || !tool.needsWorkbook).map((tool) => (
             <li key={tool.id}>
               <button
