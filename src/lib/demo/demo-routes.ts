@@ -264,7 +264,8 @@ const BUYER_ROUTES: [string, RegExp, Handler][] = [
     changeDeal(deal, { opted_out_at: nowIso(), ai_enabled: false, ai_paused_reason: "opt_out", next_action_at: null }, `Buyer asked to stop: “${body.words}”`);
     return json(deal);
   })],
-  ["GET", /^\/v1\/orders$/, () => json({ items: getState().orders.filter((order) => canSee(dealById(order.deal_id))), next_cursor: null })],
+  // `status` filters the list, as on the backend (GET /v1/orders?status=…).
+  ["GET", /^\/v1\/orders$/, (_, __, query) => json({ items: getState().orders.filter((order) => canSee(dealById(order.deal_id)) && (!query.get("status") || order.status === query.get("status"))), next_cursor: null })],
   ["PATCH", /^\/v1\/deals\/orders\/([^/]+)$/, ([id], body) => {
     const order = getState().orders.find((item) => item.id === id);
     if (!order) return problem(404, "Order not found");

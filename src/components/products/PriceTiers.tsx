@@ -35,9 +35,10 @@ function TierInputs({ draft, isNew, onChange }: { draft: TierDraft; isNew: boole
       <td className="px-1 py-1.5">{field("minQty", "From qty")}</td>
       <td className="px-1 py-1.5">{field("maxQty", "To qty")}</td>
       <td className="px-1 py-1.5">{field("listPrice", "List price")}</td>
-      <td className="space-y-1.5 px-1 py-1.5">
-        {field("minPrice", "Minimum")}
-        {isNew && <DatePicker value={draft.validFrom} onChange={(event) => onChange({ ...draft, validFrom: event.target.value })} aria-label="Valid from (empty = now)" title="Valid from (empty = now)" />}
+      <td className="px-1 py-1.5">{field("minPrice", "Minimum")}</td>
+      {/* Only a new tier takes a start date (PriceTierIn.valid_from; empty = now); an edited tier keeps its own. */}
+      <td className="px-1 py-1.5">
+        {isNew ? <DatePicker value={draft.validFrom} onChange={(event) => onChange({ ...draft, validFrom: event.target.value })} aria-label="Valid from (empty = now)" title="Valid from (empty = now)" /> : <span className="px-2 text-neutral-400">—</span>}
       </td>
     </>
   );
@@ -84,7 +85,8 @@ export function PriceTiers({ product, canEdit }: { product: Product; canEdit: bo
             <th className="px-2 py-2 font-medium">To qty</th>
             <th className="px-2 py-2 font-medium">List price</th>
             <th className="px-2 py-2 font-medium">Minimum</th>
-            <th className="w-40 px-2 py-2" />
+            <th className="px-2 py-2 font-medium">Valid from</th>
+            <th className="w-28 px-2 py-2" />
           </tr>
         </thead>
         <tbody className="divide-y divide-dashed divide-neutral-200">
@@ -99,13 +101,12 @@ export function PriceTiers({ product, canEdit }: { product: Product; canEdit: bo
                 <td className="px-2 py-2.5 tabular-nums">{formatCount(tier.min_qty)}</td>
                 <td className="px-2 py-2.5 tabular-nums">{tier.max_qty ? formatCount(tier.max_qty) : "and up"}</td>
                 <td className="px-2 py-2.5 font-medium tabular-nums">{formatMoney(tier.list_price, tier.currency)}</td>
-                <td className="px-2 py-2.5 tabular-nums">
-                  {tier.min_price ? formatMoney(tier.min_price, tier.currency) : "—"}
-                  <span className="block text-xs text-neutral-400">from {formatDate(tier.valid_from)}</span>
-                </td>
+                <td className="px-2 py-2.5 tabular-nums">{tier.min_price ? formatMoney(tier.min_price, tier.currency) : "—"}</td>
+                {/* The whole tier's start date, not just the minimum's. */}
+                <td className="px-2 py-2.5 text-neutral-500">{formatDate(tier.valid_from)}</td>
                 <td className="px-2 py-2.5 text-right">
                   {canEdit && (
-                    <span className="opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                    <span className="whitespace-nowrap">
                       <button onClick={() => startEdit(tier.id, draftOf(tier))} aria-label="Edit tier" className="press rounded-full p-2 hover:bg-black/5">
                         <Pencil className="size-3.5" />
                       </button>

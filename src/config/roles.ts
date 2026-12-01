@@ -23,6 +23,7 @@ export type Permission =
   | "TAKE_OVER_DEALS"
   | "CONFIRM_PAYMENT"
   | "UPDATE_ORDERS"
+  | "CANCEL_ORDERS"
   | "EDIT_PRODUCTS"
   | "EDIT_PRICES"
   | "SET_STOCK"
@@ -51,7 +52,11 @@ const PERMISSIONS: Record<Permission, Role[]> = {
   TAKE_OVER_DEALS: ["md"],
   // Payment and WON are human, MFA steps (§15): not for admin.
   CONFIRM_PAYMENT: ["sales", "manager", "md"],
-  UPDATE_ORDERS: ["manager", "md"],
+  // PATCH /v1/deals/orders/{id} "Who: sales, manager, md": the deal's salesperson updates their own orders (the
+  // backend only lists and allows a salesperson's own deals' orders).
+  UPDATE_ORDERS: ["sales", "manager", "md"],
+  // "cancelling an order is not in the SRS's salesperson list, so it stays with the manager / MD".
+  CANCEL_ORDERS: ["manager", "md"],
   // D22: the CRM-owned product fields; price tiers and the Excel import also allow admin.
   EDIT_PRODUCTS: ["manager", "md"],
   EDIT_PRICES: ["manager", "admin", "md"],

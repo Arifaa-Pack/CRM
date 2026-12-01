@@ -1,22 +1,45 @@
 "use client";
 
-import { X } from "lucide-react";
-import { useState } from "react";
+import { Pencil, X } from "lucide-react";
+import { type ReactNode, useRef, useState } from "react";
 import { can } from "@/config/roles";
 import { type Product, type ProductEdit, editProduct, setWebsiteLink, useProductHistory, useWebsiteVariants } from "@/lib/api/catalogue";
-import { formatDateTime, humanize } from "@/lib/format";
+import { formatCount, formatDateTime, humanize } from "@/lib/format";
+import { useDismiss } from "@/hooks/useDismiss";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
 import { TextInput } from "@/components/forms";
 import { ChangeHistory } from "@/components/products/ChangeHistory";
 import { PriceTiers } from "@/components/products/PriceTiers";
-import { Button, DetailList } from "@/components/ui";
+import { Button, DetailList, SegmentedControl } from "@/components/ui";
+
+const TABS = [
+  { id: "quoting", label: "Quoting" },
+  { id: "prices", label: "Prices" },
+  { id: "website", label: "Website" },
+  { id: "changes", label: "Changes" },
+] as const;
+
+type Tab = (typeof TABS)[number]["id"];
 
 const toNumber = (value: string) => (value.trim() === "" ? null : Number(value));
 
-/** D22: the fields the CRM owns. The manager edits them; everyone else reads them. */
+/** The product opens beside the list (never off-screen above it); a click outside or Escape closes it. */
+export function ProductDrawer({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDismiss(panelRef, true, onClose);
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/20 backdrop-blur-[2px]">
+      <div ref={panelRef} role="dialog" aria-label="Product" className="animate-enter scroll-thin h-full w-full max-w-2xl overflow-y-auto bg-neutral-50 p-5 shadow-2xl md:rounded-l-[2rem] md:p-7">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** D22: the fields the CRM owns. Shown as values; the manager / MD changes them with Edit → Save. */
 function CrmFields({ product, canEdit }: { product: Product; canEdit: boolean }) {
-  const [form, setForm] = useState({
+  const initial = {
     moq: product.moq?.toString() ?? "",
     carton_qty: product.carton_qty?.toString() ?? "",
     unit: product.unit,
@@ -24,24 +47,34 @@ function CrmFields({ product, canEdit }: { product: Product; canEdit: boolean })
     lead_max: product.default_lead_days_max?.toString() ?? "",
     is_quotable: product.is_quotable,
     is_active: product.is_active,
-  });
+  };
+  const [form, setForm] = useState(initial);
+  const [isEditing, setIsEditing] = useState(false);
   const update = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
+  const isChanged = JSON.stringify(form) !== JSON.stringify(initial);
 
-  if (!canEdit) {
+  if (!isEditing) {
     return (
-      <DetailList
-        items={[
-          ["MOQ", product.moq?.toLocaleString()],
-          ["Carton", product.carton_qty && `${product.carton_qty} ${product.unit}`],
-          ["Delivery", product.default_lead_days_min !== null && `${product.default_lead_days_min}–${product.default_lead_days_max} days`],
-          ["Quotable", product.is_quotable ? "Yes" : "No"],
-          ["Active", product.is_active ? "Yes" : "No"],
-        ]}
-      />
+      <div className="space-y-4">
+        <DetailList
+          items={[
+            ["MOQ", product.moq?.toLocaleString()],
+            ["Carton", product.carton_qty && `${product.carton_qty} ${product.unit}`],
+            ["Delivery", product.default_lead_days_min !== null && `${product.default_lead_days_min}–${product.default_lead_days_max} days`],
+            ["Quotable", product.is_quotable ? "Yes" : "No"],
+            ["Active", product.is_active ? "Yes" : "No"],
+          ]}
+        />
+        {canEdit && (
+          <Button variant="secondary" onClick={() => (setForm(initial), setIsEditing(true))}>
+            <Pencil className="size-4" /> Edit
+          </Button>
+        )}
+      </div>
     );
   }
 
-  const save = () => {
+  const save = async () => {
     const edit: ProductEdit = {
       moq: toNumber(form.moq),
       carton_qty: toNumber(form.carton_qty),
@@ -51,7 +84,7 @@ function CrmFields({ product, canEdit }: { product: Product; canEdit: boolean })
       is_quotable: form.is_quotable,
       is_active: form.is_active,
     };
-    void editProduct(product, edit);
+    if (await editProduct(product, edit)) setIsEditing(false);
   };
 
   const toggle = (key: "is_quotable" | "is_active", label: string) => (
@@ -66,10 +99,10 @@ function CrmFields({ product, canEdit }: { product: Product; canEdit: boolean })
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
-        save();
+        void save();
       }}
     >
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <TextInput label="MOQ" type="number" min="1" value={form.moq} onChange={(event) => update({ moq: event.target.value })} />
         <TextInput label="Carton qty" type="number" min="1" value={form.carton_qty} onChange={(event) => update({ carton_qty: event.target.value })} />
         <TextInput label="Unit" value={form.unit} onChange={(event) => update({ unit: event.target.value })} maxLength={16} />
@@ -79,9 +112,15 @@ function CrmFields({ product, canEdit }: { product: Product; canEdit: boolean })
       <div className="flex flex-wrap items-center gap-5">
         {toggle("is_quotable", "Quotable")}
         {toggle("is_active", "Active")}
-        <Button type="submit" className="ml-auto">
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" disabled={!isChanged}>
           Save
         </Button>
+        <Button type="button" variant="secondary" onClick={() => setIsEditing(false)}>
+          Cancel
+        </Button>
+        {isChanged && <span className="text-xs font-medium text-neutral-500">Unsaved changes</span>}
       </div>
     </form>
   );
@@ -97,10 +136,10 @@ function WebsiteLink({ product, canLink }: { product: Product; canLink: boolean 
   const isChanged = cmsProductId.trim() !== (product.cms_product_id ?? "");
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <DetailList
         items={[
-          ["Website product", product.cms_product_id ?? "Not linked"],
+          ["Website product", product.cms_product_id ? "Linked" : "Not linked"],
           ["On the website", product.cms_published ? "Published" : "Hidden"],
         ]}
       />
@@ -141,7 +180,7 @@ function WebsiteLink({ product, canLink }: { product: Product; canLink: boolean 
                   <td className="px-2 py-2">{variant.packing ?? "—"}</td>
                   <td className="px-2 py-2">{humanize(variant.availability)}</td>
                   <td className="px-2 py-2 tabular-nums">{variant.moq?.toLocaleString() ?? "—"}</td>
-                  <td className="px-2 py-2">{variant.quantity_breaks.join(", ") || "—"}</td>
+                  <td className="px-2 py-2 tabular-nums">{variant.quantity_breaks.map((quantity) => formatCount(String(quantity))).join(" · ") || "—"}</td>
                   <td className="px-2 py-2">{variant.quotable ? "Yes" : "No"}</td>
                 </tr>
               ))}
@@ -153,55 +192,49 @@ function WebsiteLink({ product, canLink }: { product: Product; canLink: boolean 
   );
 }
 
-/** One product: CRM fields, price tiers, the website link and variants, the specification from the CMS, and its history. */
+/** One product in tabs: quoting fields and specification, price tiers, the website link and variants, its history. */
 export function ProductPanel({ product, onClose }: { product: Product; onClose: () => void }) {
   const { role } = useSession();
   const { nameOf } = useStaffNames();
-  const { data: history } = useProductHistory(product.id);
+  const [tab, setTab] = useState<Tab>("quoting");
+  // Each tab loads its own data when it is opened.
+  const { data: history } = useProductHistory(tab === "changes" ? product.id : null);
   const specEntries = Object.entries(product.spec).map(([key, value]): [string, string] => [humanize(key), String(value)]);
 
   return (
-    <section className="animate-enter panel space-y-6 p-6">
+    <section className="space-y-6">
       <header className="flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h2 className="text-2xl font-light tracking-tight">{product.name}</h2>
           <p className="mt-1 text-sm text-neutral-500">
             {product.sku} · {humanize(product.category_code)}
             {product.custom_printing && " · custom printing available"}
-            {product.cms_synced_at && ` · from the CMS ${formatDateTime(product.cms_synced_at)}`}
           </p>
+          {product.cms_synced_at && <p className="text-xs text-neutral-400">Details from the CMS, {formatDateTime(product.cms_synced_at)}</p>}
         </div>
-        <button onClick={onClose} aria-label="Close" className="press grid size-9 place-items-center rounded-full hover:bg-black/5">
+        <button onClick={onClose} aria-label="Close" className="press grid size-9 shrink-0 place-items-center rounded-full hover:bg-black/5">
           <X className="size-4" />
         </button>
       </header>
 
-      <div>
-        <h3 className="mb-3 text-sm font-semibold">Quoting</h3>
-        <CrmFields key={product.id} product={product} canEdit={can(role, "EDIT_PRODUCTS")} />
+      <div className="overflow-x-auto">
+        <SegmentedControl options={TABS} value={tab} onChange={setTab} label="Product section" />
       </div>
 
-      <div>
-        <h3 className="mb-3 text-sm font-semibold">Price tiers</h3>
-        <PriceTiers product={product} canEdit={can(role, "EDIT_PRICES")} />
-      </div>
-
-      <div>
-        <h3 className="mb-3 text-sm font-semibold">Website</h3>
-        <WebsiteLink key={`${product.id}-${product.cms_product_id}`} product={product} canLink={can(role, "USE_WORKBOOK")} />
-      </div>
-
-      {specEntries.length > 0 && (
-        <div>
-          <h3 className="mb-3 text-sm font-semibold">Specification</h3>
-          <DetailList items={specEntries} />
+      {tab === "quoting" && (
+        <div className="space-y-6">
+          <CrmFields key={product.id} product={product} canEdit={can(role, "EDIT_PRODUCTS")} />
+          {specEntries.length > 0 && (
+            <div>
+              <h3 className="mb-3 text-sm font-semibold">Specification</h3>
+              <DetailList items={specEntries} />
+            </div>
+          )}
         </div>
       )}
-
-      <div>
-        <h3 className="mb-3 text-sm font-semibold">Changes</h3>
-        <ChangeHistory changes={history} nameOf={(id) => nameOf(id)} />
-      </div>
+      {tab === "prices" && <PriceTiers product={product} canEdit={can(role, "EDIT_PRICES")} />}
+      {tab === "website" && <WebsiteLink key={`${product.id}-${product.cms_product_id}`} product={product} canLink={can(role, "USE_WORKBOOK")} />}
+      {tab === "changes" && <ChangeHistory changes={history} nameOf={(id) => nameOf(id)} showProduct={false} />}
     </section>
   );
 }

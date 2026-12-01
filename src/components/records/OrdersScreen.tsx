@@ -1,15 +1,16 @@
 "use client";
 
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { can } from "@/config/roles";
 import { useDeals } from "@/lib/api/crm";
-import { type Order, type OrderStatus, updateOrderStatus } from "@/lib/api/deal-work";
+import type { Order } from "@/lib/api/deal-work";
 import { useOrders } from "@/lib/api/records";
-import { formatDate, humanize } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { useSession } from "@/store/session";
-import { type Column, DataTable } from "@/components/DataTable";
 import { ExportButtons } from "@/components/ExportButtons";
+import { OrderNextStep, OrderProgress, statusLine } from "@/components/orders/OrderFlow";
 import { ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
 
 const FILTERS = [
@@ -20,53 +21,50 @@ const FILTERS = [
   { id: "delivered", label: "Delivered" },
 ] as const;
 
-/** §15.3: the step after each status. */
-const NEXT_STATUS: Record<string, OrderStatus | undefined> = { in_production: "ready", ready: "shipped", shipped: "delivered" };
+type Filter = (typeof FILTERS)[number]["id"];
 
-const latestDate = (order: Order) => order.delivered_on ?? order.shipped_on ?? order.ready_on ?? order.production_started_on;
+/** One order as a card (the same on a phone): number, deal, progress, the dated status, tracking and the next step. */
+function OrderCard({ order, dealNumber, canUpdate, canCancel }: { order: Order; dealNumber: string | undefined; canUpdate: boolean; canCancel: boolean }) {
+  return (
+    <li className="animate-enter panel space-y-4 p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-base font-semibold">{order.number}</p>
+          <p className="text-xs text-neutral-500">
+            {dealNumber ?? "Deal"} · ordered {formatDate(order.created_at)}
+          </p>
+        </div>
+        <Link href={`/deals/${order.deal_id}`} className="press flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-neutral-600 hover:bg-black/5 hover:text-black">
+          Open deal <ArrowRight className="size-3.5" />
+        </Link>
+      </div>
+      <OrderProgress order={order} />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="text-sm">
+          <p className="font-medium">{statusLine(order)}</p>
+          <p className="text-xs text-neutral-500">Tracking: {order.tracking_ref ?? "not added yet"}</p>
+        </div>
+        {canUpdate && <OrderNextStep order={order} canCancel={canCancel} />}
+      </div>
+    </li>
+  );
+}
 
-/** §20.9 orders, newest first (a salesperson sees their own deals' orders). Manager / MD move them along. */
+/** §20.9 orders, newest first (a salesperson sees their own deals' orders), moved along by the deal's salesperson, manager or MD. */
 export function OrdersScreen() {
   const { role } = useSession();
-  const [status, setStatus] = useState<string>("");
+  const [status, setStatus] = useState<Filter>("");
   const { data: orders, error } = useOrders(status);
+  // Every order once, for the counts on the tabs (the list itself is filtered by the backend).
+  const { data: allOrders } = useOrders("");
   const { data: deals } = useDeals();
   const canUpdate = can(role, "UPDATE_ORDERS");
+  const canCancel = can(role, "CANCEL_ORDERS");
 
-  const columns: Column<Order>[] = [
-    { label: "Order", cell: (order) => order.number, sub: (order) => formatDate(order.created_at), width: "18%" },
-    {
-      label: "Deal",
-      cell: (order) => (
-        <Link href={`/deals/${order.deal_id}`} onClick={(event) => event.stopPropagation()} className="hover:underline">
-          {deals?.find((deal) => deal.id === order.deal_id)?.number ?? "Open deal"}
-        </Link>
-      ),
-      width: "18%",
-    },
-    { label: "Status", cell: (order) => humanize(order.status), sub: (order) => (latestDate(order) ? formatDate(latestDate(order)!) : undefined), width: "22%" },
-    { label: "Tracking", cell: (order) => order.tracking_ref ?? "—", width: "20%" },
-    {
-      label: "",
-      width: "22%",
-      alignRight: true,
-      cell: (order) => {
-        const next = NEXT_STATUS[order.status];
-        return canUpdate && next ? (
-          <button
-            onClick={(event) => {
-              event.stopPropagation();
-              // The tracking number is added on the deal page.
-              void updateOrderStatus(order, next);
-            }}
-            className="press rounded-full bg-black px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-neutral-800"
-          >
-            Mark {humanize(next).toLowerCase()}
-          </button>
-        ) : null;
-      },
-    },
-  ];
+  const tabs = FILTERS.map((filter) => {
+    const count = allOrders?.filter((order) => !filter.id || order.status === filter.id).length;
+    return { id: filter.id, label: count ? `${filter.label} ${count}` : filter.label };
+  });
 
   return (
     <>
@@ -74,9 +72,24 @@ export function OrdersScreen() {
         <ExportButtons entity="orders" />
       </PageHeader>
       <div className="mb-4 overflow-x-auto">
-        <SegmentedControl options={FILTERS} value={status as (typeof FILTERS)[number]["id"]} onChange={setStatus} label="Status" />
+        <SegmentedControl options={tabs} value={status} onChange={setStatus} label="Status" />
       </div>
-      {error && !orders ? <ErrorState message={error.message} /> : orders ? <DataTable rows={orders} columns={columns} rowKey={(order) => order.id} emptyText="No orders" /> : <LoadingState />}
+      {error && !orders ? (
+        <ErrorState message={error.message} />
+      ) : !orders ? (
+        <LoadingState />
+      ) : orders.length === 0 ? (
+        <div className="animate-enter panel py-14 text-center">
+          <p className="font-medium">{status ? `No ${FILTERS.find((filter) => filter.id === status)?.label.toLowerCase()} orders` : "No orders yet"}</p>
+          <p className="mt-1 text-sm text-neutral-500">{status ? "Orders show here when they reach this step." : "Orders appear when a deal is marked Won."}</p>
+        </div>
+      ) : (
+        <ul className="space-y-3">
+          {orders.map((order) => (
+            <OrderCard key={order.id} order={order} dealNumber={deals?.find((deal) => deal.id === order.deal_id)?.number} canUpdate={canUpdate} canCancel={canCancel} />
+          ))}
+        </ul>
+      )}
     </>
   );
 }

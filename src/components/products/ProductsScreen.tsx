@@ -1,28 +1,37 @@
 "use client";
 
-import { Boxes, FileDown, FileSpreadsheet, FileUp, History } from "lucide-react";
+import { FileDown, FileUp } from "lucide-react";
 import { useRef, useState } from "react";
 import { can } from "@/config/roles";
-import { type ImportResult, type Product, exportPriceList, importPriceList, useFilteredProducts, usePriceListHistory, useProduct, useProducts } from "@/lib/api/catalogue";
-import { humanize } from "@/lib/format";
+import { type ImportResult, type Product, exportPriceList, importPriceList, useFilteredProducts, usePriceListHistory, useProduct, useProducts, useStock } from "@/lib/api/catalogue";
+import { formatCount, humanize } from "@/lib/format";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { ExportButtons } from "@/components/ExportButtons";
 import { ChangeHistory } from "@/components/products/ChangeHistory";
-import { ProductPanel } from "@/components/products/ProductPanel";
+import { ProductDrawer, ProductPanel } from "@/components/products/ProductPanel";
+import { type ProductTool, ProductToolsMenu } from "@/components/products/ProductToolsMenu";
 import { ProductWorkbook } from "@/components/products/ProductWorkbook";
 import { ErpImport } from "@/components/products/ErpImport";
 import { Button, ErrorState, LoadingState, PageHeader } from "@/components/ui";
 
-const columns: Column<Product>[] = [
-  { label: "Product", cell: (product) => product.name, sub: (product) => [product.sku, product.custom_printing && "custom printing"].filter(Boolean).join(" · "), width: "30%" },
+/** What can still be promised: on hand minus reserved, in the item's unit. */
+type Availability = { available: number; unit: string };
+
+const columnsFor = (stockOf: (productId: string) => Availability | undefined): Column<Product>[] => [
+  { label: "Product", cell: (product) => product.name, sub: productNotes, width: "30%" },
   { label: "Category", cell: (product) => humanize(product.category_code), width: "16%" },
-  { label: "MOQ", cell: (product) => product.moq?.toLocaleString() ?? "—", sub: (product) => product.carton_qty && `Carton ${product.carton_qty}`, width: "14%" },
-  { label: "Delivery", cell: (product) => (product.default_lead_days_min !== null ? `${product.default_lead_days_min}–${product.default_lead_days_max} days` : "—"), width: "14%" },
+  { label: "MOQ", cell: (product) => product.moq?.toLocaleString() ?? "—", sub: (product) => product.carton_qty && `Carton ${product.carton_qty}`, width: "13%" },
+  { label: "Delivery", cell: deliveryText, width: "13%" },
+  { label: "In stock", cell: (product) => stockText(stockOf(product.id)), sub: (product) => (stockOf(product.id) ? "available" : undefined), width: "14%" },
   { label: "Quoting", cell: (product) => (product.is_quotable ? "Quotable" : "Not quotable"), sub: (product) => (product.is_active ? undefined : "Inactive"), width: "14%" },
-  { label: "Website", cell: (product) => (product.cms_published ? "Published" : "Hidden"), width: "12%" },
 ];
+
+/** SKU, custom printing, and the website state only when it needs attention (hidden). */
+const productNotes = (product: Product) => [product.sku, product.custom_printing && "custom printing", !product.cms_published && "hidden on website"].filter(Boolean).join(" · ");
+const deliveryText = (product: Product) => (product.default_lead_days_min !== null ? `${product.default_lead_days_min}–${product.default_lead_days_max} days` : "—");
+const stockText = (stock: Availability | undefined) => (stock ? `${formatCount(String(stock.available))} ${stock.unit}` : "—");
 
 /**
  * §5 / §10 the price list as Excel, like the product workbook: download it, change prices, upload it. Every row is
@@ -97,23 +106,30 @@ export function ProductsScreen() {
   const categories = [...new Set((allProducts ?? []).map((product) => product.category_code))].sort();
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
-  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
-  const [isPriceListOpen, setIsPriceListOpen] = useState(false);
-  const { data: history } = usePriceListHistory(isHistoryOpen);
+  // One catalogue tool open at a time, chosen from the Import / export menu.
+  const [tool, setTool] = useState<ProductTool | null>(null);
+  const { data: history } = usePriceListHistory(tool === "history");
+  const { data: stock } = useStock();
   const canEditPrices = can(role, "EDIT_PRICES");
   const canUseWorkbook = can(role, "USE_WORKBOOK");
-  const [isWorkbookOpen, setIsWorkbookOpen] = useState(false);
-  const [isErpOpen, setIsErpOpen] = useState(false);
+  const closeTool = () => setTool(null);
 
   const needle = search.trim().toLowerCase();
   const visible = products?.filter((product) => !needle || `${product.name} ${product.sku} ${product.category_code}`.toLowerCase().includes(needle)) ?? [];
   // An opened product is loaded on its own (GET /v1/products/{id}), so the panel shows it as it is now.
   const openProduct = useProduct(openId);
+  const stockOf = (productId: string): Availability | undefined => {
+    const item = stock?.find((entry) => entry.product_id === productId);
+    return item ? { available: Math.max(0, Number(item.quantity) - Number(item.reserved_quantity)), unit: item.unit } : undefined;
+  };
 
   return (
     <>
       <PageHeader title="Products" subtitle={products ? `${products.length} products` : undefined}>
-        <ExportButtons entity="products" />
+        <div className="flex flex-wrap gap-2">
+          <ProductToolsMenu canUseWorkbook={canUseWorkbook} onOpen={setTool} />
+          <ExportButtons entity="products" />
+        </div>
       </PageHeader>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -134,61 +150,24 @@ export function ProductsScreen() {
         >
           Quotable only
         </button>
-        <div className="ml-auto flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => setIsHistoryOpen((open) => !open)}>
-            <History className="size-4" /> Price changes
-          </Button>
-          <Button variant="secondary" onClick={() => setIsPriceListOpen((open) => !open)}>
-            <FileDown className="size-4" /> Price list
-          </Button>
-          {canUseWorkbook && (
-            <>
-              <Button variant="secondary" onClick={() => setIsWorkbookOpen((open) => !open)}>
-                <FileSpreadsheet className="size-4" /> Product workbook
-              </Button>
-              <Button variant="secondary" onClick={() => setIsErpOpen((open) => !open)}>
-                <Boxes className="size-4" /> ERP import
-              </Button>
-            </>
-          )}
-        </div>
       </div>
 
-      {isErpOpen && (
+      {tool && (
         <div className="mb-4">
-          <ErpImport onClose={() => setIsErpOpen(false)} />
-        </div>
-      )}
-      {isWorkbookOpen && (
-        <div className="mb-4">
-          <ProductWorkbook onClose={() => setIsWorkbookOpen(false)} />
-        </div>
-      )}
-      {isPriceListOpen && (
-        <div className="mb-4">
-          <PriceListPanel canImport={canEditPrices} onClose={() => setIsPriceListOpen(false)} />
-        </div>
-      )}
-      {isHistoryOpen && (
-        <div className="animate-enter mb-4 space-y-3">
-          {/* The table has its own frame, so just a heading above it (no box in a box). */}
-          <div className="flex items-center justify-between px-1">
-            <h2 className="text-lg font-medium tracking-tight">Price list changes</h2>
-            <button onClick={() => setIsHistoryOpen(false)} className="press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover:bg-black/5 hover:text-black">
-              Close
-            </button>
-          </div>
-          <ChangeHistory changes={history} nameOf={(id) => nameOf(id)} />
-        </div>
-      )}
-      {openId && (
-        <div className="mb-4">
-          {openProduct.data?.id === openId ? (
-            <ProductPanel product={openProduct.data} onClose={() => setOpenId(null)} />
-          ) : openProduct.error ? (
-            <ErrorState message={openProduct.error.message} />
-          ) : (
-            <div className="h-48 animate-pulse rounded-3xl bg-neutral-100" />
+          {tool === "erp" && <ErpImport onClose={closeTool} />}
+          {tool === "workbook" && <ProductWorkbook onClose={closeTool} />}
+          {tool === "priceList" && <PriceListPanel canImport={canEditPrices} onClose={closeTool} />}
+          {tool === "history" && (
+            <div className="animate-enter space-y-3">
+              {/* The table has its own frame, so just a heading above it (no box in a box). */}
+              <div className="flex items-center justify-between px-1">
+                <h2 className="text-lg font-medium tracking-tight">Price list changes</h2>
+                <button onClick={closeTool} className="press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover:bg-black/5 hover:text-black">
+                  Close
+                </button>
+              </div>
+              <ChangeHistory changes={history} nameOf={(id) => nameOf(id)} />
+            </div>
           )}
         </div>
       )}
@@ -196,9 +175,37 @@ export function ProductsScreen() {
       {error && !products ? (
         <ErrorState message={error.message} />
       ) : products ? (
-        <DataTable rows={visible} columns={columns} rowKey={(product) => product.id} activeKey={openId} onRowClick={(product) => setOpenId(product.id)} emptyText="No products found" />
+        <DataTable
+          rows={visible}
+          columns={columnsFor(stockOf)}
+          rowKey={(product) => product.id}
+          activeKey={openId}
+          onRowClick={(product) => setOpenId(product.id)}
+          emptyText="No products found"
+          mobileCard={(product) => (
+            <>
+              <p className="text-sm font-semibold">{product.name}</p>
+              <p className="text-xs text-neutral-500">{productNotes(product)}</p>
+              <p className="mt-2 text-xs text-neutral-600">
+                {[humanize(product.category_code), product.moq && `MOQ ${product.moq.toLocaleString()}`, deliveryText(product), stockOf(product.id) && `${stockText(stockOf(product.id))} available`, !product.is_quotable && "Not quotable"].filter(Boolean).join(" · ")}
+              </p>
+            </>
+          )}
+        />
       ) : (
         <LoadingState />
+      )}
+
+      {openId && (
+        <ProductDrawer onClose={() => setOpenId(null)}>
+          {openProduct.data?.id === openId ? (
+            <ProductPanel product={openProduct.data} onClose={() => setOpenId(null)} />
+          ) : openProduct.error ? (
+            <ErrorState message={openProduct.error.message} />
+          ) : (
+            <div className="h-48 animate-pulse rounded-3xl bg-neutral-100" />
+          )}
+        </ProductDrawer>
       )}
     </>
   );

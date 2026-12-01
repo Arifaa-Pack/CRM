@@ -1,0 +1,49 @@
+"use client";
+
+import { Boxes, ChevronDown, FileDown, FileSpreadsheet, History } from "lucide-react";
+import { useCallback, useRef, useState } from "react";
+import { useDismiss } from "@/hooks/useDismiss";
+import { Button } from "@/components/ui";
+
+export type ProductTool = "workbook" | "priceList" | "erp" | "history";
+
+const TOOLS: { id: ProductTool; label: string; hint: string; icon: typeof History; needsWorkbook: boolean }[] = [
+  { id: "workbook", label: "Product workbook", hint: "Main way: products, prices and website in one Excel", icon: FileSpreadsheet, needsWorkbook: true },
+  { id: "priceList", label: "Price list", hint: "Prices only, as Excel", icon: FileDown, needsWorkbook: false },
+  { id: "erp", label: "ERP import", hint: "Stock list from the ERP", icon: Boxes, needsWorkbook: true },
+  { id: "history", label: "Price changes", hint: "Who changed which price, and when", icon: History, needsWorkbook: false },
+];
+
+/** The catalogue tools in one menu, the product workbook first (CRM_API.md §5.1: the main way). */
+export function ProductToolsMenu({ canUseWorkbook, onOpen }: { canUseWorkbook: boolean; onOpen: (tool: ProductTool) => void }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  useDismiss(containerRef, isOpen, useCallback(() => setIsOpen(false), []));
+
+  return (
+    <div ref={containerRef} className="relative">
+      <Button variant="secondary" aria-haspopup="menu" aria-expanded={isOpen} onClick={() => setIsOpen((open) => !open)}>
+        Import / export <ChevronDown className={`size-4 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+      </Button>
+      {isOpen && (
+        <ul role="menu" className="animate-enter absolute top-full right-0 z-30 mt-2 w-80 rounded-3xl bg-white/90 p-2 shadow-2xl ring-1 ring-black/5 backdrop-blur-2xl">
+          {TOOLS.filter((tool) => canUseWorkbook || !tool.needsWorkbook).map((tool) => (
+            <li key={tool.id}>
+              <button
+                role="menuitem"
+                onClick={() => (setIsOpen(false), onOpen(tool.id))}
+                className="flex w-full items-start gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-neutral-100"
+              >
+                <tool.icon className="mt-0.5 size-4 shrink-0" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium">{tool.label}</span>
+                  <span className="block text-xs text-neutral-500">{tool.hint}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

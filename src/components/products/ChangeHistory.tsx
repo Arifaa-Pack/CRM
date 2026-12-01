@@ -65,7 +65,7 @@ function changeText(change: Change): string {
 }
 
 /** A product's or the whole price list's change log, newest first, as a table. */
-export function ChangeHistory({ changes, nameOf }: { changes: Change[] | undefined; nameOf: (id: string) => string }) {
+export function ChangeHistory({ changes, nameOf, showProduct = true }: { changes: Change[] | undefined; nameOf: (id: string) => string; showProduct?: boolean }) {
   const { data: products } = useProducts();
   if (!changes) return <div className="h-16 animate-pulse rounded-2xl bg-neutral-100" />;
 
@@ -76,7 +76,7 @@ export function ChangeHistory({ changes, nameOf }: { changes: Change[] | undefin
   };
   const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("en-AE", { hour: "numeric", minute: "2-digit" });
 
-  const columns: Column<Change>[] = [
+  const allColumns: Column<Change>[] = [
     { label: "Date", cell: (change) => formatDate(change.at), sub: (change) => timeOf(change.at), width: "14%" },
     { label: "Who", cell: (change) => (change.actor_type === "staff" || change.actor_type === "user" ? nameOf(change.actor_id) : humanize(change.actor_type)), width: "14%" },
     { label: "What", cell: (change) => ACTION_TITLE[change.action] ?? humanize(change.action.replace(".", " ")), width: "16%" },
@@ -84,6 +84,8 @@ export function ChangeHistory({ changes, nameOf }: { changes: Change[] | undefin
     // Wraps onto a second line instead of being cut off ("1 product updated · 1 price list changed · …").
     { label: "Change", cell: (change) => <span className="block whitespace-normal">{changeText(change)}</span>, width: "34%" },
   ];
+  // Inside one product's own history the Product column would repeat its name on every row.
+  const columns = showProduct ? allColumns : allColumns.filter((column) => column.label !== "Product");
 
   return (
     <div className="scroll-thin max-h-[36rem] overflow-y-auto">

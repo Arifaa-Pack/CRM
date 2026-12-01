@@ -21,10 +21,12 @@ interface DataTableProps<Row> {
   activeKey?: string | null;
   minWidth?: number;
   emptyText?: string;
+  /** On a phone, one card per row instead of a table that scrolls sideways. */
+  mobileCard?: (row: Row) => ReactNode;
 }
 
 /** The list layout every records screen shares: fixed columns, a main line and a grey line per cell. */
-export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, minWidth = 720, emptyText = "Nothing here" }: DataTableProps<Row>) {
+export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, minWidth = 720, emptyText = "Nothing here", mobileCard }: DataTableProps<Row>) {
   if (rows.length === 0) {
     return (
       <div className="animate-enter panel flex flex-col items-center py-16 text-center">
@@ -33,8 +35,8 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
       </div>
     );
   }
-  return (
-    <div className="animate-enter lift panel overflow-x-auto p-2">
+  const table = (
+    <div className={`animate-enter lift panel overflow-x-auto p-2 ${mobileCard ? "hidden md:block" : ""}`}>
       <table className="w-full table-fixed text-sm" style={{ minWidth }}>
         <colgroup>
           {columns.map((column) => (
@@ -71,6 +73,21 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
         </tbody>
       </table>
     </div>
+  );
+  if (!mobileCard) return table;
+  return (
+    <>
+      <ul className="space-y-2 md:hidden">
+        {rows.map((row) => (
+          <li key={rowKey(row)}>
+            <button type="button" onClick={onRowClick && (() => onRowClick(row))} className={`animate-enter panel block w-full p-4 text-left ${activeKey === rowKey(row) ? "ring-1 ring-black" : ""}`}>
+              {mobileCard(row)}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {table}
+    </>
   );
 }
 

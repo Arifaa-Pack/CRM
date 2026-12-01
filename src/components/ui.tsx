@@ -25,7 +25,8 @@ export const enterDelay = (index: number) => ({ "--enter-index": index }) as CSS
 
 export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: string; children?: ReactNode }) {
   return (
-    <header className="animate-enter mb-6 flex flex-wrap items-end justify-between gap-4">
+    // Above the content below, so a menu opened from the header (Products → Import / export) isn't hidden behind it.
+    <header className="animate-enter relative z-20 mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 className="text-4xl font-light tracking-tight md:text-5xl">{title}</h1>
         {subtitle && <p className="mt-2 text-sm text-neutral-500">{subtitle}</p>}
@@ -77,7 +78,7 @@ export function SegmentedControl<T extends string>({
           key={option.id}
           onClick={() => onChange(option.id)}
           aria-pressed={value === option.id}
-          className={`press flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium ${value === option.id ? "bg-white text-black shadow-sm" : "text-neutral-500 hover:text-black"}`}
+          className={`press flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium whitespace-nowrap ${value === option.id ? "bg-white text-black shadow-sm" : "text-neutral-500 hover:text-black"}`}
         >
           {option.icon && <option.icon className="size-3.5" />} {option.label}
         </button>
