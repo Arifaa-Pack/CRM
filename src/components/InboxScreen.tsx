@@ -14,12 +14,13 @@ const ALL = "all";
 export function InboxScreen() {
   const { data: inbox, error } = useInbox();
   const now = useNow();
-  const [kind, setKind] = useState(ALL);
+  const [selectedKind, setKind] = useState(ALL);
 
   if (error && !inbox) return <ErrorState message={error.message} />;
   if (!inbox || now === null) return <LoadingState />;
 
   const kinds = [...new Set(inbox.map((item) => item.kind))];
+  const kind = kinds.includes(selectedKind) ? selectedKind : ALL;
   const tabs = [{ id: ALL, label: "All" }, ...kinds.map((id) => ({ id, label: humanize(id) }))];
   const items = inbox
     .filter((item) => kind === ALL || item.kind === kind)
@@ -29,10 +30,11 @@ export function InboxScreen() {
   return (
     <>
       <PageHeader title="Inbox" subtitle={overdueCount > 0 ? `${inbox.length} waiting · ${overdueCount} overdue` : `${inbox.length} waiting`}>
-        {kinds.length > 1 && <SegmentedControl options={tabs} value={kinds.includes(kind) ? kind : ALL} onChange={setKind} label="Type" />}
+        {kinds.length > 1 && <SegmentedControl options={tabs} value={kind} onChange={setKind} label="Type" />}
       </PageHeader>
       <section className="animate-enter panel p-4">
-        <ul className="space-y-2">
+        {/* A new list per tab: switching shows it at once; only an item finished in place fades out. */}
+        <ul key={kind} className="space-y-2">
           <AnimatePresence initial={false}>
             {items.map((item) => (
               <InboxRow key={`${item.kind}-${item.ref_id}`} item={item} now={now} />
