@@ -63,7 +63,8 @@ export function OrdersScreen() {
 
   const tabs = FILTERS.map((filter) => {
     const count = allOrders?.filter((order) => !filter.id || order.status === filter.id).length;
-    return { id: filter.id, label: count ? `${filter.label} ${count}` : filter.label };
+    // Same style as the Inbox and Requests tabs: "All (1)", "Ready (0)".
+    return { id: filter.id, label: count === undefined ? filter.label : `${filter.label} (${count})` };
   });
 
   return (

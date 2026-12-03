@@ -3,7 +3,7 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { type ChannelAccount, type Template, type TemplateInput, type TemplateStatus, currentTemplates, editChannelAccount, saveTemplate, setTemplateStatus, useChannelAccounts, useTemplates } from "@/lib/api/admin";
-import { channelLabel, formatDateTime, humanize } from "@/lib/format";
+import { channelLabel, countryName, formatDateTime, humanize, languageName } from "@/lib/format";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { type Column, DataTable } from "@/components/DataTable";
 import { FormCard, Select, TextArea, TextInput } from "@/components/forms";
@@ -104,6 +104,20 @@ function TemplateEditor({ template, versions, onClose }: { template: Template | 
 }
 
 /** §20.11 the company's WhatsApp numbers and email addresses (admin edits) and the message templates (manager, MD, admin). */
+/** One number or address as a card on a phone, instead of a table that scrolls sideways. */
+function AccountCard(account: ChannelAccount) {
+  return (
+    <>
+      <p className="font-medium">{account.address}</p>
+      <p className="text-xs text-neutral-500">{account.display_name}</p>
+      <p className="mt-2 text-sm">
+        {channelLabel(account.channel)} · {humanize(account.status)}
+      </p>
+      <p className="mt-0.5 text-xs text-neutral-500">{[account.countries.map(countryName).join(", "), account.region, account.is_default && "Default"].filter(Boolean).join(" · ") || "All countries"}</p>
+    </>
+  );
+}
+
 export function ChannelsSettings({ canEditNumbers, canEditTemplates }: { canEditNumbers: boolean; canEditTemplates: boolean }) {
   const { data: accounts } = useChannelAccounts();
   const { data: templates } = useTemplates();
@@ -115,14 +129,14 @@ export function ChannelsSettings({ canEditNumbers, canEditTemplates }: { canEdit
   const accountColumns: Column<ChannelAccount>[] = [
     { label: "Number / address", cell: (account) => account.address, sub: (account) => account.display_name, width: "30%" },
     { label: "Channel", cell: (account) => channelLabel(account.channel), sub: (account) => `${humanize(account.purpose)} · ${humanize(account.provider)}`, width: "18%" },
-    { label: "Countries", cell: (account) => account.countries.join(", ") || "—", sub: (account) => [account.region, account.is_default && "Default"].filter(Boolean).join(" · ") || undefined, width: "26%" },
+    { label: "Countries", cell: (account) => account.countries.map(countryName).join(", ") || "—", sub: (account) => [account.region, account.is_default && "Default"].filter(Boolean).join(" · ") || undefined, width: "26%" },
     { label: "Status", cell: (account) => humanize(account.status), width: "26%" },
   ];
   const groups = currentTemplates(templates);
   const liveOf = (template: Template) => groups.find((group) => group.newest.id === template.id)?.live ?? null;
   const templateColumns: Column<Template>[] = [
     { label: "Template", cell: (template) => template.name, sub: (template) => template.body, width: "34%" },
-    { label: "Channel", cell: (template) => channelLabel(template.channel), sub: (template) => `${humanize(template.category)} · ${template.language}`, width: "18%" },
+    { label: "Channel", cell: (template) => channelLabel(template.channel), sub: (template) => `${humanize(template.category)} · ${languageName(template.language)}`, width: "18%" },
     {
       label: "Version",
       width: "18%",
@@ -163,7 +177,7 @@ export function ChannelsSettings({ canEditNumbers, canEditTemplates }: { canEdit
     <div className="space-y-4 md:space-y-5">
       <h2 className="text-lg font-medium tracking-tight">Numbers and addresses</h2>
       {openAccount && <AccountEditor key={openAccount.id} account={openAccount} onClose={() => setOpenAccountId(null)} />}
-      <DataTable rows={accounts} columns={accountColumns} rowKey={(account) => account.id} activeKey={openAccountId} onRowClick={canEditNumbers ? (account) => setOpenAccountId(account.id) : undefined} />
+      <DataTable rows={accounts} columns={accountColumns} rowKey={(account) => account.id} activeKey={openAccountId} onRowClick={canEditNumbers ? (account) => setOpenAccountId(account.id) : undefined} mobileCard={AccountCard} />
 
       <div className="flex items-center justify-between pt-2">
         <h2 className="text-lg font-medium tracking-tight">Message templates</h2>

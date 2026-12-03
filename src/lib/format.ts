@@ -39,12 +39,10 @@ export function formatRelative(iso: string, now: number): string {
   const difference = new Date(iso).getTime() - now;
   const distance = Math.abs(difference);
   if (distance < MS_PER_MINUTE) return "now";
-  const amount =
-    distance < MS_PER_HOUR
-      ? `${Math.round(distance / MS_PER_MINUTE)}m`
-      : distance < MS_PER_DAY
-        ? `${Math.round(distance / MS_PER_HOUR)}h`
-        : `${Math.round(distance / MS_PER_DAY)}d`;
+  // Rounded first, so 59.6 minutes reads "1h" (not "60m") and 23.6 hours reads "1d".
+  const minutes = Math.round(distance / MS_PER_MINUTE);
+  const hours = Math.round(distance / MS_PER_HOUR);
+  const amount = minutes < 60 ? `${minutes}m` : hours < 24 ? `${hours}h` : `${Math.round(distance / MS_PER_DAY)}d`;
   return difference > 0 ? `in ${amount}` : `${amount} ago`;
 }
 
@@ -58,3 +56,24 @@ const CHANNEL_LABEL: Record<string, string> = { whatsapp: "WhatsApp", email: "Em
 
 /** A channel code as people write it ("whatsapp" → "WhatsApp"). */
 export const channelLabel = (channel: string) => CHANNEL_LABEL[channel] ?? humanize(channel);
+
+const languageNames = new Intl.DisplayNames(["en"], { type: "language" });
+const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
+
+/** "en" → "English"; an unknown code is shown as it is. */
+export function languageName(code: string): string {
+  try {
+    return languageNames.of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+/** "IN" → "India"; an unknown code is shown as it is. */
+export function countryName(code: string): string {
+  try {
+    return countryNames.of(code.toUpperCase()) ?? code;
+  } catch {
+    return code;
+  }
+}

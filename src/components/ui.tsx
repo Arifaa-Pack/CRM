@@ -52,7 +52,8 @@ export function StatCard({ label, value, index = 0, icon: Icon }: StatCardProps)
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <p className="truncate text-xs text-neutral-500">{label}</p>
+        {/* Long labels wrap to two lines on a phone instead of being cut off. */}
+        <p className="line-clamp-2 text-xs text-neutral-500 sm:truncate">{label}</p>
         <div className="mt-0.5 truncate text-xl font-semibold tracking-tight tabular-nums sm:text-2xl">{value}</div>
       </div>
     </div>

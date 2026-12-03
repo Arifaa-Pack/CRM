@@ -1,11 +1,13 @@
 "use client";
 
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { type ChangeRequest, declineRequest, requestedChangesOf, resolveRequest, reviseForRequest, revisePrefillOf } from "@/lib/api/change-requests";
 import { type QuoteVersion, useQuotes } from "@/lib/api/crm";
 import { useQuoteVersion } from "@/lib/api/deal-work";
-import { formatCount, formatDateTime, formatMoney, humanize } from "@/lib/format";
+import { formatCount, formatDateTime, formatMoney, formatRelative, humanize } from "@/lib/format";
+import { useNow } from "@/hooks/useNow";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { FormCard, TextArea } from "@/components/forms";
 import { QuoteEditForm } from "@/components/quote/QuoteEditForm";
@@ -63,6 +65,7 @@ type Mode = "VIEW" | "REVISE" | "DECLINE";
 /** The §13.2 card: the buyer's words, what changes, and the actions (revise, decline, resolve). */
 export function RequestCard({ request, dealNumber, index = 0 }: { request: ChangeRequest; dealNumber?: string; index?: number }) {
   const { nameOf } = useStaffNames();
+  const now = useNow();
   const [mode, setMode] = useState<Mode>("VIEW");
   const [reason, setReason] = useState("");
   const { data: quoteVersion } = useQuoteVersion(mode === "REVISE" ? request.quote_version_id : null);
@@ -80,9 +83,13 @@ export function RequestCard({ request, dealNumber, index = 0 }: { request: Chang
   const requestedQuantity = requestedChangesOf(request).quantity;
   // The quantity has its own row above; the other asked changes stay as "field: current → requested".
   const otherFields = requestedQuantity ? request.fields.filter((field) => !/quantity|qty/i.test(String(field.field ?? field.name ?? ""))) : request.fields;
+  // The time limit the backend sends with every request (§13), shown like the Inbox: "Due in 3h" / "2h overdue".
+  const isOverdue = isOpen && now !== null && request.sla_due_at !== null && new Date(request.sla_due_at).getTime() < now;
+  const dueText = isOpen && now !== null && request.sla_due_at ? (isOverdue ? `${formatRelative(request.sla_due_at, now).replace(" ago", "")} overdue` : `Due ${formatRelative(request.sla_due_at, now)}`) : null;
+  const footer = [request.assigned_to && `Handled by ${nameOf(request.assigned_to)}`, now !== null && `Asked ${formatRelative(request.created_at, now)}`].filter(Boolean).join(" · ");
 
   return (
-    <article className="animate-enter lift panel space-y-4 p-5" style={enterDelay(index)}>
+    <article className={`animate-enter lift panel flex flex-col gap-4 p-5 ${isOverdue ? "border-black!" : ""}`} style={enterDelay(index)}>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -91,11 +98,12 @@ export function RequestCard({ request, dealNumber, index = 0 }: { request: Chang
             {request.escalated_at && <span className="rounded-full border border-black px-2.5 py-0.5 text-[11px] font-medium">Escalated</span>}
           </div>
           {dealNumber && (
-            <Link href={`/deals/${request.deal_id}`} className="mt-0.5 inline-block text-xs text-neutral-500 hover:text-black hover:underline">
-              {dealNumber}
+            <Link href={`/deals/${request.deal_id}`} className="group mt-1 inline-flex items-center gap-1 text-sm font-medium underline-offset-4 hover:underline">
+              {dealNumber} <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
             </Link>
           )}
         </div>
+        {dueText && <span className={`shrink-0 text-xs tabular-nums ${isOverdue ? "font-semibold" : "text-neutral-500"}`}>{dueText}</span>}
       </header>
 
       {/* The new quantity, on its own row so it isn't missed (issue 1). */}
@@ -125,8 +133,8 @@ export function RequestCard({ request, dealNumber, index = 0 }: { request: Chang
         </dl>
       )}
 
-      {request.ai_notes && <p className="text-xs text-neutral-500">AI: {request.ai_notes}</p>}
-      {request.assigned_to && <p className="text-xs text-neutral-500">Handled by {nameOf(request.assigned_to)}</p>}
+      {request.ai_notes && <p className="text-xs text-neutral-500">AI note: {request.ai_notes}</p>}
+      {footer && <p className="text-xs text-neutral-500">{footer}</p>}
       {request.decline_reason && <p className="text-sm">Declined: {request.decline_reason}</p>}
       {/* Shown as soon as the backend sends closed_at (being added to ChangeRequestOut). */}
       {hasResult && <RequestResult request={request} />}
@@ -137,7 +145,8 @@ export function RequestCard({ request, dealNumber, index = 0 }: { request: Chang
         <p className="text-sm font-medium">Revision v{revision.version_no} waiting for approval. Approving it closes this request.</p>
       )}
       {isOpen && mode === "VIEW" && (
-        <div className="flex flex-wrap gap-2">
+        // mt-auto: in a row of cards (all as tall as the tallest), the buttons line up at the bottom.
+        <div className="mt-auto flex flex-wrap gap-2">
           {request.quote_version_id && (
             <Button variant="secondary" onClick={() => setMode("REVISE")}>
               Revise quote

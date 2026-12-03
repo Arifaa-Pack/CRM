@@ -56,7 +56,7 @@ export function ContactEditor({ contact, onClose }: { contact: Contact; onClose:
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <TextInput label="Name" value={form.full_name} onChange={(event) => update({ full_name: event.target.value })} maxLength={200} />
         <TextInput label="Designation" value={form.designation} onChange={(event) => update({ designation: event.target.value })} maxLength={200} />
-        <Select label="Prefers" value={form.preferred_channel} onChange={(event) => update({ preferred_channel: event.target.value })} options={CHANNELS} />
+        <Select label="Contact via" value={form.preferred_channel} onChange={(event) => update({ preferred_channel: event.target.value })} options={CHANNELS} />
         <TextInput label="Language" value={form.language} onChange={(event) => update({ language: event.target.value })} maxLength={16} />
         <TextInput label="Time zone" value={form.timezone} onChange={(event) => update({ timezone: event.target.value })} maxLength={64} />
       </div>

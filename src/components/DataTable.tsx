@@ -21,7 +21,7 @@ interface DataTableProps<Row> {
   activeKey?: string | null;
   minWidth?: number;
   emptyText?: string;
-  /** On a phone, one card per row instead of a table that scrolls sideways. */
+  /** On a phone or tablet, one card per row instead of a table that scrolls sideways. */
   mobileCard?: (row: Row) => ReactNode;
 }
 
@@ -36,7 +36,7 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
     );
   }
   const table = (
-    <div className={`animate-enter lift panel overflow-x-auto p-2 ${mobileCard ? "hidden md:block" : ""}`}>
+    <div className={`animate-enter lift panel overflow-x-auto p-2 ${mobileCard ? "hidden lg:block" : ""}`}>
       <table className="w-full table-fixed text-sm" style={{ minWidth }}>
         <colgroup>
           {columns.map((column) => (
@@ -77,12 +77,17 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
   if (!mobileCard) return table;
   return (
     <>
-      <ul className="space-y-2 md:hidden">
+      <ul className="space-y-2 lg:hidden">
         {rows.map((row) => (
           <li key={rowKey(row)}>
-            <button type="button" onClick={onRowClick && (() => onRowClick(row))} className={`animate-enter panel block w-full p-4 text-left ${activeKey === rowKey(row) ? "ring-1 ring-black" : ""}`}>
-              {mobileCard(row)}
-            </button>
+            {/* A card that opens something is a button; one with its own buttons inside (e.g. Stock's Edit) is a plain box. */}
+            {onRowClick ? (
+              <button type="button" onClick={() => onRowClick(row)} className={`animate-enter panel block w-full p-4 text-left ${activeKey === rowKey(row) ? "ring-1 ring-black" : ""}`}>
+                {mobileCard(row)}
+              </button>
+            ) : (
+              <div className="animate-enter panel p-4">{mobileCard(row)}</div>
+            )}
           </li>
         ))}
       </ul>

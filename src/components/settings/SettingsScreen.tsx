@@ -51,7 +51,15 @@ export function SettingsScreen() {
   return (
     <>
       <PageHeader title="Settings">
-        <div className="max-w-full overflow-x-auto">
+        {/* Seven tabs don't fit a phone or tablet: there they are one dropdown, so every section is reachable without swiping. */}
+        <select value={tab} onChange={(event) => setTab(event.target.value as Tab)} aria-label="Section" className="glass h-10 w-full rounded-full px-4 text-sm font-medium shadow-sm outline-none lg:hidden">
+          {tabsFor(role).map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+        <div className="hidden max-w-full overflow-x-auto lg:block">
           <SegmentedControl options={tabsFor(role)} value={tab} onChange={setTab} label="Section" />
         </div>
       </PageHeader>

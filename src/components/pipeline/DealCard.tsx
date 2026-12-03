@@ -10,7 +10,7 @@ import type { DealStage } from "@/lib/api/client";
 import type { Deal } from "@/lib/api/crm";
 import { formatRelative } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
-import { Avatar, DealFlag, enterDelay } from "@/components/ui";
+import { DealFlag, enterDelay } from "@/components/ui";
 import { LAYOUT_SPRING } from "@/config/motion";
 
 interface DealCardProps {
@@ -62,21 +62,22 @@ export function DealCard({ deal, ownerName, requests, index, isDragging, quickMo
           requests?.isResolved && !isClosedStage(deal.stage) && <span className="mt-2 inline-block rounded-full border border-neutral-300 px-2.5 py-0.5 text-[10px] font-medium text-neutral-600">Request resolved</span>
         )}
         <p className={`mt-1 text-xs ${isOverdue ? "font-medium text-black" : "text-neutral-500"}`}>
-          {deal.next_action_at && now !== null ? `${isOverdue ? "Overdue" : "Next"} ${formatRelative(deal.next_action_at, now)}` : "No next action"}
+          {deal.next_action_at && now !== null
+            ? isOverdue
+              ? `${formatRelative(deal.next_action_at, now).replace(" ago", "")} overdue`
+              : `Follow-up ${formatRelative(deal.next_action_at, now)}`
+            : "No follow-up planned"}
         </p>
-        <div className="mt-4 flex items-center justify-between border-t border-dashed border-neutral-200 pt-3">
+        <div className="mt-4 flex min-h-6 items-center border-t border-dashed border-neutral-200 pt-3">
           <span className="truncate text-xs text-neutral-500">{ownerName}</span>
-          <span className={`transition-opacity ${quickMoveStage ? "group-hover:opacity-0" : ""}`}>
-            <Avatar name={ownerName} />
-          </span>
         </div>
       </Link>
 
-      {/* Quick action: appears on hover, sits where the owner avatar is. */}
+      {/* Quick action: on hover with a mouse; always shown on touch screens, which have no hover. */}
       {quickMoveStage && (
         <button
           onClick={onQuickMove}
-          className="press absolute right-3.5 bottom-3.5 flex items-center gap-1 rounded-full bg-black px-3 py-1 text-[11px] font-semibold text-white opacity-0 transition-all group-hover:-translate-y-0.5 group-hover:opacity-100 hover:bg-neutral-800 focus-visible:opacity-100"
+          className="press absolute right-3.5 bottom-3.5 flex items-center gap-1 rounded-full bg-black px-3 py-1 text-[11px] font-semibold text-white opacity-0 transition-all group-hover:-translate-y-0.5 group-hover:opacity-100 hover:bg-neutral-800 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
           aria-label={`Move ${deal.number} to ${stageLabel(quickMoveStage)}`}
         >
           {stageLabel(quickMoveStage)} <ArrowRight className="size-3" />

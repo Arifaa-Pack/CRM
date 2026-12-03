@@ -22,7 +22,7 @@ export function BarList({ title, entries, format = (value) => value.toLocaleStri
       {entries.length === 0 && <p className={`text-sm ${isDark ? "text-neutral-500" : "text-neutral-400"}`}>No data for this period</p>}
       <ul className="group/bars space-y-3">
         {entries.map(([label, value], row) => (
-          <li key={label} className="group grid grid-cols-[minmax(0,7rem)_1fr] items-center gap-3">
+          <li key={label} className="group grid grid-cols-[minmax(0,10rem)_1fr] items-center gap-3">
             <span className={`truncate text-xs ${isDark ? "text-neutral-400" : "text-neutral-500"}`}>{label}</span>
             <div className="flex min-w-0 items-center gap-2">
               {value > 0 && (

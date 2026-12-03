@@ -5,7 +5,7 @@ import Link from "next/link";
 import { lostReasonLabel } from "@/config/stages";
 import { requestedChangesOf, useChangeRequests } from "@/lib/api/change-requests";
 import { type DealDetail as Deal, useDeal } from "@/lib/api/crm";
-import { channelLabel, formatCount, formatDate, formatRelative, humanize } from "@/lib/format";
+import { channelLabel, countryName, formatCount, formatDate, formatRelative, humanize, languageName } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { ActivityChat } from "@/components/deal/ActivityChat";
@@ -53,7 +53,7 @@ function Requirements({ deal }: { deal: Deal }) {
                     </span>
                   ),
                 ],
-                ["Deliver to", [requirement.delivery_city, requirement.delivery_country].filter(Boolean).join(", ")],
+                ["Deliver to", [requirement.delivery_city, requirement.delivery_country && countryName(requirement.delivery_country)].filter(Boolean).join(", ")],
                 ["Needed by", requirement.needed_by && formatDate(requirement.needed_by)],
               ]}
             />
@@ -144,12 +144,13 @@ export function DealDetail({ id }: { id: string }) {
               items={[
                 ["Name", contact.full_name],
                 ["Phone", contact.phone_e164],
-                ["Phone status", contact.phone_status && `${humanize(contact.phone_status)}${contact.phone_status_at ? ` · ${formatDate(contact.phone_status_at)}` : ""}`],
+                // Only a problem with the number is worth a line ("valid" and "unknown" are not).
+                ["Phone status", contact.phone_status && !["valid", "unknown"].includes(contact.phone_status) && `${humanize(contact.phone_status)} number${contact.phone_status_at ? ` · ${formatDate(contact.phone_status_at)}` : ""}`],
                 ["WhatsApp", contact.whatsapp_e164],
                 ["WhatsApp name", contact.whatsapp_profile_name],
                 ["Email", contact.email],
-                ["Prefers", contact.preferred_channel && channelLabel(contact.preferred_channel)],
-                ["Language", contact.language],
+                ["Contact via", contact.preferred_channel && channelLabel(contact.preferred_channel)],
+                ["Language", contact.language && languageName(contact.language)],
               ]}
             />
           </Section>

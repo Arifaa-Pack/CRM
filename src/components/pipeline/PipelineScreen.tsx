@@ -1,6 +1,6 @@
 "use client";
 
-import { Briefcase, SearchX, Trophy } from "lucide-react";
+import { SearchX } from "lucide-react";
 import { useState } from "react";
 import { can } from "@/config/roles";
 import { isClosedStage } from "@/config/stages";
@@ -11,13 +11,12 @@ import { type Deal, type DealFilters, hasAcceptedQuote, moveDeal, useFilteredDea
 import { EMPTY_FILTERS, type PipelineFilters, applyFilters, moveBlockedReason } from "@/lib/pipeline-cards";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
-import { AnimatedNumber } from "@/components/AnimatedNumber";
 import { showToast } from "@/components/Toaster";
 import { ExportButtons } from "@/components/ExportButtons";
 import { KanbanBoard } from "@/components/pipeline/KanbanBoard";
 import { PipelineTable } from "@/components/pipeline/PipelineTable";
 import { EMPTY_SERVER_FILTERS, type PipelineView, PipelineToolbar, type ServerFilters, ViewToggle } from "@/components/pipeline/PipelineToolbar";
-import { Button, ErrorState, LoadingState, PageHeader, StatCard } from "@/components/ui";
+import { Button, ErrorState, LoadingState, PageHeader } from "@/components/ui";
 
 /** The backend's query for the toolbar's server filters; unset ones are left out. */
 function toDealFilters(server: ServerFilters, ownerId: string): DealFilters {
@@ -40,6 +39,8 @@ export function PipelineScreen() {
   const [savedFilters, setFilters] = useState<PipelineFilters>(EMPTY_FILTERS);
   const [serverFilters, setServerFilters] = useState<ServerFilters>(EMPTY_SERVER_FILTERS);
   const [view, setView] = useState<PipelineView>("BOARD");
+  // Kept here, not in the toolbar: a filter change reloads the deals, and the toolbar is re-created after that.
+  const [areFiltersOpen, setFiltersOpen] = useState(false);
 
   // A sales person only sees their own deals, so the owner filter is for the roles that see everyone's.
   const canFilterByOwner = can(role, "SEE_ALL_DEALS");
@@ -68,19 +69,16 @@ export function PipelineScreen() {
 
   return (
     <>
-      <PageHeader title="Pipeline" subtitle={`${openCount} open deals`}>
+      <PageHeader title="Pipeline" subtitle={`${openCount} open · ${wonCount} won`}>
         <div className="flex flex-wrap items-center gap-2">
           <ExportButtons entity="deals" />
           <ViewToggle view={view} onViewChange={setView} />
         </div>
       </PageHeader>
 
-      <div className="mb-4 grid grid-cols-2 gap-3">
-        <StatCard index={1} icon={Briefcase} label="Open deals" value={<AnimatedNumber value={openCount} />} />
-        <StatCard index={2} icon={Trophy} label="Won" value={<AnimatedNumber value={wonCount} />} />
-      </div>
-
       <PipelineToolbar
+        areFiltersOpen={areFiltersOpen}
+        onToggleFilters={() => setFiltersOpen((open) => !open)}
         filters={filters}
         serverFilters={serverFilters}
         onFiltersChange={setFilters}

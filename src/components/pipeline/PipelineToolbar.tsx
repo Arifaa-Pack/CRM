@@ -1,6 +1,6 @@
 "use client";
 
-import { Columns3, List, Search, X } from "lucide-react";
+import { Columns3, List, Search, SlidersHorizontal, X } from "lucide-react";
 import { type PipelineFilters, type PipelineSort, hasActiveFilters } from "@/lib/pipeline-cards";
 import { SegmentedControl } from "@/components/ui";
 
@@ -34,6 +34,9 @@ export const EMPTY_SERVER_FILTERS: ServerFilters = { country: "", productId: "",
 export const hasServerFilters = (filters: ServerFilters) => Object.entries(filters).some(([, value]) => Boolean(value));
 
 interface PipelineToolbarProps {
+  /** Whether the extra filters are shown (owned by the page, so it survives a reload). */
+  areFiltersOpen: boolean;
+  onToggleFilters: () => void;
   filters: PipelineFilters;
   serverFilters: ServerFilters;
   /** Salespeople to filter by; empty hides the filter. */
@@ -54,10 +57,14 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
   );
 }
 
-/** One row of controls that scopes the stats, the board and the table together, plus the backend's filters. */
-export function PipelineToolbar({ filters, serverFilters, owners, products, canSeeTeamFlags, onFiltersChange, onServerFiltersChange, onClear }: PipelineToolbarProps) {
+/**
+ * Search and owner stay in view; everything else (sort, country, product, value range, team flags) sits behind one
+ * "Filters" button with a count, so the board starts right under the toolbar, also on a phone.
+ */
+export function PipelineToolbar({ areFiltersOpen, onToggleFilters, filters, serverFilters, owners, products, canSeeTeamFlags, onFiltersChange, onServerFiltersChange, onClear }: PipelineToolbarProps) {
   const update = (patch: Partial<PipelineFilters>) => onFiltersChange({ ...filters, ...patch });
   const updateServer = (patch: Partial<ServerFilters>) => onServerFiltersChange({ ...serverFilters, ...patch });
+  const hiddenCount = Object.values(serverFilters).filter(Boolean).length + (filters.sort === "DEFAULT" ? 0 : 1);
 
   return (
     <div className="animate-enter sticky top-0 z-20 -mx-1 mb-4 flex flex-wrap items-center gap-2 px-1 py-2.5 md:-mx-4 md:px-4">
@@ -88,13 +95,14 @@ export function PipelineToolbar({ filters, serverFilters, owners, products, canS
         </select>
       )}
 
-      <select value={filters.sort} onChange={(event) => update({ sort: event.target.value as PipelineSort })} aria-label="Sort deals" className={`${CONTROL} min-w-0 flex-1 px-4 text-neutral-600 sm:flex-none`}>
-        {Object.entries(SORT_LABEL).map(([sort, label]) => (
-          <option key={sort} value={sort}>
-            {label}
-          </option>
-        ))}
-      </select>
+      <button
+        type="button"
+        aria-expanded={areFiltersOpen}
+        onClick={onToggleFilters}
+        className={`press flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm shadow-sm transition-colors ${hiddenCount ? "bg-black font-medium text-white" : "glass text-neutral-600 hover:bg-white"}`}
+      >
+        <SlidersHorizontal className="size-4" /> Filters{hiddenCount ? ` (${hiddenCount})` : ""}
+      </button>
 
       {(hasActiveFilters(filters) || hasServerFilters(serverFilters)) && (
         <button onClick={onClear} className="press flex h-10 items-center gap-1 rounded-full px-4 text-sm text-neutral-500 transition-colors hover:bg-white/60 hover:text-black">
@@ -102,30 +110,39 @@ export function PipelineToolbar({ filters, serverFilters, owners, products, canS
         </button>
       )}
 
-      <div className="flex w-full flex-wrap items-center gap-2">
-        <input
-          value={serverFilters.country}
-          onChange={(event) => updateServer({ country: event.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2) })}
-          placeholder="Country"
-          aria-label="Country (2 letters)"
-          className={`${CONTROL} w-28 px-4 placeholder:text-neutral-400`}
-        />
-        {products.length > 0 && (
-          <select value={serverFilters.productId} onChange={(event) => updateServer({ productId: event.target.value })} aria-label="Product" className={`${CONTROL} min-w-0 flex-1 px-4 sm:flex-none ${serverFilters.productId ? "font-medium" : "text-neutral-600"}`}>
-            <option value="">All products</option>
-            {products.map((product) => (
-              <option key={product.id} value={product.id}>
-                {product.name}
+      {areFiltersOpen && (
+        <div className="animate-enter flex w-full flex-wrap items-center gap-2">
+          <select value={filters.sort} onChange={(event) => update({ sort: event.target.value as PipelineSort })} aria-label="Sort deals" className={`${CONTROL} min-w-0 flex-1 px-4 text-neutral-600 sm:flex-none`}>
+            {Object.entries(SORT_LABEL).map(([sort, label]) => (
+              <option key={sort} value={sort}>
+                {label}
               </option>
             ))}
           </select>
-        )}
-        <input type="number" min="0" value={serverFilters.minValue} onChange={(event) => updateServer({ minValue: event.target.value })} placeholder="Min AED" aria-label="Minimum value in AED" className={`${CONTROL} w-32 px-4 placeholder:text-neutral-400`} />
-        <input type="number" min="0" value={serverFilters.maxValue} onChange={(event) => updateServer({ maxValue: event.target.value })} placeholder="Max AED" aria-label="Maximum value in AED" className={`${CONTROL} w-32 px-4 placeholder:text-neutral-400`} />
-        {canSeeTeamFlags && <Toggle label="Unassigned" checked={serverFilters.unassigned} onChange={(unassigned) => updateServer({ unassigned })} />}
-        {canSeeTeamFlags && <Toggle label="Escalated" checked={serverFilters.escalated} onChange={(escalated) => updateServer({ escalated })} />}
-        <Toggle label="Opted out" checked={serverFilters.optedOut} onChange={(optedOut) => updateServer({ optedOut })} />
-      </div>
+          <input
+            value={serverFilters.country}
+            onChange={(event) => updateServer({ country: event.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2) })}
+            placeholder="Country"
+            aria-label="Country (2 letters)"
+            className={`${CONTROL} w-28 px-4 placeholder:text-neutral-400`}
+          />
+          {products.length > 0 && (
+            <select value={serverFilters.productId} onChange={(event) => updateServer({ productId: event.target.value })} aria-label="Product" className={`${CONTROL} min-w-0 flex-1 px-4 sm:flex-none ${serverFilters.productId ? "font-medium" : "text-neutral-600"}`}>
+              <option value="">All products</option>
+              {products.map((product) => (
+                <option key={product.id} value={product.id}>
+                  {product.name}
+                </option>
+              ))}
+            </select>
+          )}
+          <input type="number" min="0" value={serverFilters.minValue} onChange={(event) => updateServer({ minValue: event.target.value })} placeholder="Min AED" aria-label="Minimum value in AED" className={`${CONTROL} w-32 px-4 placeholder:text-neutral-400`} />
+          <input type="number" min="0" value={serverFilters.maxValue} onChange={(event) => updateServer({ maxValue: event.target.value })} placeholder="Max AED" aria-label="Maximum value in AED" className={`${CONTROL} w-32 px-4 placeholder:text-neutral-400`} />
+          {canSeeTeamFlags && <Toggle label="Unassigned" checked={serverFilters.unassigned} onChange={(unassigned) => updateServer({ unassigned })} />}
+          {canSeeTeamFlags && <Toggle label="Escalated" checked={serverFilters.escalated} onChange={(escalated) => updateServer({ escalated })} />}
+          <Toggle label="Opted out" checked={serverFilters.optedOut} onChange={(optedOut) => updateServer({ optedOut })} />
+        </div>
+      )}
     </div>
   );
 }

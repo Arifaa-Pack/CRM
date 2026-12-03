@@ -95,9 +95,9 @@ function PaletteDialog() {
             }}
             onKeyDown={handleKeyDown}
             placeholder="Search deals by number, e.g. D-1004"
-            className="h-14 flex-1 bg-transparent text-[15px] outline-none placeholder:text-neutral-400"
+            // The popup is only this field, so the site-wide keyboard ring would just box the text; the caret shows focus.
+            className="h-14 flex-1 bg-transparent text-[15px] outline-none! placeholder:text-neutral-400"
           />
-          <kbd className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] text-neutral-500">Esc</kbd>
         </label>
 
         <ul className="max-h-[50vh] overflow-y-auto p-2" role="listbox">

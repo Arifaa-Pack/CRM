@@ -89,8 +89,22 @@ function ApprovalStatus({ versionId, canList, approvals }: { versionId: string; 
 function QuoteLines({ quote }: { quote: QuoteVersion }) {
   if (quote.lines.length === 0) return null;
   return (
-    <div className="mb-5 overflow-x-auto">
-      <table className="w-full min-w-[480px] text-sm">
+    <div className="mb-5">
+      {/* On a phone each line is a small block (item, then qty × unit price = total), not a table to scroll sideways. */}
+      <ul className="divide-y divide-dashed divide-neutral-200 sm:hidden">
+        {quote.lines.map((line) => (
+          <li key={line.line_no} className="py-2.5 text-sm">
+            <p>{line.description}</p>
+            <p className="mt-0.5 flex justify-between gap-3 text-neutral-500 tabular-nums">
+              <span>
+                {formatCount(line.quantity)} {line.unit} × {formatMoney(line.unit_price, quote.currency)}
+              </span>
+              <span className="font-medium text-black">{formatMoney(line.line_total, quote.currency)}</span>
+            </p>
+          </li>
+        ))}
+      </ul>
+      <table className="hidden w-full text-sm sm:table">
         <thead>
           <tr className="text-left text-xs text-neutral-500">
             <th className="py-2 pr-3 font-medium">Item</th>

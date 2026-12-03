@@ -7,7 +7,6 @@ import { stageLabel } from "@/config/stages";
 import type { Deal } from "@/lib/api/crm";
 import { formatRelative, humanize } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
-import { Avatar } from "@/components/ui";
 
 /** Fixed widths keep every column lined up, whatever the text length. */
 const COLUMNS = [
@@ -28,12 +27,40 @@ function Cell({ main, sub, subIsStrong = false }: { main: ReactNode; sub?: React
   );
 }
 
+/** When the deal's follow-up is due, in the same words as the board cards and Today. */
+function followUpText(deal: Deal, now: number | null): { text: string; isOverdue: boolean } {
+  if (!deal.next_action_at || now === null) return { text: "—", isOverdue: false };
+  const isOverdue = new Date(deal.next_action_at).getTime() < now;
+  const relative = formatRelative(deal.next_action_at, now);
+  return { text: isOverdue ? `${relative.replace(" ago", "")} overdue` : `Follow-up ${relative}`, isOverdue };
+}
+
 export function PipelineTable({ deals, ownerName }: { deals: Deal[]; ownerName: (id: string | null) => string }) {
   const router = useRouter();
   const now = useNow();
 
   return (
-    <div className="animate-enter lift panel overflow-x-auto p-2">
+    <>
+      {/* Phone and tablet: one card per deal instead of a table that scrolls sideways. */}
+      <ul className="space-y-2 lg:hidden">
+        {deals.map((deal) => {
+          const due = followUpText(deal, now);
+          return (
+            <li key={deal.id}>
+              <Link href={`/deals/${deal.id}`} className="animate-enter panel block p-4">
+                <p className="flex items-center justify-between gap-3">
+                  <span className="font-semibold">{deal.number}</span>
+                  <span className={`text-xs ${due.isOverdue ? "font-semibold" : "text-neutral-500"}`}>{due.text}</span>
+                </p>
+                <p className="mt-1 text-xs text-neutral-500">
+                  {[stageLabel(deal.stage), ownerName(deal.owner_user_id), deal.ai_enabled ? null : "AI paused", deal.opted_out_at ? "Opted out" : null].filter(Boolean).join(" · ")}
+                </p>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    <div className="animate-enter lift panel hidden overflow-x-auto p-2 lg:block">
       <table className="w-full min-w-[760px] table-fixed text-sm">
         <colgroup>
           {COLUMNS.map((column) => (
@@ -52,7 +79,7 @@ export function PipelineTable({ deals, ownerName }: { deals: Deal[]; ownerName: 
         <tbody className="divide-y divide-dashed divide-neutral-200">
           {deals.map((deal) => {
             const owner = ownerName(deal.owner_user_id);
-            const isOverdue = now !== null && deal.next_action_at !== null && new Date(deal.next_action_at).getTime() < now;
+            const due = followUpText(deal, now);
             return (
               <tr key={deal.id} onClick={() => router.push(`/deals/${deal.id}`)} className="cursor-pointer transition-colors hover:bg-white/60">
                 <Cell
@@ -66,23 +93,14 @@ export function PipelineTable({ deals, ownerName }: { deals: Deal[]; ownerName: 
                 />
                 <Cell main={stageLabel(deal.stage)} />
                 <Cell main={deal.ai_enabled ? "On" : "Paused"} sub={deal.ai_paused_reason ? humanize(deal.ai_paused_reason) : undefined} />
-                <Cell
-                  main={
-                    <span className="flex items-center gap-2">
-                      <Avatar name={owner} /> {owner}
-                    </span>
-                  }
-                />
-                <Cell
-                  main={deal.next_action_at && now !== null ? formatRelative(deal.next_action_at, now) : "—"}
-                  sub={isOverdue ? "Overdue" : undefined}
-                  subIsStrong={isOverdue}
-                />
+                <Cell main={owner} />
+                <Cell main={<span className={due.isOverdue ? "font-semibold" : undefined}>{due.text}</span>} />
               </tr>
             );
           })}
         </tbody>
       </table>
     </div>
+    </>
   );
 }

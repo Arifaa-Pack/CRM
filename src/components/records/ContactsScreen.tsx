@@ -1,9 +1,9 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type Company, type Contact, useCompanies, useContact, useContacts } from "@/lib/api/records";
-import { channelLabel, formatDate, humanize } from "@/lib/format";
+import { channelLabel, countryName, formatDate, humanize, languageName } from "@/lib/format";
 import { useDebounced } from "@/hooks/useDebounced";
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { ExportButtons } from "@/components/ExportButtons";
@@ -17,6 +17,33 @@ const TABS = [
 
 type Tab = (typeof TABS)[number]["id"];
 
+const phoneOf = (contact: Contact) => contact.phone_e164 ?? contact.whatsapp_e164 ?? "—";
+// phone_status is the backend's check of the number: only a problem is worth showing ("valid" and "unknown" are not).
+const phoneProblem = (contact: Contact) => (contact.phone_status && !["valid", "unknown"].includes(contact.phone_status) ? `${humanize(contact.phone_status)} number` : null);
+const locationOf = (company: Company) => [company.city, company.country_code && countryName(company.country_code)].filter(Boolean).join(", ");
+
+/** One contact as a card on a phone, instead of a table that scrolls sideways. */
+function ContactCard({ contact }: { contact: Contact }) {
+  return (
+    <>
+      <p className="font-medium">{contact.full_name ?? "—"}</p>
+      {contact.designation && <p className="text-xs text-neutral-500">{contact.designation}</p>}
+      <p className="mt-2 text-sm">{[phoneOf(contact), phoneProblem(contact)].filter(Boolean).join(" · ")}</p>
+      {contact.email && <p className="truncate text-sm text-neutral-600">{contact.email}</p>}
+      {contact.preferred_channel && <p className="mt-1 text-xs text-neutral-500">Contact via {[channelLabel(contact.preferred_channel), contact.language && languageName(contact.language)].filter(Boolean).join(" · ")}</p>}
+    </>
+  );
+}
+
+function CompanyCard({ company }: { company: Company }) {
+  return (
+    <>
+      <p className="font-medium">{company.name}</p>
+      <p className="text-xs text-neutral-500">{[company.customer_type && humanize(company.customer_type), locationOf(company)].filter(Boolean).join(" · ")}</p>
+    </>
+  );
+}
+
 /** §20.6 contacts and companies: search, open one to edit it, add a company. */
 export function ContactsScreen() {
   const [tab, setTab] = useState<Tab>("contacts");
@@ -24,6 +51,11 @@ export function ContactsScreen() {
   const query = useDebounced(search.trim());
   const [openId, setOpenId] = useState<string | null>(null);
   const [isAddingCompany, setIsAddingCompany] = useState(false);
+  const editorRef = useRef<HTMLDivElement>(null);
+  // The form opens above the list: bring it into view, or a tap low on a phone's list seems to do nothing.
+  useEffect(() => {
+    if (openId || isAddingCompany) editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [openId, isAddingCompany]);
   const contacts = useContacts(tab === "contacts" ? query : null);
   const companies = useCompanies(tab === "companies" ? query : null);
 
@@ -36,14 +68,13 @@ export function ContactsScreen() {
 
   const contactColumns: Column<Contact>[] = [
     { label: "Name", cell: (contact) => contact.full_name ?? "—", sub: (contact) => contact.designation, width: "30%" },
-    // phone_status: whether the number works (checked by the backend).
-    { label: "Phone", cell: (contact) => contact.phone_e164 ?? contact.whatsapp_e164 ?? "—", sub: (contact) => [contact.phone_status && humanize(contact.phone_status), contact.email].filter(Boolean).join(" · "), width: "34%" },
-    { label: "Prefers", cell: (contact) => (contact.preferred_channel ? channelLabel(contact.preferred_channel) : "—"), sub: (contact) => contact.language, width: "18%" },
-    { label: "Added", cell: (contact) => formatDate(contact.created_at), sub: (contact) => contact.source, width: "18%" },
+    { label: "Phone", cell: phoneOf, sub: (contact) => [phoneProblem(contact), contact.email].filter(Boolean).join(" · "), width: "34%" },
+    { label: "Contact via", cell: (contact) => (contact.preferred_channel ? channelLabel(contact.preferred_channel) : "—"), sub: (contact) => contact.language && languageName(contact.language), width: "18%" },
+    { label: "Added", cell: (contact) => formatDate(contact.created_at), sub: (contact) => contact.source && humanize(contact.source), width: "18%" },
   ];
   const companyColumns: Column<Company>[] = [
-    { label: "Company", cell: (company) => company.name, sub: (company) => company.customer_type, width: "30%" },
-    { label: "Location", cell: (company) => [company.city, company.country_code].filter(Boolean).join(", ") || "—", width: "20%" },
+    { label: "Company", cell: (company) => company.name, sub: (company) => company.customer_type && humanize(company.customer_type), width: "30%" },
+    { label: "Location", cell: (company) => locationOf(company) || "—", width: "20%" },
     { label: "VAT / TRN", cell: (company) => company.vat_trn ?? "—", width: "18%" },
     { label: "Website", cell: (company) => company.website ?? "—", width: "18%" },
     { label: "Added", cell: (company) => formatDate(company.created_at), width: "14%" },
@@ -77,7 +108,7 @@ export function ContactsScreen() {
         </div>
       </div>
 
-      <div className="mb-4 empty:hidden">
+      <div ref={editorRef} className="mb-4 scroll-mt-4 empty:hidden">
         {tab === "contacts" &&
           openId &&
           (openContact.data?.id === openId ? (
@@ -103,12 +134,12 @@ export function ContactsScreen() {
         <ErrorState message={active.error.message} />
       ) : tab === "contacts" ? (
         contacts.data ? (
-          <DataTable rows={contacts.data} columns={contactColumns} rowKey={(contact) => contact.id} activeKey={openId} onRowClick={(contact) => setOpenId(contact.id)} emptyText="No contacts found" />
+          <DataTable rows={contacts.data} columns={contactColumns} rowKey={(contact) => contact.id} activeKey={openId} onRowClick={(contact) => setOpenId(contact.id)} emptyText="No contacts found" mobileCard={(contact) => <ContactCard contact={contact} />} />
         ) : (
           <LoadingState />
         )
       ) : companies.data ? (
-        <DataTable rows={companies.data} columns={companyColumns} rowKey={(company) => company.id} activeKey={openId} onRowClick={(company) => (setOpenId(company.id), setIsAddingCompany(false))} emptyText="No companies found" />
+        <DataTable rows={companies.data} columns={companyColumns} rowKey={(company) => company.id} activeKey={openId} onRowClick={(company) => (setOpenId(company.id), setIsAddingCompany(false))} emptyText="No companies found" mobileCard={(company) => <CompanyCard company={company} />} />
       ) : (
         <LoadingState />
       )}

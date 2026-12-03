@@ -3,6 +3,7 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { ROLE_LABEL, type Role } from "@/config/roles";
+import { countryName, languageName } from "@/lib/format";
 import { type NewStaff, type StaffAccount, type StaffPatch, createStaff, editStaff, resetStaffMfa, setAvailability, unlockStaff, useStaffAccounts } from "@/lib/api/admin";
 import { type Column, DataTable } from "@/components/DataTable";
 import { FormCard, Select, TextInput } from "@/components/forms";
@@ -21,6 +22,9 @@ const alertLabel = (channel: string) => ALERT_CHANNELS.find((option) => option.v
 /** "en, ar" ⇄ ["en", "ar"]: lists typed as comma-separated codes. */
 const toList = (text: string, upper = false) => text.split(/[\s,]+/).filter(Boolean).map((item) => (upper ? item.toUpperCase() : item.toLowerCase()));
 const joinList = (items: string[] | null | undefined) => (items ?? []).join(", ");
+const statusOf = (account: StaffAccount) => (!account.is_active ? "Inactive" : account.locked ? "Locked" : account.is_away ? "Away" : "Active");
+/** "en, ar · IN" as people read it: "English, Arabic · India" (the edit form still takes the codes). */
+const dealsIn = (account: StaffAccount) => [(account.languages ?? []).map(languageName).join(", "), (account.countries ?? []).map(countryName).join(", ")].filter(Boolean).join(" · ");
 
 /** Admin (MFA): a new staff user. The one-time password is shown here once, then never again. */
 function NewUserForm({ onClose }: { onClose: () => void }) {
@@ -167,16 +171,30 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
   const columns: Column<StaffAccount>[] = [
     { label: "Name", cell: (account) => account.full_name, sub: (account) => account.email, width: "24%" },
     { label: "Role", cell: (account) => ROLE_LABEL[account.role as Role] ?? account.role, sub: (account) => account.phone_e164, width: "14%" },
-    { label: "Status", cell: (account) => (!account.is_active ? "Inactive" : account.locked ? "Locked" : account.is_away ? "Away" : "Active"), sub: (account) => (account.totp_enrolled ? "Authenticator set up" : "No authenticator"), width: "16%" },
+    { label: "Status", cell: statusOf, sub: (account) => (account.totp_enrolled ? "Authenticator set up" : "No authenticator"), width: "16%" },
     {
       label: "Gets deals in",
-      cell: (account) => [joinList(account.languages), joinList(account.countries)].filter(Boolean).join(" · ") || "—",
+      cell: (account) => dealsIn(account) || "—",
       sub: (account) => joinList(account.category_codes) || undefined,
       width: "18%",
     },
     { label: "Alerts", cell: (account) => (account.alert_channels ?? []).map(alertLabel).join(", ") || "—", width: "14%" },
-    { label: "Covers", cell: (account) => staff.find((member) => member.id === account.backup_user_id)?.full_name ?? "—", width: "14%" },
+    // backup_user_id: the colleague who covers this person while they are away (§9.3).
+    { label: "Backup", cell: (account) => backupOf(account) ?? "—", width: "14%" },
   ];
+  const backupOf = (account: StaffAccount) => staff.find((member) => member.id === account.backup_user_id)?.full_name;
+  /** One person as a card on a phone, instead of a table that scrolls sideways. */
+  const card = (account: StaffAccount) => (
+    <>
+      <p className="font-medium">{account.full_name}</p>
+      <p className="text-xs text-neutral-500">{account.email}</p>
+      <p className="mt-2 text-sm">
+        {ROLE_LABEL[account.role as Role] ?? account.role} · {statusOf(account)} · {account.totp_enrolled ? "Authenticator set up" : "No authenticator"}
+      </p>
+      {dealsIn(account) && <p className="mt-0.5 text-xs text-neutral-500">Gets deals in {dealsIn(account)}</p>}
+      {backupOf(account) && <p className="mt-0.5 text-xs text-neutral-500">Backup: {backupOf(account)}</p>}
+    </>
+  );
   const openAccount = staff.find((account) => account.id === openId);
 
   return (
@@ -193,7 +211,7 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
       )}
       {isAdding && <NewUserForm onClose={() => setIsAdding(false)} />}
       {openAccount && <UserEditor key={openAccount.id} account={openAccount} staff={staff} canManage={canManage} onClose={() => setOpenId(null)} />}
-      <DataTable rows={staff} columns={columns} rowKey={(account) => account.id} activeKey={openId} onRowClick={(account) => (setOpenId(account.id), setIsAdding(false))} />
+      <DataTable rows={staff} columns={columns} rowKey={(account) => account.id} activeKey={openId} onRowClick={(account) => (setOpenId(account.id), setIsAdding(false))} mobileCard={card} />
     </div>
   );
 }

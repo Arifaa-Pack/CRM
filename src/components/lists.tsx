@@ -1,7 +1,7 @@
 "use client";
 
 /** Rows and panels shared by Today and the Inbox page. */
-import { ArrowRight, CircleCheck } from "lucide-react";
+import { ArrowRight, CircleAlert, CircleCheck } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -9,7 +9,7 @@ import { LAYOUT_SPRING } from "@/config/motion";
 import type { InboxItem } from "@/lib/api/crm";
 import { formatRelative, humanize } from "@/lib/format";
 import { ApprovalTimerRing } from "@/components/charts/ApprovalTimerRing";
-import { Avatar, enterDelay } from "@/components/ui";
+import { enterDelay } from "@/components/ui";
 
 export function Panel({ title, count, index, children }: { title: string; count?: number; index: number; children: ReactNode }) {
   return (
@@ -34,8 +34,10 @@ export function EmptyRow({ text }: { text: string }) {
 interface DealRowProps {
   href: string;
   title: string;
-  detail: string;
-  trailing: ReactNode;
+  /** Second line; left out when there is nothing worth saying. */
+  detail?: string;
+  /** Right-hand text (a time); inbox rows put their time under the title instead. */
+  trailing?: ReactNode;
   isUrgent?: boolean;
   leading?: ReactNode;
   /** Quick action shown on hover, so common work is done without opening the deal. */
@@ -50,12 +52,13 @@ export function DealRow({ href, title, detail, trailing, isUrgent = false, leadi
         href={href}
         className={`flex items-center gap-3 rounded-full border py-1.5 pr-4 pl-1.5 transition-all duration-500 group-hover:translate-x-1 group-hover:bg-white/70 group-hover:shadow-sm ${isUrgent ? "border-black" : "border-neutral-200 group-hover:border-neutral-400"}`}
       >
-        {leading ?? <Avatar name={title} size="md" inverted={isUrgent} />}
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{title}</p>
-          <p className="truncate text-xs text-neutral-500">{detail}</p>
+        {leading}
+        <div className={`min-w-0 flex-1 ${leading ? "" : "pl-3"}`}>
+          {/* Two lines on a phone, so the action in a long title stays readable. */}
+          <p className="line-clamp-2 text-sm font-medium sm:line-clamp-none sm:truncate">{title}</p>
+          {detail && <p className="line-clamp-2 text-xs text-neutral-500 sm:line-clamp-none sm:truncate">{detail}</p>}
         </div>
-        <span className={`shrink-0 text-xs tabular-nums transition-opacity ${isUrgent ? "font-semibold" : "text-neutral-500"} ${action ? "group-hover:opacity-0" : ""}`}>{trailing}</span>
+        {trailing && <span className={`shrink-0 text-xs tabular-nums transition-opacity ${isUrgent ? "font-semibold" : "text-neutral-500"} ${action ? "group-hover:opacity-0" : ""}`}>{trailing}</span>}
         <ArrowRight className="size-4 shrink-0 -translate-x-1 text-neutral-400 opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100" />
       </Link>
       {action && (
@@ -70,17 +73,30 @@ export function DealRow({ href, title, detail, trailing, isUrgent = false, leadi
   );
 }
 
-/** One inbox item (§20.2): an approval, change request, below-minimum alert or buyer message, with its timer. */
-export function InboxRow({ item, now }: { item: InboxItem; now: number }) {
+/** When an inbox item is due, in words: "2h overdue", "Due in 1h", or how long ago it arrived when it has no deadline. */
+function dueText(item: InboxItem, now: number): string {
+  if (!item.due_at) return formatRelative(item.created_at, now);
+  const relative = formatRelative(item.due_at, now);
+  return item.overdue ? `${relative.replace(" ago", "")} overdue` : `Due ${relative}`;
+}
+
+/**
+ * One inbox item (§20.2): an approval, change request, below-minimum alert or buyer message. The time sits under
+ * the title; the type is left out when the list is already filtered to one type (showKind false).
+ */
+export function InboxRow({ item, now, showKind = true }: { item: InboxItem; now: number; showKind?: boolean }) {
   return (
     <DealRow
       href={`/deals/${item.deal_id}`}
       title={item.title}
-      detail={`${item.deal_number} · ${humanize(item.kind)}`}
-      trailing={item.overdue ? "Overdue" : formatRelative(item.due_at ?? item.created_at, now)}
+      detail={[item.deal_number, showKind ? humanize(item.kind) : null, dueText(item, now)].filter(Boolean).join(" · ")}
       isUrgent={item.overdue}
       leading={
-        item.due_at ? (
+        item.overdue ? (
+          <span className="grid size-8 place-items-center" aria-label="Overdue">
+            <CircleAlert className="size-6" />
+          </span>
+        ) : item.due_at ? (
           <span className="grid size-8 place-items-center">
             <ApprovalTimerRing start={item.created_at} deadline={item.due_at} now={now} />
           </span>

@@ -92,7 +92,7 @@ function DatePill() {
   // The backend isn't reachable, so the screens show sample data.
   const isDemo = useSyncExternalStore(subscribeDemoMode, isDemoMode, () => false);
   return (
-    <div className="lift glass hidden h-11 items-center gap-2.5 rounded-full px-4 text-sm shadow-sm sm:flex">
+    <div className="lift glass hidden h-11 shrink-0 items-center gap-2.5 rounded-full px-4 text-sm whitespace-nowrap shadow-sm sm:flex">
       <CalendarDays className="size-4" />
       {now !== null && <span className="tabular-nums">{formatToday(now)}</span>}
       {isDemo && <span className="rounded-full bg-black px-2.5 py-0.5 text-[11px] font-medium text-white">Sample data</span>}
@@ -120,14 +120,13 @@ export function TopBar() {
       <div className="flex flex-1 items-center justify-end gap-2">
         <button
           onClick={openCommandPalette}
-          aria-label="Search (Ctrl+K)"
-          className="group press glass flex h-11 flex-1 items-center gap-3 rounded-full py-1.5 pr-4 pl-1.5 text-sm text-neutral-400 shadow-sm hover:bg-white hover:text-black sm:w-80 sm:flex-none"
+          aria-label="Search deals"
+          className="group press glass flex h-11 flex-1 items-center gap-3 rounded-full py-1.5 pr-4 pl-1.5 text-sm text-neutral-400 shadow-sm hover:bg-white hover:text-black lg:w-80 lg:flex-none"
         >
           <span className="grid size-8 place-items-center rounded-full bg-black text-white transition-transform duration-500 group-hover:rotate-90">
             <Search className="size-3.5" />
           </span>
-          <span className="flex-1 text-left">Search deals…</span>
-          <kbd className="hidden rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] text-neutral-500 sm:inline">Ctrl K</kbd>
+          <span className="min-w-0 flex-1 truncate text-left">Search deals…</span>
         </button>
         <AttentionBell />
       </div>

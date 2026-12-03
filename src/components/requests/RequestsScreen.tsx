@@ -7,10 +7,7 @@ import { useDeals } from "@/lib/api/crm";
 import { RequestCard } from "@/components/requests/RequestCard";
 import { ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
 
-const TABS = [
-  { id: "open", label: "Open" },
-  { id: "closed", label: "Closed" },
-] as const;
+const TAB_LABEL: Record<RequestStatus, string> = { open: "Open", closed: "Closed" };
 
 /** §13: every change request the buyer made, open ones oldest-due first. */
 export function RequestsScreen() {
@@ -19,10 +16,15 @@ export function RequestsScreen() {
   const { data: deals } = useDeals();
   const numberOf = (dealId: string) => deals?.find((deal) => deal.id === dealId)?.number;
 
+  // Only the shown tab is loaded, so a tab's count appears once it has been opened (no extra call for the other).
+  const [counts, setCounts] = useState<Partial<Record<RequestStatus, number>>>({});
+  if (requests && counts[status] !== requests.length) setCounts({ ...counts, [status]: requests.length });
+  const tabs = (Object.keys(TAB_LABEL) as RequestStatus[]).map((id) => ({ id, label: counts[id] === undefined ? TAB_LABEL[id] : `${TAB_LABEL[id]} (${counts[id]})` }));
+
   return (
     <>
       <PageHeader title="Requests" subtitle={requests ? `${requests.length} ${status}` : undefined}>
-        <SegmentedControl options={TABS} value={status} onChange={setStatus} label="Status" />
+        <SegmentedControl options={tabs} value={status} onChange={setStatus} label="Status" />
       </PageHeader>
 
       {error && !requests ? (
@@ -35,7 +37,7 @@ export function RequestsScreen() {
           <p className="mt-3 font-medium">No {status} requests</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {requests.map((request, index) => (
             <RequestCard key={request.id} request={request} dealNumber={numberOf(request.deal_id)} index={index} />
           ))}

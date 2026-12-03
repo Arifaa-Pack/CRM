@@ -41,7 +41,7 @@ export function OrderProgress({ order }: { order: Order }) {
       {STEPS.map((step, index) => (
         <li key={step.status} className="min-w-0">
           <span className={`block h-1.5 rounded-full ${index <= reached ? "bg-black" : "bg-neutral-200"}`} />
-          <span className={`mt-1.5 block truncate text-[11px] ${index === reached ? "font-semibold text-black" : "text-neutral-500"}`}>{step.label}</span>
+          <span className={`mt-1.5 block text-[11px] leading-tight ${index === reached ? "font-semibold text-black" : "text-neutral-500"}`}>{step.label}</span>
         </li>
       ))}
     </ol>
