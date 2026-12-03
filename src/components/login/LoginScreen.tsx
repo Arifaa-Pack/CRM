@@ -20,6 +20,7 @@ import {
   verifyAppCode,
   verifyEmailCode,
 } from "@/lib/api/auth";
+import { BrandMark } from "@/components/BrandMark";
 import { GlassBackdrop } from "@/components/GlassBackdrop";
 
 type Step =
@@ -150,7 +151,7 @@ export function LoginScreen() {
     <main className="grid min-h-screen place-items-center px-4">
       <GlassBackdrop />
       <div className="animate-enter panel w-full max-w-sm p-8">
-        <span className="mx-auto grid size-12 place-items-center rounded-full bg-black text-lg font-bold text-white">A</span>
+        <BrandMark size={56} className="mx-auto block" />
         <h1 className="mt-4 text-center text-3xl font-light tracking-tight">{TITLES[step.name]}</h1>
 
         {step.name === "SIGN_IN" && (

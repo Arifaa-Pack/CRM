@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import { type Permission, can } from "@/config/roles";
 import { useSession } from "@/store/session";
+import { BrandMark } from "@/components/BrandMark";
 import { ProfileMenu } from "@/components/ProfileMenu";
 
 const NAV_ITEMS: { href: string; label: string; icon: typeof Inbox; matches: string[]; permission?: Permission }[] = [
@@ -51,7 +52,7 @@ export function Sidebar() {
   return (
     <aside className="panel relative z-50 flex items-center justify-between gap-3 px-3 py-2.5 md:sticky md:top-4 md:h-[calc(100vh-2rem)] md:w-56 md:shrink-0 md:flex-col md:items-stretch md:justify-start md:p-4 md:pt-6">
       <Link href="/" className="group flex shrink-0 items-center gap-2.5 md:px-3">
-        <span className="grid size-8 place-items-center rounded-full bg-black text-sm font-bold text-white transition-transform duration-500 group-hover:rotate-[360deg]">A</span>
+        <BrandMark size={32} className="transition-transform duration-500 group-hover:-rotate-6" />
         <span className="hidden text-base font-semibold tracking-tight md:inline">Arifaa</span>
       </Link>
       {/* On short screens the links scroll here, so the person card (with Log out) stays in view. */}
