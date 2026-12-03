@@ -1,0 +1,97 @@
+"use client";
+
+import { useState } from "react";
+import { can } from "@/config/roles";
+import { type ErpFilter, type ErpItem, setForSale, useErpItems } from "@/lib/api/erp";
+import { formatCount } from "@/lib/format";
+import { useSession } from "@/store/session";
+import { type Column, DataTable } from "@/components/DataTable";
+import { ErrorState, LoadingState, SegmentedControl } from "@/components/ui";
+
+const FILTERS: { id: ErpFilter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "for_sale", label: "For sale" },
+  { id: "not_for_sale", label: "Not for sale" },
+  { id: "unlinked", label: "No website link" },
+  { id: "warnings", label: "Links to check" },
+];
+
+const stockText = (item: ErpItem) => (item.stock === null ? "—" : `${formatCount(item.stock)} ${item.unit}`);
+const websiteText = (item: ErpItem) => (item.link_warning ? `Check: ${item.link_warning}` : item.cms_product_id ? (item.link_manual ? "Linked by hand" : "Linked") : "No website link");
+/** Whether the state is the import's rule or the manager's switch (which survives later imports). */
+const saleSource = (item: ErpItem) => (item.for_sale_override === null ? "Import rule" : "Set by the manager");
+
+/** #80: the manager's switch; "Use rule" drops the override so the import decides again. */
+function ForSaleSwitch({ item }: { item: ErpItem }) {
+  return (
+    <span className="flex items-center gap-2">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={item.for_sale}
+        aria-label={`${item.sku} for sale`}
+        onClick={() => void setForSale(item, !item.for_sale)}
+        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-300 ${item.for_sale ? "bg-black" : "bg-neutral-300"}`}
+      >
+        <span className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow transition-transform duration-300 ${item.for_sale ? "translate-x-5" : ""}`} />
+      </button>
+      {item.for_sale_override !== null && (
+        <button type="button" onClick={() => void setForSale(item, null)} className="press rounded-full px-2 py-1 text-[11px] text-neutral-500 hover:bg-black/5 hover:text-black">
+          Use rule
+        </button>
+      )}
+    </span>
+  );
+}
+
+/** WP-D12: every ERP item with its website link, for-sale state and stock in the ERP unit (no cost here). */
+export function ErpItems() {
+  const { role } = useSession();
+  const [filter, setFilter] = useState<ErpFilter>("all");
+  const { data: items, error } = useErpItems(filter, can(role, "SEE_ERP_ITEMS"));
+  const canSwitch = can(role, "SET_FOR_SALE");
+
+  const columns: Column<ErpItem>[] = [
+    { label: "Item", cell: (item) => item.description, sub: (item) => [item.sku, item.part_no, item.brand].filter(Boolean).join(" · ") },
+    { label: "Packing", cell: (item) => item.packing ?? "—", width: "14%" },
+    { label: "Stock", cell: stockText, width: "14%" },
+    { label: "Website", cell: websiteText, width: "20%" },
+    { label: "For sale", cell: (item) => (canSwitch ? <ForSaleSwitch item={item} /> : item.for_sale ? "Yes" : "No"), sub: saleSource, width: "16%" },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <div className="scroll-thin -mx-1 flex overflow-x-auto px-1">
+        <SegmentedControl options={FILTERS} value={filter} onChange={setFilter} label="Show" />
+      </div>
+      {error && !items ? (
+        <ErrorState message={error.message} />
+      ) : items ? (
+        <DataTable
+          rows={items}
+          columns={columns}
+          rowKey={(item) => item.sku}
+          minWidth={860}
+          emptyText="No ERP items here"
+          mobileCard={(item) => (
+            <div className="flex items-start gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold">{item.description}</p>
+                <p className="text-xs text-neutral-500">{[item.sku, item.brand, item.packing].filter(Boolean).join(" · ")}</p>
+                <p className="mt-2 text-xs text-neutral-600">
+                  {stockText(item)} · {websiteText(item)}
+                </p>
+                <p className="text-xs text-neutral-400">
+                  {item.for_sale ? "For sale" : "Not for sale"} · {saleSource(item)}
+                </p>
+              </div>
+              {canSwitch && <ForSaleSwitch item={item} />}
+            </div>
+          )}
+        />
+      ) : (
+        <LoadingState />
+      )}
+    </div>
+  );
+}

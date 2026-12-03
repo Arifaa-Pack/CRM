@@ -155,6 +155,9 @@ export const ADMIN_ROUTES: [string, RegExp, Handler][] = [
     Object.assign(setting, { value: body.value, updated_at: nowIso() });
     return json(setting);
   }],
+  // The sample keeps each switch as a "features.<key>" setting; the list answers with its key, state and time.
+  ["GET", /^\/v1\/feature-flags$/, () =>
+    json(getRecords().settings.filter((item) => item.key.startsWith("features.")).map((item) => ({ key: item.key.slice("features.".length), enabled: Boolean(item.value), updated_at: item.updated_at })))],
   ["PUT", /^\/v1\/feature-flags\/([^/]+)$/, ([key], body) => {
     const setting = getRecords().settings.find((item) => item.key === `features.${key}`);
     if (setting) Object.assign(setting, { value: Boolean(body.enabled), updated_at: nowIso() });

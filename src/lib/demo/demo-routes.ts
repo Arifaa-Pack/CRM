@@ -38,7 +38,7 @@ export type Handler = (params: string[], body: Body, query: URLSearchParams) => 
 let loggingInUser: StaffMember | null = null;
 let nextReference = 1;
 
-function withDeal(handle: (deal: DealDetail, body: Body) => Response): Handler {
+export function withDeal(handle: (deal: DealDetail, body: Body) => Response): Handler {
   return ([id], body) => {
     const deal = dealById(id);
     return canSee(deal) ? handle(deal, body) : problem(404, "Deal not found");
@@ -159,7 +159,10 @@ const DEAL_ROUTES: [string, RegExp, Handler][] = [
   })],
   ["POST", /^\/v1\/deals\/([^/]+)\/ai$/, withDeal((deal, body) => {
     const enabled = Boolean(body.enabled);
-    changeDeal(deal, { ai_enabled: enabled, ai_paused_reason: enabled ? null : "human_takeover" }, enabled ? "Handed the conversation back to the AI" : "Took over from the AI");
+    // D65: pausing the AI takes over every buyer channel; resuming hands them all back.
+    const { contact } = deal;
+    const everyChannel = ([["whatsapp", contact.whatsapp_e164], ["email", contact.email], ["phone", contact.phone_e164], ["telegram", contact.telegram_chat_id]] as const).filter(([, value]) => value).map(([channel]) => channel);
+    changeDeal(deal, { ai_enabled: enabled, ai_paused_reason: enabled ? null : "human_takeover", taken_over_channels: enabled ? [] : [...everyChannel] }, enabled ? "Handed every channel back to the AI" : "Took over every channel");
     return json(deal);
   })],
   ["POST", /^\/v1\/deals\/([^/]+)\/reassign$/, withDeal((deal, body) => {

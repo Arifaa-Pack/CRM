@@ -27,21 +27,23 @@ The backend must list the site's origin in `KX_APP_CORS_PUBLIC_ORIGINS`. Call `/
 Mock without a backend: `npx @stoplight/prism-cli mock docs/handoff/openapi/openapi-website.json --port 4011`
 (and `openapi-cms.json` on another port).
 
-**Check:** Postman `Kairox-Website` → *Start a session* returns `201` from your machine.
+**Check:** Postman `Kairox-Website` → *1. Start a website chat session* returns `201` from your machine.
 
 ---
 
 ## 1. Send the visitor's place, and do the assistant's actions
 
 This is the change with the most effect: the assistant then knows the page and moves it.
-`website-adapter/arifa-site-actions.patch` is the exact change the live test ran (5 files, about 50 lines):
+`website-adapter/arifa-site-actions.patch` is the exact change the live test ran (4 files, about 55 lines):
 
 1. `src/lib/arifaApi.ts`: the `SiteAction` type, `actions?` on `MessageOut`, and `siteContext()` (path, page,
    locale, family filter, product page, quick view). Send `context: siteContext()` with every message.
 2. `src/assistant/brain.ts`: `toAction(r.actions)` maps the backend's actions onto the site's own:
    `show_family` → `family`, `show_product` → `product` (by its ref, from `catalogue.json`), `fill_enquiry` →
-   `quote`, `factory_tour` → `factory`, `navigate` / `scroll_to` → a new `navigate` action.
-3. `src/assistant/assistant.ts` `act()`: `navigate` goes to the path of the page's locale.
+   `quote`, `factory_tour` → `factory`, `navigate` / `scroll_to` → a new `navigate` action (to the path of the
+   page's locale).
+3. `src/assistant/types.ts`: the new `navigate` action type.
+4. `src/assistant/assistant.ts` `act()`: `navigate` goes to that path.
 
 ```bash
 git apply path/to/arifa-site-actions.patch
@@ -50,10 +52,15 @@ git apply path/to/arifa-site-actions.patch
 Then:
 * do each action `id` once (the instant layer and the AI may send the same intent);
 * use `resolved.path_ar` on Arabic pages, `resolved.path_en` otherwise;
-* run the actions one after another, and stop the queue when the visitor scrolls or clicks.
+* run the actions one after another, and stop the queue when the visitor scrolls or clicks;
+* `show_product` (1 Dec, OPEN_QUESTIONS #90): `view: "page"` opens the full product page `/products/<id>`,
+  `view: "quick"` the quick view `/products?p=<id>`. The CMS switch `site.product_pages` decides which: on →
+  the product page (or another dedicated page), off → the quick view. Arifa's switch will be **on**, so the
+  site must render `/products/<id>` and `/ar/products/<id>`. The backend sets `view` from the switch (WP-D14,
+  2 Dec).
 
 **Check (live test 20 Nov):** "show me kitchen foil" on the home page opens `/products?family=foil`; "do you
-have 8325?" opens the 8325 quick view; "where are your certificates?" goes to `/quality#documents`; Arabic
+have 8325?" opened the 8325 quick view (with `product_pages` on, #90, it opens the 8325 product page); "where are your certificates?" goes to `/quality#documents`; Arabic
 "أرني حاويات ألمنيوم" on `/ar` opens the containers in Arabic. Test cases for every phrase:
 `vectors/site-nav.json`.
 
@@ -112,13 +119,16 @@ instead (`kx.chat.in`, step 6), so voice and text stay one conversation.
 `phone`, `extra`, `message`, `locale`, `whatsapp_opt_in`, `email_opt_in`, `consent_wording`. With an open chat,
 also `session_id` and the session token (the enquiry joins the same deal); without one, a Turnstile token. A
 phone or an email is required (`422 reason: "empty"`). Show the `reference` from the answer: "We have your
-enquiry (W-3F9A2C)".
+enquiry (W-3F9A2C)". The **name** stays optional (#103, 2 Dec: a verified phone or email is enough).
+Keep the chat open after the form: the assistant goes on asking for the missing details until the salesperson
+contacts the buyer (#85, built 2 Dec). With a chat open the answer also has `reply`: the assistant's follow-up
+question; show it as an assistant message in the chat (without a chat it is `null`).
 
 The two consent ticks are separate, never pre-ticked, and `consent_wording` is the exact sentence next to them
 (the CRM keeps it as the proof of consent, SRS §8 / §22).
 
-**Check:** Postman `Kairox-Website` → *Enquiry desk*; in the CRM the deal shows the note "Website enquiry
-(Contact page)" with English labels and a salesperson.
+**Check:** Postman `Kairox-Website` → *7. Enquiry desk on the Contact page*; in the CRM the deal shows the note
+"Website enquiry (Contact page)" with English labels and a salesperson.
 
 ---
 
@@ -127,13 +137,33 @@ The two consent ticks are separate, never pre-ticked, and `consent_wording` is t
 * When an `ask_contact` action arrives, show a small card in the chat: name, phone, email, and the two ticks
   ("Send my quotation on WhatsApp", "Send it by email"). Send it with `POST /v1/public/sessions/{id}/contact`.
   The answer is always `{ok: true}` (it never reveals whether the person was known).
-* Send `POST /v1/public/sessions/{id}/events` when the visitor moves: `page_view` and `product_open` (just to
-  keep the place), `product_dwell` with `seconds` after 20 s on a product, `enquiry_add` when they add to the
-  enquiry list, `idle` with `seconds` after 45 s without a move on Contact. When the answer has a `reply`, show
-  it as an assistant message and do its `actions`. The backend decides (at most 3 per visit, never before the
-  visitor has written or spoken).
+* Send `POST /v1/public/sessions/{id}/events` when the visitor moves, always with the current `context`.
+  `page_view` and `product_open` only keep the place. Three events can make the assistant speak first (a
+  nudge). The site runs their timers and the backend trusts them, so run them exactly like this (1 Dec,
+  OPEN_QUESTIONS #86):
 
-**Check:** chat once, then stay 25 s on a product: the assistant offers the product's sizes and packing.
+  | Event | Send it | Timer |
+  |---|---|---|
+  | `product_dwell` with `seconds` | after 20 s on one product (product page or quick view; `context.product_id` or `quick_view_id` set) | **once per product opening**; restart the timer when the visitor opens another product |
+  | `enquiry_add` | when the visitor adds a product to the enquiry list (`context.enquiry_list` updated) | none |
+  | `idle` with `seconds` | after 45 s without a move on Contact (`context.page: "contact"`) | restart it on **any** scroll, click or typing |
+
+  Send **no** event while the assistant is answering (from sending a message until the stream's `done`, or
+  until the JSON answer arrives) and **none during a voice call**. When the answer has a `reply`, show it as
+  an assistant message and do its `actions`; usually it is empty.
+* The backend decides whether to nudge (built 2 Dec, #86): never before the visitor has written or spoken;
+  each kind (product, enquiry list, Contact) at most once a visit; at least 90 s after the latest visitor
+  message or assistant reply; never while a voice session may be open (from asking for a voice room until its
+  token expires); English and Arabic visits only. A visitor who opted out is never nudged (#118). Nudges
+  written by the AI to fit the page and the conversation come in **v2** (#86).
+* Cope with an empty answer (1 Dec, OPEN_QUESTIONS #113). The website assistant never goes silent (built 2 Dec):
+  an open request gets a holding line and a follow-up question, and the nudges go on, except for a visitor who
+  opted out. An empty `reply` still happens (no nudge due, an opt-out; the website chat itself is never taken
+  over, 2 Dec), so keep handling it: show nothing new, never an error.
+
+**Check:** chat once, wait 90 s, then stay 25 s on a product: the assistant offers the product's sizes and packing,
+once (the site sends one `product_dwell` for that opening; the same product later gives no second product
+nudge).
 
 ---
 
@@ -205,6 +235,11 @@ The section ids the assistant scrolls to must stay as they are (`CMS_API.md` §3
 film section is `floor` (the nav links `/#floor`); the assistant's `goFactory()` uses `#factory`, the press
 section. Keep both ids, and use `floor` for the film.
 
+Five section ids are still missing on the site (1 Dec, OPEN_QUESTIONS #82); add them as DOM ids, or the
+assistant cannot scroll there: HM-02 `intro` (home, the company), PR-02 `families` (products, browse by
+family), PR-06 `not-listed` (products, "Not listed?"), QA-06 `see-it` (quality), CL-04 `your-business`
+(clients).
+
 **Check:** change a product's name in the CMS and publish: the product page shows it within a minute, and the
 assistant uses the new name.
 
@@ -214,11 +249,11 @@ assistant uses the new name.
 
 | # | Done when | Prove it with |
 |---|---|---|
-| 1 | context sent, actions done | the four phrases in step 1 move the page |
+| 1 | context sent, actions done | the four phrases in step 1 move the page; `/products/<id>` renders (#90) |
 | 2 | SSE | the first `action` event comes before the first `delta` |
 | 3 | text box | typing works without a microphone |
-| 4 | enquiry desk | Postman *Enquiry desk*; the CRM deal has the English note |
-| 5 | contact card, nudges | the card's consent appears in the CRM; a nudge after 25 s on a product |
+| 4 | enquiry desk | Postman *7. Enquiry desk on the Contact page*; the CRM deal has the English note |
+| 5 | contact card, nudges | the card's consent appears in the CRM; chat once, wait 90 s after the last reply, then stay 25 s on a product: one product nudge; no event while the assistant answers or during a call; opening the same product again later gives no second product nudge |
 | 6 | voice data channel | page moves and captions during a call |
-| 7 | CMS content, revalidate, preview, images | a published change shows within a minute |
+| 7 | CMS content, revalidate, preview, images, section ids | a published change shows within a minute; the five ids of step 7 are in the DOM (#82) |
 | 8 | Arabic | the same checks on `/ar` pages (paths from `resolved.path_ar`) |

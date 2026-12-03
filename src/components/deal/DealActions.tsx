@@ -271,7 +271,7 @@ export function OwnerValue({ deal }: { deal: DealDetail }) {
   );
 }
 
-/** Who is talking to the buyer, the AI's summary, and (manager / MD) take over or hand back. */
+/** Who is talking to the buyer, the AI's summary, and taking over (or handing back) every channel at once. */
 export function AiCard({ deal, now }: { deal: DealDetail; now: number | null }) {
   const { role } = useSession();
   // A stop from the buyer can never be lifted from here (§8.1).
@@ -290,7 +290,8 @@ export function AiCard({ deal, now }: { deal: DealDetail; now: number | null }) 
         {canToggle && (
           <div className="flex shrink-0 flex-col items-end gap-1.5">
             <button onClick={() => void setAiEnabled(deal, !deal.ai_enabled)} className="press rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-neutral-200">
-              {deal.ai_enabled ? "Take over" : "Hand back"}
+              {/* Every channel at once; one channel at a time is in the Controls panel. */}
+              {deal.ai_enabled ? "Take over all channels" : "Hand back all channels"}
             </button>
             {/* AiToggleIn.reason: pause for an exception (something unusual) rather than to take over the chat. */}
             {deal.ai_enabled && (

@@ -11,6 +11,7 @@ import { useStaffNames } from "@/hooks/useStaffNames";
 import { ActivityChat } from "@/components/deal/ActivityChat";
 import { BuyerConversation } from "@/components/deal/BuyerConversation";
 import { AiCard, OwnerValue, StageActions } from "@/components/deal/DealActions";
+import { DealControlsCard, OpenRequestBanner } from "@/components/deal/DealControls";
 import { DealOrder } from "@/components/deal/DealOrder";
 import { QuotePanel } from "@/components/deal/QuotePanel";
 import { RequestCard } from "@/components/requests/RequestCard";
@@ -102,6 +103,8 @@ export function DealDetail({ id }: { id: string }) {
               <h1 className="text-4xl font-light tracking-tight md:text-5xl">{title}</h1>
               <StageTag stage={deal.stage} />
               <DealFlag deal={deal} />
+              {/* #103: a basic deal (description and one channel) is priced by hand. */}
+              {deal.qualification === "basic" && !["WON", "LOST"].includes(deal.stage) && <span className="rounded-full border border-black px-2.5 py-1 text-[10px] font-semibold">Pricing needed</span>}
               {deal.taken_over_by && <span className="rounded-full bg-black px-2.5 py-1 text-[10px] font-semibold text-white">Taken over by {nameOf(deal.taken_over_by)}</span>}
             </div>
             <p className="mt-1 text-sm text-neutral-500">{[deal.number, firstRequirement?.product_text].filter(Boolean).join(" · ")}</p>
@@ -120,6 +123,7 @@ export function DealDetail({ id }: { id: string }) {
           {deal.lost_note && ` · ${deal.lost_note}`}
         </p>
       )}
+      <OpenRequestBanner deal={deal} />
       {deal.missing_fields.length > 0 && (
         <p className="animate-enter glass rounded-full px-5 py-3 text-sm shadow-sm" style={enterDelay(2)}>
           <span className="font-semibold">Missing:</span> {deal.missing_fields.map(humanize).join(", ")}
@@ -157,6 +161,7 @@ export function DealDetail({ id }: { id: string }) {
         </div>
         <div className="space-y-4 md:space-y-5">
           <AiCard deal={deal} now={now} />
+          <DealControlsCard deal={deal} now={now} />
           <BuyerConversation deal={deal} />
           <ActivityChat deal={deal} />
         </div>

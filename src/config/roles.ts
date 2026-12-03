@@ -39,7 +39,17 @@ export type Permission =
   | "USE_WORKBOOK"
   | "EDIT_COMPANY"
   | "EDIT_TEXTS"
-  | "EDIT_TEMPLATES";
+  | "EDIT_TEMPLATES"
+  | "CREATE_DEALS"
+  | "TAKE_OVER_CHANNELS"
+  | "PAUSE_FOLLOWUPS"
+  | "REFRESH_QUOTES"
+  | "DECLINE_SPECIAL_PRICE"
+  | "ERASE_BUYERS"
+  | "REPRICE_QUOTES"
+  | "SEE_ERP_ITEMS"
+  | "SET_FOR_SALE"
+  | "SEE_ERP_COSTS";
 
 const PERMISSIONS: Record<Permission, Role[]> = {
   SEE_ALL_DEALS: ["manager", "md", "admin"],
@@ -47,7 +57,8 @@ const PERMISSIONS: Record<Permission, Role[]> = {
   REASSIGN_DEALS: ["manager", "md"],
   APPROVE_QUOTES: ["sales", "manager", "md"],
   LIST_APPROVALS: ["manager", "md"],
-  TOGGLE_AI: ["manager", "md"],
+  // POST /v1/deals/{id}/ai (D65): pausing the AI takes over every buyer channel. "The salesperson, manager or MD" (and admin).
+  TOGGLE_AI: ["sales", "manager", "md", "admin"],
   REOPEN_DEALS: ["manager", "md"],
   TAKE_OVER_DEALS: ["md"],
   // Payment and WON are human, MFA steps (§15): not for admin.
@@ -76,6 +87,20 @@ const PERMISSIONS: Record<Permission, Role[]> = {
   EDIT_COMPANY: ["manager", "md", "admin"],
   EDIT_TEXTS: ["manager", "md"],
   EDIT_TEMPLATES: ["manager", "md", "admin"],
+  // 2 Dec (CRM_API.md "1 Dec decisions"): a deal entered by hand; take over or hand back the AI per channel; follow-ups.
+  CREATE_DEALS: ["sales", "manager", "md", "admin"],
+  TAKE_OVER_CHANNELS: ["sales", "manager", "md", "admin"],
+  PAUSE_FOLLOWUPS: ["sales", "manager", "md", "admin"],
+  // "Keep refreshing this quote", declining a special price and deleting a buyer's data: manager or MD (the last two with MFA).
+  REFRESH_QUOTES: ["manager", "md"],
+  DECLINE_SPECIAL_PRICE: ["manager", "md"],
+  ERASE_BUYERS: ["manager", "md"],
+  // D64: the quotes with outdated prices after a price-list change, re-priced with one click (MFA).
+  REPRICE_QUOTES: ["manager", "md"],
+  // WP-D12: the ERP items (no cost), the manager's for-sale switch (#80), and the ERP costs (#112, MFA).
+  SEE_ERP_ITEMS: ["manager", "admin", "md"],
+  SET_FOR_SALE: ["manager", "md"],
+  SEE_ERP_COSTS: ["manager", "md"],
 };
 
 export function can(role: Role, permission: Permission): boolean {

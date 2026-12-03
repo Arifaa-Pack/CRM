@@ -170,10 +170,14 @@ function applyWorkbook(query: URLSearchParams) {
 
 // ---------- ERP list and website links (D61) ----------
 
-/** The sample check reads no cells: it answers like a typical ERP list (one new item, packing marked not sellable). */
+/** The sample check reads no cells: it answers like a typical ERP list (one new item, packing marked not for sale, one for-sale item without a website link). */
 function erpImport(query: URLSearchParams) {
   const saved = query.get("dry_run") !== "true";
-  return json({ rows: 42, created: 1, updated: 35, sellable: 30, not_sellable: 12, linked_to_website: 29, ambiguous_links: 1, errors: [], saved });
+  return json({
+    rows: 42, created: 1, updated: 35, rekeyed: 0, for_sale: 30, not_for_sale: 12, missing_now_zero: 0, costs_changed: 3, linked_to_website: 29, website_products_known: true,
+    unlinked: [{ sku: "AC-9001", description: "Aluminium container 9001", brand: null, packing: "500 pcs", reason: "no website product with this code" }],
+    link_warnings: ["AC-8342 matches two website products: confirm the link"], errors: [], saved,
+  });
 }
 
 /** A website product's sellable variants: the products linked to it, described without amounts. */

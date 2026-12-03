@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { type Setting, saveSetting, setFeatureFlag, useSettings } from "@/lib/api/admin";
+import { type Setting, saveSetting, setFeatureFlag, useFeatureFlags, useSettings } from "@/lib/api/admin";
 import { formatDateTime, humanize } from "@/lib/format";
 import { Button, ErrorState, LoadingState } from "@/components/ui";
 import { FieldGroup, PillList, Toggle, UnitInput } from "@/components/settings/SettingControls";
 
 /**
- * Feature switches have no list of their own: they arrive among the settings as "features.<key>" (the live
- * backend's names) and save through PUT /v1/feature-flags/<key> with {enabled}.
+ * Feature switches have their own list (GET /v1/feature-flags, 2 Dec) and save through PUT /v1/feature-flags/<key>.
+ * The backend may also list them among the settings as "features.<key>": those rows give the description only.
  */
 const FLAG_PREFIX = "features.";
 
@@ -80,16 +80,54 @@ function SettingRow({ setting, canEdit }: { setting: Setting; canEdit: boolean }
   );
 }
 
-/** §20.11 business settings: timers, follow-up days, VAT, Incoterm, validity, hours, opt-out rules, feature switches. */
+/**
+ * §20.11 the feature switches, each with its real state (GET /v1/feature-flags). The description comes from the
+ * matching "features.<key>" setting when the backend has one.
+ */
+function FeatureSwitches({ canEdit, settings }: { canEdit: boolean; settings: Setting[] }) {
+  const { data: flags, error } = useFeatureFlags();
+  if (error && !flags) return <ErrorState message={error.message} />;
+  if (!flags) return <LoadingState />;
+  if (flags.length === 0) return null;
+  return (
+    <section className="space-y-2">
+      <h2 className="px-1 text-lg font-medium tracking-tight">Feature switches</h2>
+      <ul className="animate-enter panel divide-y divide-dashed divide-neutral-200 px-6 py-1 md:px-8">
+        {flags.map((flag) => {
+          const key = `${FLAG_PREFIX}${flag.key}`;
+          const label = nameOf(key);
+          const description = settings.find((setting) => setting.key === key)?.description;
+          return (
+            <li key={flag.key} className="flex items-center gap-4 py-5" title={`Changed ${formatDateTime(flag.updated_at)}`}>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium">{label}</p>
+                {/* The switch says On or Off itself. */}
+                {description && <p className="text-xs text-neutral-500">{description.replace(/\s*\(v2\)/i, " (coming later)")}</p>}
+              </div>
+              <Toggle checked={flag.enabled} label={label} disabled={!canEdit} onChange={(enabled) => void setFeatureFlag(flag.key, enabled)} />
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** §20.11 business settings: timers, follow-up days, VAT, Incoterm, validity, hours, opt-out rules; then the feature switches. */
 export function BusinessSettings({ canEdit }: { canEdit: boolean }) {
   const { data: settings, error } = useSettings();
   if (error && !settings) return <ErrorState message={error.message} />;
   if (!settings) return <LoadingState />;
+  // The switches have their own list now, so they are not repeated among the settings.
+  const plainSettings = settings.filter((setting) => !setting.key.startsWith(FLAG_PREFIX));
   return (
-    <ul className="animate-enter panel divide-y divide-dashed divide-neutral-200 px-6 py-1 md:px-8">
-      {settings.map((setting) => (
-        <SettingRow key={`${setting.key}-${setting.updated_at}`} setting={setting} canEdit={canEdit} />
-      ))}
-    </ul>
+    <div className="space-y-6">
+      <ul className="animate-enter panel divide-y divide-dashed divide-neutral-200 px-6 py-1 md:px-8">
+        {plainSettings.map((setting) => (
+          <SettingRow key={`${setting.key}-${setting.updated_at}`} setting={setting} canEdit={canEdit} />
+        ))}
+      </ul>
+      <FeatureSwitches canEdit={canEdit} settings={settings} />
+    </div>
   );
 }

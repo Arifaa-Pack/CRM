@@ -1,6 +1,6 @@
 "use client";
 
-import { SearchX } from "lucide-react";
+import { Plus, SearchX } from "lucide-react";
 import { useState } from "react";
 import { can } from "@/config/roles";
 import { isClosedStage } from "@/config/stages";
@@ -14,6 +14,7 @@ import { useSession } from "@/store/session";
 import { showToast } from "@/components/Toaster";
 import { ExportButtons } from "@/components/ExportButtons";
 import { KanbanBoard } from "@/components/pipeline/KanbanBoard";
+import { NewDealForm } from "@/components/pipeline/NewDealForm";
 import { PipelineTable } from "@/components/pipeline/PipelineTable";
 import { EMPTY_SERVER_FILTERS, type PipelineView, PipelineToolbar, type ServerFilters, ViewToggle } from "@/components/pipeline/PipelineToolbar";
 import { Button, ErrorState, LoadingState, PageHeader } from "@/components/ui";
@@ -41,6 +42,7 @@ export function PipelineScreen() {
   const [view, setView] = useState<PipelineView>("BOARD");
   // Kept here, not in the toolbar: a filter change reloads the deals, and the toolbar is re-created after that.
   const [areFiltersOpen, setFiltersOpen] = useState(false);
+  const [isAddingDeal, setIsAddingDeal] = useState(false);
 
   // A sales person only sees their own deals, so the owner filter is for the roles that see everyone's.
   const canFilterByOwner = can(role, "SEE_ALL_DEALS");
@@ -73,8 +75,14 @@ export function PipelineScreen() {
         <div className="flex flex-wrap items-center gap-2">
           <ExportButtons entity="deals" />
           <ViewToggle view={view} onViewChange={setView} />
+          {can(role, "CREATE_DEALS") && !isAddingDeal && (
+            <Button onClick={() => setIsAddingDeal(true)}>
+              <Plus className="size-4" /> New deal
+            </Button>
+          )}
         </div>
       </PageHeader>
+      {isAddingDeal && <NewDealForm onClose={() => setIsAddingDeal(false)} />}
 
       <PipelineToolbar
         areFiltersOpen={areFiltersOpen}

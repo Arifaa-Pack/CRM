@@ -348,7 +348,13 @@ export interface paths {
          */
         get: operations["list_deals_v1_deals_get"];
         put?: never;
-        post?: never;
+        /**
+         * Create Deal
+         * @description #103: a salesperson (or the manager / MD) enters a deal by hand: a product description and a phone
+         *     or email are enough. It is QUALIFIED at once (basic: the salesperson prices it; full: the automatic
+         *     quotation) and belongs to the salesperson who made it (the manager's goes to the usual assignment).
+         */
+        post: operations["create_deal_v1_deals_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -472,9 +478,137 @@ export interface paths {
         put?: never;
         /**
          * Toggle Ai
-         * @description Manager/MD takes over (AI off) or hands the conversation back (AI on).
+         * @description D65 (#113): pausing the AI is a takeover of every buyer channel (never the website chat);
+         *     resuming hands every channel back and closes a review request. The salesperson, manager or MD.
          */
         post: operations["toggle_ai_v1_deals__deal_id__ai_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deals/{deal_id}/channels/takeover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Over Channels
+         * @description D65 (#113 rule 3): take one channel over or all (`channels` None). The AI is quiet there only; on
+         *     the buyer's other channels it answers as usual. 422 for the website chat (it is never taken over).
+         */
+        post: operations["take_over_channels_v1_deals__deal_id__channels_takeover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deals/{deal_id}/channels/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release Channels
+         * @description D65 (#113 rule 6): the deal's salesperson, the manager or the MD resumes the AI on these channels
+         *     (all when None); the follow-ups start again once no channel is taken over. 422 after an opt-out.
+         */
+        post: operations["release_channels_v1_deals__deal_id__channels_release_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deals/{deal_id}/followups/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause Followups
+         * @description D63 (#98): the salesperson, manager or MD stops the AI's follow-ups on this deal (every queued one
+         *     is cancelled). Idempotent. Only "Resume follow-ups" starts them again.
+         */
+        post: operations["pause_followups_v1_deals__deal_id__followups_pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deals/{deal_id}/followups/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume Followups
+         * @description D63: clears the pause and starts a new day 2/5/10/17/24 sequence from now for the sent quote
+         *     (also after the buyer's one fresh sequence was used up). 422 when no sent quote waits for the buyer
+         *     or the buyer opted out.
+         */
+        post: operations["resume_followups_v1_deals__deal_id__followups_resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deals/{deal_id}/quote-refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Quote Refresh
+         * @description D64 (#100): "keep refreshing this quote". Off (default): one re-quote on expiry per deal. On: every
+         *     expiry with changed catalogue prices drafts a re-quote again. Manager or MD.
+         */
+        put: operations["quote_refresh_v1_deals__deal_id__quote_refresh_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deals/{deal_id}/offer/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline Offer
+         * @description #101 (2 Dec): only the manager or the MD declines a special price (MFA). The salesperson gets a
+         *     task to tell the buyer with this reason; the AI keeps the buyer engaged and never says "declined".
+         */
+        post: operations["decline_offer_v1_deals__deal_id__offer_decline_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -603,6 +737,29 @@ export interface paths {
          *     Opted out badge, LOST proposed. Add only; a stop is never removed here.
          */
         post: operations["opt_out_v1_deals__deal_id__opt_out_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deals/{deal_id}/buyer/erase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Erase Buyer
+         * @description #124 (2 Dec): "Delete this buyer's data" (manager or MD, MFA). Every channel is stopped first, then
+         *     the person's details and messages are removed from the CRM, automation and the AI's records
+         *     (CONTACT_ANONYMISED); only the hashed stop stays, so they are never contacted again. Deals, quotes
+         *     and orders keep their numbers and amounts (UAE VAT records, OPEN_QUESTIONS #132).
+         */
+        post: operations["erase_buyer_v1_deals__deal_id__buyer_erase_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -808,6 +965,49 @@ export interface paths {
         get: operations["list_approvals_v1_approvals_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/quotes/outdated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Outdated
+         * @description D64 (#100): after a price-list change, every sent quotation (deal still waiting for the buyer)
+         *     whose catalogue price is now different, with the lines that changed.
+         */
+        get: operations["outdated_v1_quotes_outdated_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/quotes/outdated/reprice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reprice
+         * @description D64: one click re-prices them all at today's prices; the click is the approval (MFA), so each buyer
+         *     gets the updated quotation with its own follow-ups. A deal that cannot be re-priced is skipped with
+         *     the reason (its salesperson handles it).
+         */
+        post: operations["reprice_v1_quotes_outdated_reprice_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1201,13 +1401,79 @@ export interface paths {
         put?: never;
         /**
          * Import Erp
-         * @description D61: body = the ERP stock list (CSV or .xlsx with the columns Category, Item Description, Brand,
-         *     Unit, OpnStk, In, Out, ClosStk). Every row is kept (packing and raw material too, marked not
-         *     sellable); codes are made from description + unit; closing stock is saved; new sellable items are
-         *     linked to their website product where it is safe. Prices are never touched. `dry_run=true` shows
-         *     what would change and saves nothing.
+         * @description D61 / WP-D12: body = the ERP stock list, AppSoft's "Stock Status - Location" export (.xlsx or CSV
+         *     with the columns PartNo, Item Description, Brand, Unit, Quantity, CostPrice). An item is PartNo +
+         *     Brand + Unit (#80). Every row is kept (packing and raw material too, not for sale); the quantity
+         *     becomes the item's stock and an item no longer listed has none; the cost goes to the manager / MD
+         *     cost table (#112); for-sale items are linked to their website product where it is safe, and every
+         *     one that is not is listed (the admin and the manager are told, #92). Prices are never touched.
+         *     `dry_run=true` shows what would change and saves nothing.
          */
         post: operations["import_erp_v1_catalogue_erp_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalogue/erp-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Erp Items
+         * @description WP-D12: the ERP items for the catalogue screen: link, link warning, for-sale state (the rule or the
+         *     manager's switch) and stock in the ERP unit. No cost (#112).
+         */
+        get: operations["list_erp_items_v1_catalogue_erp_items_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalogue/products/{sku}/for-sale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set For Sale
+         * @description #80: the manager switches an ERP item on or off for sale (null: back to the import's rule); the
+         *     switch survives later imports. Off sale = never quoted, linked or shown to buyers.
+         */
+        put: operations["set_for_sale_v1_catalogue_products__sku__for_sale_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalogue/erp-costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Erp Costs
+         * @description #112: the ERP cost of every item, manager and MD only: per pack (the ERP's CostPrice) and per piece
+         *     (cost per pack / pieces per pack), the stock value, and the lowest minimum of the item's price list,
+         *     flagged when it is below the cost.
+         */
+        get: operations["erp_costs_v1_catalogue_erp_costs_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1224,8 +1490,9 @@ export interface paths {
         get?: never;
         /**
          * Set Website Link
-         * @description Link an ERP item (a variant) to its website product, or unlink it (null): when the automatic
-         *     match was not sure, or was wrong.
+         * @description #92: the admin or the manager links an ERP item (a variant) to its website product, or unlinks it
+         *     (null): when the automatic match was not sure, or was wrong. Setting a link confirms it: a #110
+         *     warning ("link to confirm") goes. 422 when the CMS has not published that website product.
          */
         put: operations["set_website_link_v1_catalogue_products__sku__website_link_put"];
         post?: never;
@@ -1244,8 +1511,10 @@ export interface paths {
         };
         /**
          * Website Variants
-         * @description The sellable variants of a website product, as the AI describes them (availability word, the
-         *     quantities where a better price starts; no amounts).
+         * @description The sellable variants of a website product, as the AI describes them: availability as a word for
+         *     `quantity` (else the MOQ; #91 "in_stock" or "made_to_order", never a stock level), the quantities
+         *     where a better price starts; no amounts. Arifa's own brand stands for the same item in other brands
+         *     (#109).
          */
         get: operations["website_variants_v1_catalogue_website_products__cms_product_id__variants_get"];
         put?: never;
@@ -1370,6 +1639,27 @@ export interface paths {
          * @description Manager / admin (MFA): change one business setting (validated; logged).
          */
         put: operations["put_setting_v1_settings__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/feature-flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Flags
+         * @description §20.11 the feature switches and whether each is on (API test 2 Dec: the screen could switch one
+         *     but not show its state).
+         */
+        get: operations["list_flags_v1_feature_flags_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1877,6 +2167,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notifications
+         * @description The signed-in person's newest notifications (50 a page, `before` = the oldest one shown).
+         */
+        get: operations["notifications_v1_notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read */
+        post: operations["read_v1_notifications_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/push/public-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public Key */
+        get: operations["public_key_v1_push_public_key_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/push/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Subscribe */
+        post: operations["subscribe_v1_push_subscriptions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/push/subscriptions/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unsubscribe */
+        post: operations["unsubscribe_v1_push_subscriptions_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/channel-accounts": {
         parameters: {
             query?: never;
@@ -2269,7 +2647,7 @@ export interface components {
             /** Company Id */
             company_id?: string | null;
             /** Preferred Channel */
-            preferred_channel?: ("whatsapp" | "email" | "phone") | null;
+            preferred_channel?: ("whatsapp" | "email" | "phone" | "telegram") | null;
             /** Language */
             language?: string | null;
             /** Timezone */
@@ -2307,6 +2685,8 @@ export interface components {
             whatsapp_profile_name?: string | null;
             /** Company Id */
             company_id?: string | null;
+            /** Telegram Chat Id */
+            telegram_chat_id?: string | null;
         };
         /** ContactRow */
         ContactRow: {
@@ -2342,6 +2722,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Telegram Chat Id */
+            telegram_chat_id?: string | null;
         };
         /** DashboardSummary */
         DashboardSummary: {
@@ -2410,6 +2792,22 @@ export interface components {
             ai_summary_at?: string | null;
             /** Personal Contact Shared At */
             personal_contact_shared_at?: string | null;
+            /** Followups Paused At */
+            followups_paused_at?: string | null;
+            /**
+             * Auto Refresh Quote
+             * @default false
+             */
+            auto_refresh_quote: boolean;
+            /**
+             * Taken Over Channels
+             * @default []
+             */
+            taken_over_channels: string[];
+            /** Open Request */
+            open_request?: ("special_price" | "change_request" | "review") | null;
+            /** Qualification */
+            qualification?: ("basic" | "full") | null;
         };
         /**
          * DealStage
@@ -2465,6 +2863,57 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /**
+         * EraseIn
+         * @description #124: what the buyer said when asking for their data to be deleted (kept with the stop record).
+         */
+        EraseIn: {
+            /** Words */
+            words: string;
+        };
+        /** ErpCostOut */
+        ErpCostOut: {
+            /** Sku */
+            sku: string;
+            /** Part No */
+            part_no: string | null;
+            /** Description */
+            description: string;
+            /** Brand */
+            brand: string | null;
+            /** Packing */
+            packing: string;
+            /** Unit */
+            unit: string;
+            /** Cost Per Pack */
+            cost_per_pack: string;
+            /** Cost Per Unit */
+            cost_per_unit: string;
+            /** Stock */
+            stock: string;
+            /** Stock Value */
+            stock_value: string;
+            /** Lowest Minimum */
+            lowest_minimum: string | null;
+            /** Below Cost */
+            below_cost: boolean;
+            /**
+             * Imported At
+             * Format: date-time
+             */
+            imported_at: string;
+            /** Imported By */
+            imported_by: string;
+        };
+        /** ErpCostsOut */
+        ErpCostsOut: {
+            /** Items */
+            items: components["schemas"]["ErpCostOut"][];
+            /** Stock Value */
+            stock_value: string;
+            /** Below Cost */
+            below_cost: number;
+        };
         /** ErpImportOut */
         ErpImportOut: {
             /** Rows */
@@ -2473,18 +2922,55 @@ export interface components {
             created: number;
             /** Updated */
             updated: number;
-            /** Sellable */
-            sellable: number;
-            /** Not Sellable */
-            not_sellable: number;
+            /** Rekeyed */
+            rekeyed: number;
+            /** For Sale */
+            for_sale: number;
+            /** Not For Sale */
+            not_for_sale: number;
+            /** Missing Now Zero */
+            missing_now_zero: number;
+            /** Costs Changed */
+            costs_changed: number;
             /** Linked To Website */
             linked_to_website: number;
-            /** Ambiguous Links */
-            ambiguous_links: number;
+            /** Website Products Known */
+            website_products_known: boolean;
+            /** Unlinked */
+            unlinked: components["schemas"]["UnlinkedOut"][];
+            /** Link Warnings */
+            link_warnings: string[];
             /** Errors */
             errors: string[];
             /** Saved */
             saved: boolean;
+        };
+        /** ErpItemOut */
+        ErpItemOut: {
+            /** Sku */
+            sku: string;
+            /** Part No */
+            part_no: string | null;
+            /** Description */
+            description: string;
+            /** Brand */
+            brand: string | null;
+            /** Packing */
+            packing: string | null;
+            /** Unit */
+            unit: string;
+            /** For Sale */
+            for_sale: boolean;
+            /** For Sale Override */
+            for_sale_override: boolean | null;
+            /** Cms Product Id */
+            cms_product_id: string | null;
+            /** Link Warning */
+            link_warning: string | null;
+            /** Link Manual */
+            link_manual: boolean;
+            /** Stock */
+            stock: string | null;
         };
         /** FieldChangeOut */
         FieldChangeOut: {
@@ -2499,6 +2985,26 @@ export interface components {
         FlagIn: {
             /** Enabled */
             enabled: boolean;
+        };
+        /**
+         * FlagOut
+         * @description §20.11 a feature switch as the Settings screen shows it (D14: v2 features stay off in v1).
+         */
+        FlagOut: {
+            /** Key */
+            key: string;
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ForSaleIn */
+        ForSaleIn: {
+            /** For Sale */
+            for_sale: boolean | null;
         };
         /** FreshnessOut */
         FreshnessOut: {
@@ -2693,6 +3199,7 @@ export interface components {
             opt_out_reasons: {
                 [key: string]: number;
             };
+            minimum_reach?: components["schemas"]["MinimumReach"] | null;
         };
         /** ManagerOfferIn */
         ManagerOfferIn: {
@@ -2703,6 +3210,33 @@ export interface components {
              * @default true
              */
             resume_ai: boolean;
+        };
+        /**
+         * ManualDealIn
+         * @description #103: a deal entered by hand. A product description and a phone or email are enough.
+         */
+        ManualDealIn: {
+            /** Product Text */
+            product_text: string;
+            /** Phone */
+            phone?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Company */
+            company?: string | null;
+            /**
+             * Product Sku
+             * @description the catalogue code, if known
+             */
+            product_sku?: string | null;
+            /** Quantity */
+            quantity?: number | string | null;
+            /** Delivery Country */
+            delivery_country?: string | null;
+            /** Delivery City */
+            delivery_city?: string | null;
         };
         /** ManualLineIn */
         ManualLineIn: {
@@ -2772,6 +3306,50 @@ export interface components {
             takeover_queue: string[];
         };
         /**
+         * MinimumReach
+         * @description D67 (#9): how quickly the AI's negotiations reach the lowest price (monitored for the manager).
+         */
+        MinimumReach: {
+            /** Deals Negotiated */
+            deals_negotiated: number;
+            /** Deals At Minimum */
+            deals_at_minimum: number;
+            /** Avg Rounds To Minimum */
+            avg_rounds_to_minimum: number | null;
+            /** Avg Hours To Minimum */
+            avg_hours_to_minimum: number | null;
+        };
+        /** NotificationOut */
+        NotificationOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Title */
+            title: string;
+            /** Body */
+            body: string | null;
+            /** Deal Id */
+            deal_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Read At */
+            read_at: string | null;
+        };
+        /** NotificationsOut */
+        NotificationsOut: {
+            /** Items */
+            items: components["schemas"]["NotificationOut"][];
+            /** Unread */
+            unread: number;
+        };
+        /**
          * OptOutIn
          * @description §8.1 step 4: a salesperson records a stop the buyer asked for in a conversation the buyer started
          *     (e.g. on a call). Add only: nobody removes a stop here (step 6).
@@ -2782,7 +3360,7 @@ export interface components {
              * @default all
              * @enum {string}
              */
-            scope: "all" | "whatsapp" | "email" | "phone";
+            scope: "all" | "whatsapp" | "email" | "phone" | "telegram";
             /**
              * Words
              * @description what the buyer said, as close as possible
@@ -2861,6 +3439,35 @@ export interface components {
             on_date?: string | null;
             /** Tracking Ref */
             tracking_ref?: string | null;
+        };
+        /**
+         * OutdatedQuoteOut
+         * @description D64 (#100): a sent quotation whose catalogue price changed since it was sent.
+         */
+        OutdatedQuoteOut: {
+            /**
+             * Deal Id
+             * Format: uuid
+             */
+            deal_id: string;
+            /** Deal Number */
+            deal_number: string;
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** Version No */
+            version_no: number;
+            /** Changed Lines */
+            changed_lines: string[];
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "down" | "up" | "mixed";
+            /** Negotiated */
+            negotiated: boolean;
         };
         /** Page[ApprovalOut] */
         Page_ApprovalOut_: {
@@ -3105,6 +3712,11 @@ export interface components {
             /** Cms Synced At */
             cms_synced_at: string | null;
         };
+        /** PublicKeyOut */
+        PublicKeyOut: {
+            /** Public Key */
+            public_key: string;
+        };
         /** QueuedOut */
         QueuedOut: {
             /** Queued */
@@ -3151,6 +3763,14 @@ export interface components {
             unit_price: string;
             /** Line Total */
             line_total: string;
+        };
+        /**
+         * QuoteRefreshIn
+         * @description D64: "keep refreshing this quote" (manager / MD).
+         */
+        QuoteRefreshIn: {
+            /** Enabled */
+            enabled: boolean;
         };
         /** QuoteVersionOut */
         QuoteVersionOut: {
@@ -3257,6 +3877,14 @@ export interface components {
             /** Note */
             note: string | null;
         };
+        /** ReadIn */
+        ReadIn: {
+            /**
+             * Ids
+             * @description None: every one
+             */
+            ids?: string[] | null;
+        };
         /** ReassignIn */
         ReassignIn: {
             /**
@@ -3277,6 +3905,23 @@ export interface components {
         ReopenIn: {
             /** Reason */
             reason: string;
+        };
+        /**
+         * RepriceIn
+         * @description The manager's one click. No `deal_ids`: every outdated quotation on the list.
+         */
+        RepriceIn: {
+            /** Deal Ids */
+            deal_ids?: string[] | null;
+        };
+        /** RepriceOut */
+        RepriceOut: {
+            /** Repriced */
+            repriced: string[];
+            /** Skipped */
+            skipped: {
+                [key: string]: string;
+            };
         };
         /** RequirementOut */
         RequirementOut: {
@@ -3377,6 +4022,14 @@ export interface components {
             updated_at: string;
         };
         /**
+         * SpecialPriceDeclineIn
+         * @description #101: the manager or MD declines a special price; the salesperson tells the buyer this reason.
+         */
+        SpecialPriceDeclineIn: {
+            /** Note */
+            note: string;
+        };
+        /**
          * StaffMessageIn
          * @description §14: the salesperson writes to the buyer from the CRM inbox (same channel, same company number).
          */
@@ -3389,7 +4042,7 @@ export interface components {
             /** Client Key */
             client_key: string;
             /** Channel */
-            channel?: ("whatsapp" | "email") | null;
+            channel?: ("whatsapp" | "email" | "telegram") | null;
             /**
              * Reopen Template
              * @default false
@@ -3478,6 +4131,15 @@ export interface components {
             /** Unit */
             unit: string;
         };
+        /**
+         * SubscriptionIn
+         * @description What the browser's `PushManager.subscribe()` returned. The keys are kept for a later payload; the
+         *     push itself carries none (the service worker reads `GET /v1/notifications`).
+         */
+        SubscriptionIn: {
+            /** Endpoint */
+            endpoint: string;
+        };
         /** SummaryOut */
         SummaryOut: {
             /** New Products */
@@ -3492,6 +4154,17 @@ export interface components {
             categories_changed: number;
             /** Website Drafts */
             website_drafts: number;
+        };
+        /**
+         * TakeoverIn
+         * @description D65 (#113): pausing the AI is a takeover of one channel or all (never the website chat).
+         */
+        TakeoverIn: {
+            /**
+             * Channels
+             * @description None = every buyer channel
+             */
+            channels?: ("whatsapp" | "email" | "phone" | "telegram")[] | null;
         };
         /** TemplateIn */
         TemplateIn: {
@@ -3663,6 +4336,19 @@ export interface components {
             /** Otpauth Uri */
             otpauth_uri: string;
         };
+        /** UnlinkedOut */
+        UnlinkedOut: {
+            /** Sku */
+            sku: string;
+            /** Description */
+            description: string;
+            /** Brand */
+            brand: string | null;
+            /** Packing */
+            packing: string | null;
+            /** Reason */
+            reason: string;
+        };
         /** UserAdminOut */
         UserAdminOut: {
             /**
@@ -3765,7 +4451,7 @@ export interface components {
             /** Category Codes */
             category_codes?: string[] | null;
             /** Alert Channels */
-            alert_channels?: ("whatsapp" | "email" | "call" | "in_app")[] | null;
+            alert_channels?: ("whatsapp" | "email" | "call" | "in_app" | "browser")[] | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -4502,6 +5188,41 @@ export interface operations {
             };
         };
     };
+    create_deal_v1_deals_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualDealIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_deal_v1_deals__deal_id__get: {
         parameters: {
             query?: never;
@@ -4748,6 +5469,218 @@ export interface operations {
             };
         };
     };
+    take_over_channels_v1_deals__deal_id__channels_takeover_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                deal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakeoverIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_channels_v1_deals__deal_id__channels_release_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                deal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakeoverIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_followups_v1_deals__deal_id__followups_pause_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                deal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_followups_v1_deals__deal_id__followups_resume_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                deal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    quote_refresh_v1_deals__deal_id__quote_refresh_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                deal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuoteRefreshIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decline_offer_v1_deals__deal_id__offer_decline_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                deal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpecialPriceDeclineIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     manager_offer_v1_deals__deal_id__offer_post: {
         parameters: {
             query?: never;
@@ -4941,6 +5874,43 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OptOutIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    erase_buyer_v1_deals__deal_id__buyer_erase_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                deal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EraseIn"];
             };
         };
         responses: {
@@ -5303,6 +6273,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_ApprovalOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    outdated_v1_quotes_outdated_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutdatedQuoteOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reprice_v1_quotes_outdated_reprice_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepriceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepriceOut"];
                 };
             };
             /** @description Validation Error */
@@ -6060,6 +7096,113 @@ export interface operations {
             };
         };
     };
+    list_erp_items_v1_catalogue_erp_items_get: {
+        parameters: {
+            query?: {
+                /** @description for-sale items with no website product */
+                unlinked?: boolean;
+                /** @description links still to confirm (#110) */
+                warnings?: boolean;
+                for_sale?: boolean | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErpItemOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_for_sale_v1_catalogue_products__sku__for_sale_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                sku: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForSaleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErpItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    erp_costs_v1_catalogue_erp_costs_get: {
+        parameters: {
+            query?: {
+                below_cost_only?: boolean;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErpCostsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_website_link_v1_catalogue_products__sku__website_link_put: {
         parameters: {
             query?: never;
@@ -6097,7 +7240,10 @@ export interface operations {
     };
     website_variants_v1_catalogue_website_products__cms_product_id__variants_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description pieces or kg the buyer wants */
+                quantity?: number | string | null;
+            };
             header?: {
                 authorization?: string | null;
             };
@@ -6323,6 +7469,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_flags_v1_feature_flags_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlagOut"][];
                 };
             };
             /** @description Validation Error */
@@ -7343,6 +8520,170 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["QueuedOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    notifications_v1_notifications_get: {
+        parameters: {
+            query?: {
+                unread?: boolean;
+                before?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_v1_notifications_read_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_key_v1_push_public_key_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicKeyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    subscribe_v1_push_subscriptions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubscriptionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unsubscribe_v1_push_subscriptions_remove_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubscriptionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -153,7 +153,7 @@ export type AiPauseReason = Schemas["AiToggleIn"]["reason"];
 export function setAiEnabled(deal: Deal, enabled: boolean, reason: AiPauseReason = "human_takeover") {
   return runAction(
     async () => unwrap(await api.POST("/v1/deals/{deal_id}/ai", { ...dealPath(deal.id), body: { enabled, reason } })),
-    enabled ? "AI handed back the conversation" : "You took over from the AI",
+    enabled ? "Every channel handed back to the AI" : "You took over every channel",
     afterDealChange(deal.id),
   );
 }

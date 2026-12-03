@@ -40,6 +40,8 @@ export const useDashboardSummary = (canSee: boolean) => useApi(canSee ? "dashboa
 // ---------- Business settings, feature switches, FX (§20.11, D38) ----------
 
 export const useSettings = () => useApi("settings", async () => unwrap(await api.GET("/v1/settings")));
+/** §20.11 the feature switches and whether each is on (2 Dec: the screen can now show the state, not only switch). */
+export const useFeatureFlags = () => useApi("feature-flags", async () => unwrap(await api.GET("/v1/feature-flags")));
 export const useFxRates = (canSee: boolean) => useApi(canSee ? "fx" : null, async () => unwrap(await api.GET("/v1/fx-rates")));
 
 export function saveSetting(key: string, value: unknown) {
@@ -47,7 +49,7 @@ export function saveSetting(key: string, value: unknown) {
 }
 
 export function setFeatureFlag(key: string, enabled: boolean) {
-  return runAction(async () => unwrap(await api.PUT("/v1/feature-flags/{key}", { params: { path: { key } }, body: { enabled } })), enabled ? "Switched on" : "Switched off", ["settings"]);
+  return runAction(async () => unwrap(await api.PUT("/v1/feature-flags/{key}", { params: { path: { key } }, body: { enabled } })), enabled ? "Switched on" : "Switched off", ["settings", "feature-flags"]);
 }
 
 /** The manager can override a day's rate (it replaces that day's rate). */

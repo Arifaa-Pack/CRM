@@ -7,6 +7,7 @@ import { MIN_PASSWORD_LENGTH } from "@/lib/api/auth";
 import { useSession } from "@/store/session";
 import { ROLE_LABEL, can } from "@/config/roles";
 import { FormCard, Select, TextInput } from "@/components/forms";
+import { PushAlerts } from "@/components/account/PushAlerts";
 import { Button, LoadingState, PageHeader, Section } from "@/components/ui";
 
 /** Changing the password ends every other session. */
@@ -87,6 +88,9 @@ export function AccountScreen() {
       </Section>
       <Section title={user.is_away ? "You're away" : "Availability"} index={2}>
         <Availability userId={user.id} isAway={user.is_away} />
+      </Section>
+      <Section title="Alerts on this device" index={3}>
+        <PushAlerts />
       </Section>
     </div>
   );

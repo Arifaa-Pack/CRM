@@ -12,14 +12,14 @@ const COUNTS: [keyof ErpImportResult, string][] = [
   ["rows", "Rows"],
   ["created", "New items"],
   ["updated", "Updated"],
-  ["sellable", "Sellable"],
-  ["not_sellable", "Not sellable"],
+  ["for_sale", "For sale"],
+  ["not_for_sale", "Not for sale"],
   ["linked_to_website", "Linked to website"],
-  ["ambiguous_links", "Links to check"],
+  ["costs_changed", "Costs changed"],
 ];
 
 /**
- * D61 the ERP stock list: every row is kept (packing and raw material marked not sellable), closing stock is saved,
+ * D61 the ERP stock list: every row is kept (packing and raw material marked not for sale), closing stock is saved,
  * new sellable items are linked to their website product where safe. Check first (nothing saved), then Save.
  */
 export function ErpImport({ onClose }: { onClose: () => void }) {
@@ -82,7 +82,15 @@ export function ErpImport({ onClose }: { onClose: () => void }) {
               </li>
             ))}
           </ul>
-          {result.ambiguous_links > 0 && <p className="text-xs text-neutral-500">Some items could match more than one website product: open each and link it in the product panel.</p>}
+          {/* The import names every for-sale item with no website link and every link to confirm (WP-D12). */}
+          {result.unlinked.length > 0 && <p className="text-xs text-neutral-500">For sale with no website link: {result.unlinked.map((item) => item.sku).join(", ")}</p>}
+          {result.link_warnings.length > 0 && (
+            <ul className="space-y-1 text-xs text-neutral-500">
+              {result.link_warnings.map((warning) => (
+                <li key={warning}>Link to check: {warning}</li>
+              ))}
+            </ul>
+          )}
           {result.errors.length > 0 && (
             <ul className="space-y-1 rounded-2xl bg-black/[0.03] p-4 text-sm">
               {result.errors.map((error) => (

@@ -14,7 +14,10 @@ import { ProductDrawer, ProductPanel } from "@/components/products/ProductPanel"
 import { type ProductTool, ProductToolsMenu } from "@/components/products/ProductToolsMenu";
 import { ProductWorkbook } from "@/components/products/ProductWorkbook";
 import { ErpImport } from "@/components/products/ErpImport";
-import { Button, ErrorState, LoadingState, PageHeader } from "@/components/ui";
+import { OutdatedQuotes } from "@/components/products/OutdatedQuotes";
+import { ErpCosts } from "@/components/products/ErpCosts";
+import { ErpItems } from "@/components/products/ErpItems";
+import { Button, ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
 
 /** What can still be promised: on hand minus reserved, in the item's unit. */
 type Availability = { available: number; unit: string };
@@ -113,6 +116,13 @@ export function ProductsScreen() {
   const canEditPrices = can(role, "EDIT_PRICES");
   const canUseWorkbook = can(role, "USE_WORKBOOK");
   const closeTool = () => setTool(null);
+  // WP-D12 / #112: the ERP items (manager, admin, MD) and their costs (manager, MD) beside the catalogue.
+  const [view, setView] = useState<"PRODUCTS" | "ERP_ITEMS" | "ERP_COSTS">("PRODUCTS");
+  const views = [
+    { id: "PRODUCTS" as const, label: "Products" },
+    ...(can(role, "SEE_ERP_ITEMS") ? [{ id: "ERP_ITEMS" as const, label: "ERP items" }] : []),
+    ...(can(role, "SEE_ERP_COSTS") ? [{ id: "ERP_COSTS" as const, label: "ERP costs" }] : []),
+  ];
 
   const needle = search.trim().toLowerCase();
   const visible = products?.filter((product) => !needle || `${product.name} ${product.sku} ${product.category_code}`.toLowerCase().includes(needle)) ?? [];
@@ -132,80 +142,96 @@ export function ProductsScreen() {
         </div>
       </PageHeader>
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <SearchBox value={search} onChange={setSearch} placeholder="Search name, SKU or category" />
-        <select value={category} onChange={(event) => setCategory(event.target.value)} aria-label="Category" className="glass h-10 rounded-full px-4 text-sm shadow-sm outline-none hover:bg-white">
-          <option value="">All categories</option>
-          {categories.map((code) => (
-            <option key={code} value={code}>
-              {humanize(code)}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          aria-pressed={isQuotableOnly}
-          onClick={() => setIsQuotableOnly((only) => !only)}
-          className={`press h-10 rounded-full px-4 text-sm shadow-sm transition-colors ${isQuotableOnly ? "bg-black font-medium text-white" : "glass text-neutral-600 hover:bg-white"}`}
-        >
-          Quotable only
-        </button>
-      </div>
-
-      {tool && (
-        <div className="mb-4">
-          {tool === "erp" && <ErpImport onClose={closeTool} />}
-          {tool === "workbook" && <ProductWorkbook onClose={closeTool} />}
-          {tool === "priceList" && <PriceListPanel canImport={canEditPrices} onClose={closeTool} />}
-          {tool === "history" && (
-            <div className="animate-enter space-y-3">
-              {/* The table has its own frame, so just a heading above it (no box in a box). */}
-              <div className="flex items-center justify-between px-1">
-                <h2 className="text-lg font-medium tracking-tight">Price list changes</h2>
-                <button onClick={closeTool} className="press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover:bg-black/5 hover:text-black">
-                  Close
-                </button>
-              </div>
-              <ChangeHistory changes={history} nameOf={(id) => nameOf(id)} />
-            </div>
-          )}
+      {views.length > 1 && (
+        <div className="mb-4 flex">
+          <SegmentedControl options={views} value={view} onChange={setView} label="Catalogue view" />
         </div>
       )}
-
-      {error && !products ? (
-        <ErrorState message={error.message} />
-      ) : products ? (
-        <DataTable
-          rows={visible}
-          columns={columnsFor(stockOf)}
-          rowKey={(product) => product.id}
-          activeKey={openId}
-          onRowClick={(product) => setOpenId(product.id)}
-          emptyText="No products found"
-          mobileCard={(product) => (
-            <>
-              <p className="text-sm font-semibold">{product.name}</p>
-              <p className="text-xs text-neutral-500">{productNotes(product)}</p>
-              <p className="mt-2 text-xs text-neutral-600">
-                {[humanize(product.category_code), product.moq && `MOQ ${product.moq.toLocaleString()}`, deliveryText(product), stockOf(product.id) && `${stockText(stockOf(product.id))} available`, !product.is_quotable && "Not quotable"].filter(Boolean).join(" · ")}
-              </p>
-            </>
-          )}
-        />
+      {view === "ERP_ITEMS" ? (
+        <ErpItems />
+      ) : view === "ERP_COSTS" ? (
+        <ErpCosts />
       ) : (
-        <LoadingState />
-      )}
+        <>
+          {/* D64: after a price-list change, the sent quotes to re-price (manager / MD; hidden when there are none). */}
+          <OutdatedQuotes />
 
-      {openId && (
-        <ProductDrawer onClose={() => setOpenId(null)}>
-          {openProduct.data?.id === openId ? (
-            <ProductPanel product={openProduct.data} onClose={() => setOpenId(null)} />
-          ) : openProduct.error ? (
-            <ErrorState message={openProduct.error.message} />
-          ) : (
-            <div className="h-48 animate-pulse rounded-3xl bg-neutral-100" />
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <SearchBox value={search} onChange={setSearch} placeholder="Search name, SKU or category" />
+            <select value={category} onChange={(event) => setCategory(event.target.value)} aria-label="Category" className="glass h-10 rounded-full px-4 text-sm shadow-sm outline-none hover:bg-white">
+              <option value="">All categories</option>
+              {categories.map((code) => (
+                <option key={code} value={code}>
+                  {humanize(code)}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              aria-pressed={isQuotableOnly}
+              onClick={() => setIsQuotableOnly((only) => !only)}
+              className={`press h-10 rounded-full px-4 text-sm shadow-sm transition-colors ${isQuotableOnly ? "bg-black font-medium text-white" : "glass text-neutral-600 hover:bg-white"}`}
+            >
+              Quotable only
+            </button>
+          </div>
+
+          {tool && (
+            <div className="mb-4">
+              {tool === "erp" && <ErpImport onClose={closeTool} />}
+              {tool === "workbook" && <ProductWorkbook onClose={closeTool} />}
+              {tool === "priceList" && <PriceListPanel canImport={canEditPrices} onClose={closeTool} />}
+              {tool === "history" && (
+                <div className="animate-enter space-y-3">
+                  {/* The table has its own frame, so just a heading above it (no box in a box). */}
+                  <div className="flex items-center justify-between px-1">
+                    <h2 className="text-lg font-medium tracking-tight">Price list changes</h2>
+                    <button onClick={closeTool} className="press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover:bg-black/5 hover:text-black">
+                      Close
+                    </button>
+                  </div>
+                  <ChangeHistory changes={history} nameOf={(id) => nameOf(id)} />
+                </div>
+              )}
+            </div>
           )}
-        </ProductDrawer>
+
+          {error && !products ? (
+            <ErrorState message={error.message} />
+          ) : products ? (
+            <DataTable
+              rows={visible}
+              columns={columnsFor(stockOf)}
+              rowKey={(product) => product.id}
+              activeKey={openId}
+              onRowClick={(product) => setOpenId(product.id)}
+              emptyText="No products found"
+              mobileCard={(product) => (
+                <>
+                  <p className="text-sm font-semibold">{product.name}</p>
+                  <p className="text-xs text-neutral-500">{productNotes(product)}</p>
+                  <p className="mt-2 text-xs text-neutral-600">
+                    {[humanize(product.category_code), product.moq && `MOQ ${product.moq.toLocaleString()}`, deliveryText(product), stockOf(product.id) && `${stockText(stockOf(product.id))} available`, !product.is_quotable && "Not quotable"].filter(Boolean).join(" · ")}
+                  </p>
+                </>
+              )}
+            />
+          ) : (
+            <LoadingState />
+          )}
+
+          {openId && (
+            <ProductDrawer onClose={() => setOpenId(null)}>
+              {openProduct.data?.id === openId ? (
+                <ProductPanel product={openProduct.data} onClose={() => setOpenId(null)} />
+              ) : openProduct.error ? (
+                <ErrorState message={openProduct.error.message} />
+              ) : (
+                <div className="h-48 animate-pulse rounded-3xl bg-neutral-100" />
+              )}
+            </ProductDrawer>
+          )}
+        </>
       )}
     </>
   );
