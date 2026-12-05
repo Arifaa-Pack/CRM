@@ -193,6 +193,21 @@ export const ADMIN_ROUTES: [string, RegExp, Handler][] = [
 
   // ---------- Channels ----------
   ["GET", /^\/v1\/admin\/channel-accounts$/, () => json(getRecords().channels)],
+  // WP-E7: the same provider account twice, or a second default for the same channel and purpose, is a 409.
+  ["POST", /^\/v1\/admin\/channel-accounts$/, (_, body) => {
+    const channels = getRecords().channels;
+    const purpose = (body.purpose as string) ?? "customer";
+    if (channels.some((item) => item.provider === body.provider && item.external_account_id === body.external_account_id)) return problem(409, "This account is already added");
+    if (body.is_default && channels.some((item) => item.channel === body.channel && item.purpose === purpose && item.is_default)) return problem(409, "There is already a default for this channel: switch that one off first");
+    // The answer never repeats the secret's name.
+    const text = (key: string) => String(body[key] ?? "");
+    const account = {
+      id: crypto.randomUUID(), channel: text("channel"), provider: text("provider"), external_account_id: text("external_account_id"), display_name: text("display_name"),
+      address: text("address"), purpose, status: text("status") || "active", region: null, countries: (body.countries as string[]) ?? [], is_default: Boolean(body.is_default), created_at: nowIso(),
+    };
+    channels.push(account);
+    return json(account, 201);
+  }],
   ["PATCH", /^\/v1\/admin\/channel-accounts\/([^/]+)$/, ([id], body) => {
     const account = getRecords().channels.find((item) => item.id === id);
     if (!account) return problem(404, "Account not found");

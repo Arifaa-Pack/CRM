@@ -8,6 +8,7 @@ import { useStaffNames } from "@/hooks/useStaffNames";
 import { type Column, DataTable } from "@/components/DataTable";
 import { FormCard, Select, TextArea, TextInput } from "@/components/forms";
 import { Button, LoadingState } from "@/components/ui";
+import { NewChannelAccountForm } from "@/components/settings/NewChannelAccountForm";
 
 const TEMPLATE_STATUSES: TemplateStatus[] = ["draft", "submitted", "approved", "rejected", "paused"];
 const CATEGORIES = ["utility", "marketing", "authentication", "internal"] as const;
@@ -175,7 +176,15 @@ export function ChannelsSettings({ canEditNumbers, canEditTemplates }: { canEdit
 
   return (
     <div className="space-y-4 md:space-y-5">
-      <h2 className="text-lg font-medium tracking-tight">Numbers and addresses</h2>
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-medium tracking-tight">Numbers and addresses</h2>
+        {canEditNumbers && openAccountId !== "new" && (
+          <Button variant="secondary" onClick={() => setOpenAccountId("new")}>
+            <Plus className="size-4" /> Number or address
+          </Button>
+        )}
+      </div>
+      {openAccountId === "new" && <NewChannelAccountForm onClose={() => setOpenAccountId(null)} />}
       {openAccount && <AccountEditor key={openAccount.id} account={openAccount} onClose={() => setOpenAccountId(null)} />}
       <DataTable rows={accounts} columns={accountColumns} rowKey={(account) => account.id} activeKey={openAccountId} onRowClick={canEditNumbers ? (account) => setOpenAccountId(account.id) : undefined} mobileCard={AccountCard} />
 

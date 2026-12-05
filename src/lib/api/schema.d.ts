@@ -282,7 +282,12 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete User
+         * @description Soft delete a staff account: never the MD (422 `md_protected`), never your own; a manager never
+         *     deletes the admin's account. The person can no longer sign in; restore lets them back.
+         */
+        delete: operations["delete_user_v1_users__user_id__delete"];
         options?: never;
         head?: never;
         /**
@@ -375,7 +380,11 @@ export interface paths {
         get: operations["get_deal_v1_deals__deal_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Deal
+         * @description Soft delete a deal (manager / MD, MFA). 409 `has_order` when it has an order or a payment.
+         */
+        delete: operations["delete_deal_v1_deals__deal_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -437,14 +446,68 @@ export interface paths {
         put?: never;
         /**
          * Move
-         * @description Move the deal to another stage (rules in §5; LOST needs a reason). `expected_version` guards
-         *     against overwriting a newer change (409).
+         * @description Move the deal to another stage (rules in §5). A stage needs what it stands for, whoever moves it
+         *     (WP-E28): QUALIFIED the product and one channel (422 `needs_qualified` with `fields`), QUOTATION a
+         *     drafted quote (`needs_quote_waiting`), NEGOTIATION a quote sent to the buyer (`needs_quote_issued`),
+         *     READY_TO_CLOSE the final quote approved (`needs_final_quote`); LOST needs a reason. PAYMENT and WON
+         *     have their own actions (`POST /payments`, `POST /won`): here 422 `own_action`. The deal page lists
+         *     the moves that will work in `next_stages`. `expected_version` guards against overwriting a newer
+         *     change (409).
          */
         post: operations["move_v1_deals__deal_id__stage_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/deals/{deal_id}/requirements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Line
+         * @description 4 Dec (CRUD): staff add a product line to a deal (a product and its details). Staff may keep
+         *     several products on one deal (the one-deal-per-product rule is the AI's). `product_sku` is a
+         *     catalogue item code (or a website product id / reference); with `unit` "units" the quantity is in
+         *     the item's unit.
+         */
+        post: operations["add_line_v1_deals__deal_id__requirements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deals/{deal_id}/requirements/{requirement_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Line
+         * @description Soft delete one product line of a deal (whoever may edit the deal).
+         */
+        delete: operations["delete_line_v1_deals__deal_id__requirements__requirement_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit Line
+         * @description 4 Dec (CRUD; the owner's "no such product in the catalogue" at approval): staff correct a line,
+         *     including picking its exact catalogue item when the AI only knew the website product (422
+         *     `line_not_matched` on a quote lists the candidates). Only the fields sent change.
+         */
+        patch: operations["edit_line_v1_deals__deal_id__requirements__requirement_id__patch"];
         trace?: never;
     };
     "/v1/deals/{deal_id}/quotes/revise": {
@@ -615,6 +678,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/deals/{deal_id}/final-quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff Final Quote
+         * @description #138 (CRM-09, decided 3 Dec): the worst case only. The buyer agreed where the AI could not make the
+         *     final quote (on the phone, a taken-over channel, an unverified e-mail, the AI holding or handed over):
+         *     the deal's salesperson, the manager or the MD makes it with the AI's own step, at the sent quote's
+         *     current offer, so the final version and Approval 2 (MFA) are the same. Only after the latest version
+         *     was sent, in QUOTATION or NEGOTIATION (else 422 `stage` / `quote_not_sent`). Idempotent: a final
+         *     version waiting for Approval 2 is returned, never a second one. Admin / IT: 403.
+         */
+        post: operations["staff_final_quote_v1_deals__deal_id__final_quote_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/deals/{deal_id}/offer": {
         parameters: {
             query?: never;
@@ -756,8 +844,9 @@ export interface paths {
          * Erase Buyer
          * @description #124 (2 Dec): "Delete this buyer's data" (manager or MD, MFA). Every channel is stopped first, then
          *     the person's details and messages are removed from the CRM, automation and the AI's records
-         *     (CONTACT_ANONYMISED); only the hashed stop stays, so they are never contacted again. Deals, quotes
-         *     and orders keep their numbers and amounts (UAE VAT records, OPEN_QUESTIONS #132).
+         *     (CONTACT_ANONYMISED); only the hashed stop stays, so they are never contacted again. #132 (decided
+         *     3 Dec): their files go too (sent quote and summary PDFs, payment proofs; payment references and notes
+         *     cleared); deals, quotes and orders keep only their numbers and amounts, with no personal data.
          */
         post: operations["erase_buyer_v1_deals__deal_id__buyer_erase_post"];
         delete?: never;
@@ -930,6 +1019,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/quote-versions/{version_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Pdf
+         * @description CRM-16: the exact PDF the buyer received for this version (the stored file, never a re-render), for
+         *     staff who may see the deal. 404 `not_found` while the version has no PDF (not approved and sent yet);
+         *     503 `unavailable` when the file store cannot be read back.
+         */
+        get: operations["get_pdf_v1_quote_versions__version_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/quote-versions/{version_id}/costs": {
         parameters: {
             query?: never;
@@ -980,8 +1091,10 @@ export interface paths {
         };
         /**
          * Outdated
-         * @description D64 (#100): after a price-list change, every sent quotation (deal still waiting for the buyer)
-         *     whose catalogue price is now different, with the lines that changed.
+         * @description D64 (#100): every sent quotation (deal still waiting for the buyer) whose catalogue price is now
+         *     different, with the lines that changed. Since 3 Dec (#131) a price change expires the list-price ones
+         *     at once and drafts their re-quotes, so this list mostly shows the negotiated ones (`negotiated`: they
+         *     keep their own 7 days, #130) and prices scheduled to start later.
          */
         get: operations["outdated_v1_quotes_outdated_get"];
         put?: never;
@@ -1003,9 +1116,11 @@ export interface paths {
         put?: never;
         /**
          * Reprice
-         * @description D64: one click re-prices them all at today's prices; the click is the approval (MFA), so each buyer
-         *     gets the updated quotation with its own follow-ups. A deal that cannot be re-priced is skipped with
-         *     the reason (its salesperson handles it).
+         * @description D64 / #131 (3 Dec): one click and every buyer gets the updated quotation now: each outdated
+         *     list-price quotation is re-priced at today's prices (a rise like a drop) and the re-quotes a price
+         *     change drafted are approved; the click is the approval (MFA). Never a negotiated quote (#130) and
+         *     never another item; a deal that cannot be re-priced is skipped with the reason (its salesperson
+         *     handles it).
          */
         post: operations["reprice_v1_quotes_outdated_reprice_post"];
         delete?: never;
@@ -1125,7 +1240,9 @@ export interface paths {
         put?: never;
         /**
          * Resolve
-         * @description Close the change request as done (a revised quote was sent or the answer given).
+         * @description Close the change request as done: §13.4 "Resolved (new version sent)", so `version_id` is a version
+         *     approved and sent after the request (422 `no_new_version` otherwise). Approving the revision made with
+         *     "Revise quote" resolves the card by itself; a request answered without a new quote is declined.
          */
         post: operations["resolve_v1_change_requests__cr_id__resolve_post"];
         delete?: never;
@@ -1174,6 +1291,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/tasks/{task_id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Task Done
+         * @description CRM-04: close an inbox task the salesperson dealt with (`ref_id` of the inbox item): buyer not
+         *     reached, unclear stop reviewed, special-price decline told, LOST proposal dismissed, a buyer message
+         *     after a sent quote checked (no final quote needed, #138). The assignee (or
+         *     the colleague covering them), the manager and the MD; others 403. Idempotent: a closed task comes
+         *     back unchanged. 422 `closes_itself` for a kind the CRM closes when the work is done.
+         */
+        post: operations["task_done_v1_tasks__task_id__done_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/products/{product_id}/price-tiers": {
         parameters: {
             query?: never;
@@ -1183,7 +1324,9 @@ export interface paths {
         };
         /**
          * Tiers
-         * @description §20.7 price list: the quantity tiers of one product (list price and minimum per tier).
+         * @description §20.7 price list: the quantity tiers of one product (list price and minimum per tier). Default:
+         *     the current version and any scheduled one (`status` says which); `history=true` adds superseded
+         *     versions.
          */
         get: operations["tiers_v1_products__product_id__price_tiers_get"];
         put?: never;
@@ -1749,7 +1892,7 @@ export interface paths {
          * Edit
          * @description Admin / MD / manager (MFA): change details; live on new quotes within 30 seconds. A change of bank
          *     details alerts the MD and the manager. 422 `invalid_company` lists the fields that are wrong (TRN 15
-         *     digits, IBAN checksum, SWIFT, email, phone).
+         *     digits, IBAN checksum, SWIFT, email, phone, team mobile).
          */
         patch: operations["edit_v1_company_patch"];
         trace?: never;
@@ -1831,12 +1974,17 @@ export interface paths {
         };
         /**
          * Contact
-         * @description §20.6 one contact (a salesperson only for contacts of their own deals).
+         * @description §20.6 one contact (a salesperson only for contacts of their own deals), with its company.
          */
         get: operations["contact_v1_contacts__contact_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Contact
+         * @description Soft delete a contact (manager / MD, MFA). 409 `has_deals` while they have open deals. The legal
+         *     erase of a buyer's data is `POST /v1/deals/{id}/buyer/erase` (irreversible, §22).
+         */
+        delete: operations["delete_contact_v1_contacts__contact_id__delete"];
         options?: never;
         head?: never;
         /**
@@ -1882,7 +2030,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Company
+         * @description Soft delete a company (manager / MD, MFA).
+         */
+        delete: operations["delete_company_v1_companies__company_id__delete"];
         options?: never;
         head?: never;
         /**
@@ -1912,6 +2064,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/products/unpriced": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Unpriced
+         * @description #126 (decided 3 Dec): every product must have a price. The for-sale, active catalogue items that
+         *     have no current price tier or are switched off for quoting (custom-printing items are priced by hand
+         *     by design and not listed). Manager / MD; a quote that meets one also warns them.
+         */
+        get: operations["unpriced_v1_products_unpriced_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/products/{product_id}": {
         parameters: {
             query?: never;
@@ -1926,7 +2100,11 @@ export interface paths {
         get: operations["product_v1_products__product_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Product
+         * @description Soft delete a catalogue item (manager / MD, MFA): switched off for the AI and quoting too.
+         */
+        delete: operations["delete_product_v1_products__product_id__delete"];
         options?: never;
         head?: never;
         /**
@@ -2255,6 +2433,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/tasks/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Task
+         * @description Soft delete a task (manager / MD, MFA).
+         */
+        delete: operations["delete_task_v1_tasks__task_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Deleted
+         * @description Manager / MD: everything deleted, newest first, with who deleted it, when, why and how.
+         */
+        get: operations["list_deleted_v1_deleted_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deleted/{kind}/{row_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Deleted History
+         * @description Manager / MD: every delete and restore of one item (from the audit trail).
+         */
+        get: operations["deleted_history_v1_deleted__kind___row_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deleted/{kind}/{row_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore
+         * @description Manager / MD (MFA): bring a deleted item back (a product and a user are switched on again; a deal's
+         *     AI is on again, its follow-ups stay paused until the salesperson resumes them).
+         */
+        post: operations["restore_v1_deleted__kind___row_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/channel-accounts": {
         parameters: {
             query?: never;
@@ -2268,7 +2527,14 @@ export interface paths {
          */
         get: operations["accounts_v1_admin_channel_accounts_get"];
         put?: never;
-        post?: never;
+        /**
+         * Add Account
+         * @description WP-E7 (API-01): add a company sending identity on a fresh install: a WhatsApp number (Meta's
+         *     phone_number_id), the sales e-mail address or the Telegram bot. `secret_ref` names where its token is
+         *     kept, never the token. The same provider account twice, or a second default for the same channel and
+         *     purpose, is a 409.
+         */
+        post: operations["add_account_v1_admin_channel_accounts_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2290,7 +2556,8 @@ export interface paths {
         head?: never;
         /**
          * Edit Account
-         * @description Regional routing for WhatsApp numbers: which countries a number serves, the default number.
+         * @description Regional routing for WhatsApp numbers: which countries a number serves, the default number. A
+         *     second default for the same channel and purpose is a 409 (unset the other one first).
          */
         patch: operations["edit_account_v1_admin_channel_accounts__account_id__patch"];
         trace?: never;
@@ -2547,7 +2814,56 @@ export interface components {
              */
             created_at: string;
         };
-        /** ChannelAccountOut */
+        /**
+         * ChannelAccountIn
+         * @description A new channel account. The CHECK lists of automation.channel_accounts are checked here first, so a bad
+         *     value is a 422 with the field named rather than a database error.
+         */
+        ChannelAccountIn: {
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "whatsapp" | "email" | "telegram";
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "meta_cloud" | "stalwart" | "ses" | "telegram_bot";
+            /** External Account Id */
+            external_account_id: string;
+            /** Display Name */
+            display_name: string;
+            /** Address */
+            address: string;
+            /**
+             * Purpose
+             * @default customer
+             * @enum {string}
+             */
+            purpose: "customer" | "internal_alerts";
+            /** Secret Ref */
+            secret_ref: string;
+            /**
+             * Status
+             * @default active
+             * @enum {string}
+             */
+            status: "active" | "disabled" | "pending_verification";
+            /** Region */
+            region?: string | null;
+            /** Countries */
+            countries?: string[];
+            /**
+             * Is Default
+             * @default false
+             */
+            is_default: boolean;
+        };
+        /**
+         * ChannelAccountOut
+         * @description A company sending identity as the admin sees it (never the secret, never where it is kept).
+         */
         ChannelAccountOut: {
             /**
              * Id
@@ -2558,6 +2874,8 @@ export interface components {
             channel: string;
             /** Provider */
             provider: string;
+            /** External Account Id */
+            external_account_id: string;
             /** Display Name */
             display_name: string;
             /** Address */
@@ -2610,6 +2928,20 @@ export interface components {
             };
             /** Has Logo */
             has_logo: boolean;
+        };
+        /**
+         * CompanyRef
+         * @description CRM-15: the buyer's company named on the deal page and the contact (SRS §20 item 4 "buyer and
+         *     company"); the full record is on Contacts > Companies.
+         */
+        CompanyRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** CompanyRow */
         CompanyRow: {
@@ -2685,6 +3017,7 @@ export interface components {
             whatsapp_profile_name?: string | null;
             /** Company Id */
             company_id?: string | null;
+            company?: components["schemas"]["CompanyRef"] | null;
             /** Telegram Chat Id */
             telegram_chat_id?: string | null;
         };
@@ -2724,6 +3057,7 @@ export interface components {
             created_at: string;
             /** Telegram Chat Id */
             telegram_chat_id?: string | null;
+            company?: components["schemas"]["CompanyRef"] | null;
         };
         /** DashboardSummary */
         DashboardSummary: {
@@ -2808,6 +3142,11 @@ export interface components {
             open_request?: ("special_price" | "change_request" | "review") | null;
             /** Qualification */
             qualification?: ("basic" | "full") | null;
+            /**
+             * Next Stages
+             * @default []
+             */
+            next_stages: components["schemas"]["DealStage"][];
         };
         /**
          * DealStage
@@ -2862,6 +3201,54 @@ export interface components {
         DeclineIn: {
             /** Reason */
             reason: string;
+        };
+        /** DeleteIn */
+        DeleteIn: {
+            /** Reason */
+            reason?: string | null;
+        };
+        /** DeletedOut */
+        DeletedOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "deal" | "requirement" | "contact" | "company" | "product" | "task" | "user";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * Deleted At
+             * Format: date-time
+             */
+            deleted_at: string;
+            /** Deleted By */
+            deleted_by: string | null;
+            /** Deleted By Name */
+            deleted_by_name: string | null;
+            /** Reason */
+            reason: string | null;
+            /** How */
+            how: string;
+        };
+        /** DeletedResult */
+        DeletedResult: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "deal" | "requirement" | "contact" | "company" | "product" | "task" | "user";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Deleted */
+            deleted: boolean;
         };
         /**
          * EraseIn
@@ -2944,6 +3331,11 @@ export interface components {
             errors: string[];
             /** Saved */
             saved: boolean;
+            /**
+             * Cms Products Updated
+             * @default 0
+             */
+            cms_products_updated: number;
         };
         /** ErpItemOut */
         ErpItemOut: {
@@ -2980,6 +3372,15 @@ export interface components {
             before: unknown;
             /** After */
             after: unknown;
+        };
+        /**
+         * FinalQuoteIn
+         * @description #138 (WP-E13): the staff make the final quote (worst case only); an optional note for the audit and
+         *     the timeline (why the AI could not, e.g. "agreed on the phone"). The price is never typed here.
+         */
+        FinalQuoteIn: {
+            /** Note */
+            note?: string | null;
         };
         /** FlagIn */
         FlagIn: {
@@ -3048,6 +3449,26 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HistoryOut */
+        HistoryOut: {
+            /** Action */
+            action: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Actor */
+            actor: string;
+            /** Before */
+            before: {
+                [key: string]: unknown;
+            } | null;
+            /** After */
+            after: {
+                [key: string]: unknown;
+            } | null;
         };
         /** ImportOut */
         ImportOut: {
@@ -3528,7 +3949,8 @@ export interface components {
         /**
          * PaymentIn
          * @description §15.1 / D20: the salesperson confirms the advance was received. Every detail is optional; an amount
-         *     needs its currency.
+         *     needs its currency. ARIFA-004: an unknown field (e.g. `received_on` for `paid_on`) is refused, never
+         *     silently dropped.
          */
         PaymentIn: {
             /** Amount */
@@ -3627,6 +4049,8 @@ export interface components {
              * Format: date-time
              */
             valid_from: string;
+            /** Status */
+            status?: ("current" | "scheduled" | "superseded") | null;
         };
         /** PriceTierPatch */
         PriceTierPatch: {
@@ -3738,7 +4162,10 @@ export interface components {
             delivery_place?: string | null;
             /** Incoterm */
             incoterm?: ("EXW" | "FCA" | "FOB" | "CFR" | "CIF" | "CPT" | "CIP" | "DAP" | "DDP") | null;
-            /** Payment Terms Text */
+            /**
+             * Payment Terms Text
+             * @description Refused in v1 (#7): 422 `no_payment_terms_v1` if not empty
+             */
             payment_terms_text?: string | null;
             /** Note */
             note?: string | null;
@@ -3763,6 +4190,14 @@ export interface components {
             unit_price: string;
             /** Line Total */
             line_total: string;
+            /** Brand */
+            brand?: string | null;
+            /** Carton Qty */
+            carton_qty?: number | null;
+            /** Cartons */
+            cartons?: string | null;
+            /** Carton Price */
+            carton_price?: string | null;
         };
         /**
          * QuoteRefreshIn
@@ -3816,7 +4251,10 @@ export interface components {
             delivery_time_text?: string | null;
             /** Delivery Place */
             delivery_place?: string | null;
-            /** Payment Terms Text */
+            /**
+             * Payment Terms Text
+             * @description Always null on new v1 quotes (#7); kept for older versions and v2
+             */
             payment_terms_text?: string | null;
             /** Fx Rate */
             fx_rate?: string | null;
@@ -3922,6 +4360,28 @@ export interface components {
             skipped: {
                 [key: string]: string;
             };
+        };
+        /**
+         * RequirementIn
+         * @description 4 Dec (CRUD): a deal line as staff enter or correct it.
+         */
+        RequirementIn: {
+            /** Product Sku */
+            product_sku?: string | null;
+            /** Product Text */
+            product_text?: string | null;
+            /** Quantity */
+            quantity?: number | string | null;
+            /** Unit */
+            unit?: string | null;
+            /** Application */
+            application?: string | null;
+            /** Delivery Country */
+            delivery_country?: string | null;
+            /** Delivery City */
+            delivery_city?: string | null;
+            /** Needed By */
+            needed_by?: string | null;
         };
         /** RequirementOut */
         RequirementOut: {
@@ -4166,7 +4626,43 @@ export interface components {
              */
             channels?: ("whatsapp" | "email" | "phone" | "telegram")[] | null;
         };
-        /** TemplateIn */
+        /**
+         * TaskOut
+         * @description An inbox task after "Done" (CRM-04, WP-E8).
+         */
+        TaskOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Deal Id */
+            deal_id: string | null;
+            /** Kind */
+            kind: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "done" | "cancelled";
+            /** Assigned User Id */
+            assigned_user_id: string | null;
+            /** Due At */
+            due_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Done At */
+            done_at: string | null;
+            /** Done By */
+            done_by: string | null;
+        };
+        /**
+         * TemplateIn
+         * @description A message template as the admin writes it (§20.11).
+         */
         TemplateIn: {
             /**
              * Channel
@@ -4349,6 +4845,28 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /**
+         * UnpricedOut
+         * @description #126: a for-sale catalogue item without a current price.
+         */
+        UnpricedOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Sku */
+            sku: string;
+            /** Name */
+            name: string;
+            /** Brand */
+            brand: string | null;
+            /**
+             * Why
+             * @enum {string}
+             */
+            why: "no_price_tiers" | "not_quotable";
+        };
         /** UserAdminOut */
         UserAdminOut: {
             /**
@@ -4508,6 +5026,8 @@ export interface components {
             trn?: string | null;
             /** Phone */
             phone?: string | null;
+            /** Team Mobile */
+            team_mobile?: string | null;
             /** Email */
             email?: string | null;
             bank?: components["schemas"]["BankIn"] | null;
@@ -4580,6 +5100,25 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /**
+         * Problem
+         * @description RFC 9457 problem details. A refused business rule (422) also carries `reason` (a stable code the screen can switch on) and sometimes `fields` / `errors`.
+         */
+        Problem: {
+            /** @example https://errors.kairox.ai/rule_violation */
+            type: string;
+            /** @example Business rule violated */
+            title: string;
+            /** @example 422 */
+            status: number;
+            detail: string;
+            /** @example /v1/deals/0192.../final-quote */
+            instance?: string;
+            /** @example quote_not_sent */
+            reason?: string;
+        } & {
+            [key: string]: unknown;
+        };
     };
     responses: never;
     parameters: never;
@@ -4611,13 +5150,23 @@ export interface operations {
                     "application/json": components["schemas"]["ChallengeOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4644,13 +5193,23 @@ export interface operations {
                     "application/json": components["schemas"]["TokenOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4675,13 +5234,23 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4708,13 +5277,23 @@ export interface operations {
                     "application/json": components["schemas"]["TokenOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4743,13 +5322,23 @@ export interface operations {
                     "application/json": components["schemas"]["TokenOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4772,13 +5361,23 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4803,13 +5402,23 @@ export interface operations {
                     "application/json": components["schemas"]["StaffUserOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4834,13 +5443,23 @@ export interface operations {
                     "application/json": components["schemas"]["TotpEnrolOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4867,13 +5486,23 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4900,13 +5529,23 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4933,13 +5572,23 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4964,13 +5613,23 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4995,13 +5654,23 @@ export interface operations {
                     "application/json": components["schemas"]["UserAdminOut"][];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5030,13 +5699,70 @@ export interface operations {
                     "application/json": components["schemas"]["UserCreatedOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_user_v1_users__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeleteIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedResult"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5067,13 +5793,23 @@ export interface operations {
                     "application/json": components["schemas"]["UserAdminOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5100,13 +5836,23 @@ export interface operations {
                     "application/json": components["schemas"]["UserAdminOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5133,13 +5879,23 @@ export interface operations {
                     "application/json": components["schemas"]["UserAdminOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5177,13 +5933,23 @@ export interface operations {
                     "application/json": components["schemas"]["Page_DealSummary_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5212,13 +5978,23 @@ export interface operations {
                     "application/json": components["schemas"]["DealDetail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5245,13 +6021,70 @@ export interface operations {
                     "application/json": components["schemas"]["DealDetail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_deal_v1_deals__deal_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                deal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeleteIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedResult"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5281,13 +6114,23 @@ export interface operations {
                     "application/json": components["schemas"]["Page_TimelineOut_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5314,13 +6157,23 @@ export interface operations {
                     "application/json": components["schemas"]["QuoteVersionOut"][];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5347,13 +6200,23 @@ export interface operations {
                     "application/json": components["schemas"]["QuoteVersionOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5384,13 +6247,166 @@ export interface operations {
                     "application/json": components["schemas"]["DealDetail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_line_v1_deals__deal_id__requirements_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                deal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequirementIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealDetail"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_line_v1_deals__deal_id__requirements__requirement_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                deal_id: string;
+                requirement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeleteIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedResult"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    edit_line_v1_deals__deal_id__requirements__requirement_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                deal_id: string;
+                requirement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequirementIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealDetail"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5421,13 +6437,23 @@ export interface operations {
                     "application/json": components["schemas"]["QuoteVersionOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5458,13 +6484,23 @@ export interface operations {
                     "application/json": components["schemas"]["DealDetail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5495,13 +6531,23 @@ export interface operations {
                     "application/json": components["schemas"]["DealDetail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5532,13 +6578,23 @@ export interface operations {
                     "application/json": components["schemas"]["DealDetail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5565,13 +6621,23 @@ export interface operations {
                     "application/json": components["schemas"]["DealDetail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5598,13 +6664,23 @@ export interface operations {
                     "application/json": components["schemas"]["DealDetail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5635,13 +6711,23 @@ export interface operations {
                     "application/json": components["schemas"]["DealDetail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5670,13 +6756,70 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    staff_final_quote_v1_deals__deal_id__final_quote_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                deal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FinalQuoteIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteVersionOut"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5705,13 +6848,23 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5742,13 +6895,23 @@ export interface operations {
                     "application/json": components["schemas"]["DealDetail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5775,13 +6938,23 @@ export interface operations {
                     "application/json": components["schemas"]["DealDetail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5812,13 +6985,23 @@ export interface operations {
                     "application/json": components["schemas"]["StaffMessageOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5849,13 +7032,23 @@ export interface operations {
                     "application/json": components["schemas"]["CallOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5886,13 +7079,23 @@ export interface operations {
                     "application/json": components["schemas"]["DealDetail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5923,13 +7126,23 @@ export interface operations {
                     "application/json": components["schemas"]["DealDetail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5960,13 +7173,23 @@ export interface operations {
                     "application/json": components["schemas"]["PaymentOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5997,13 +7220,23 @@ export interface operations {
                     "application/json": components["schemas"]["OrderOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6034,13 +7267,23 @@ export interface operations {
                     "application/json": components["schemas"]["OrderOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6071,13 +7314,23 @@ export interface operations {
                     "application/json": components["schemas"]["DealDetail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6104,13 +7357,23 @@ export interface operations {
                     "application/json": components["schemas"]["DealDetail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6137,13 +7400,23 @@ export interface operations {
                     "application/json": components["schemas"]["DealDetail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6174,13 +7447,23 @@ export interface operations {
                     "application/json": components["schemas"]["QuoteVersionOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6207,13 +7490,66 @@ export interface operations {
                     "application/json": components["schemas"]["QuoteVersionOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_pdf_v1_quote_versions__version_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF sent to the buyer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6240,13 +7576,23 @@ export interface operations {
                     "application/json": components["schemas"]["LineCostOut"][];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6275,13 +7621,23 @@ export interface operations {
                     "application/json": components["schemas"]["Page_ApprovalOut_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6306,13 +7662,23 @@ export interface operations {
                     "application/json": components["schemas"]["OutdatedQuoteOut"][];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6341,13 +7707,23 @@ export interface operations {
                     "application/json": components["schemas"]["RepriceOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6378,13 +7754,23 @@ export interface operations {
                     "application/json": components["schemas"]["ApprovalOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6413,13 +7799,23 @@ export interface operations {
                     "application/json": components["schemas"]["ChangeRequestOut"][];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6446,13 +7842,23 @@ export interface operations {
                     "application/json": components["schemas"]["ChangeRequestOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6479,13 +7885,23 @@ export interface operations {
                     "application/json": components["schemas"]["ChangeRequestOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6516,13 +7932,23 @@ export interface operations {
                     "application/json": components["schemas"]["QuoteVersionOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6553,13 +7979,23 @@ export interface operations {
                     "application/json": components["schemas"]["ChangeRequestOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6590,13 +8026,23 @@ export interface operations {
                     "application/json": components["schemas"]["ChangeRequestOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6623,20 +8069,75 @@ export interface operations {
                     "application/json": components["schemas"]["InboxItemOut"][];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    task_done_v1_tasks__task_id__done_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOut"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
     };
     tiers_v1_products__product_id__price_tiers_get: {
         parameters: {
-            query?: never;
+            query?: {
+                history?: boolean;
+            };
             header?: {
                 authorization?: string | null;
             };
@@ -6656,13 +8157,23 @@ export interface operations {
                     "application/json": components["schemas"]["PriceTierOut"][];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6693,13 +8204,23 @@ export interface operations {
                     "application/json": components["schemas"]["PriceTierOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6724,13 +8245,23 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6761,13 +8292,23 @@ export interface operations {
                     "application/json": components["schemas"]["PriceTierOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6792,13 +8333,23 @@ export interface operations {
                     "application/json": components["schemas"]["ImportOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6823,13 +8374,23 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6858,13 +8419,23 @@ export interface operations {
                     "application/json": components["schemas"]["kx__crm__api__screens__ChangeOut"][];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6891,13 +8462,23 @@ export interface operations {
                     "application/json": components["schemas"]["kx__crm__api__screens__ChangeOut"][];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6922,13 +8503,23 @@ export interface operations {
                     "application/json": components["schemas"]["StockOut"][];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6957,13 +8548,23 @@ export interface operations {
                     "application/json": components["schemas"]["StockOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6988,13 +8589,23 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7019,13 +8630,23 @@ export interface operations {
                     "application/json": components["schemas"]["PreviewOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7052,13 +8673,23 @@ export interface operations {
                     "application/json": components["schemas"]["AppliedOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7085,13 +8716,23 @@ export interface operations {
                     "application/json": components["schemas"]["ErpImportOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7122,13 +8763,23 @@ export interface operations {
                     "application/json": components["schemas"]["ErpItemOut"][];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7159,13 +8810,23 @@ export interface operations {
                     "application/json": components["schemas"]["ErpItemOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7192,13 +8853,23 @@ export interface operations {
                     "application/json": components["schemas"]["ErpCostsOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7227,13 +8898,23 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7263,13 +8944,23 @@ export interface operations {
                     "application/json": components["schemas"]["VariantOut"][];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7298,13 +8989,23 @@ export interface operations {
                     "application/json": components["schemas"]["Page_RateOut_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7335,13 +9036,23 @@ export interface operations {
                     "application/json": components["schemas"]["RateOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7372,13 +9083,23 @@ export interface operations {
                     "application/json": components["schemas"]["RateOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7403,13 +9124,23 @@ export interface operations {
                     "application/json": components["schemas"]["FreshnessOut"][];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7434,13 +9165,23 @@ export interface operations {
                     "application/json": components["schemas"]["SettingOut"][];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7471,13 +9212,23 @@ export interface operations {
                     "application/json": components["schemas"]["SettingOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7502,13 +9253,23 @@ export interface operations {
                     "application/json": components["schemas"]["FlagOut"][];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7537,13 +9298,23 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7574,13 +9345,23 @@ export interface operations {
                     "application/json": components["schemas"]["UserOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7605,13 +9386,23 @@ export interface operations {
                     "application/json": components["schemas"]["DashboardSummary"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7636,13 +9427,23 @@ export interface operations {
                     "application/json": components["schemas"]["CompanyOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7671,13 +9472,23 @@ export interface operations {
                     "application/json": components["schemas"]["CompanyOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7702,13 +9513,23 @@ export interface operations {
                     "application/json": components["schemas"]["CompanyOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7733,13 +9554,23 @@ export interface operations {
                     "application/json": components["schemas"]["CompanyOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7764,13 +9595,23 @@ export interface operations {
                     "application/json": components["schemas"]["KillSwitchOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7799,13 +9640,23 @@ export interface operations {
                     "application/json": components["schemas"]["KillSwitchOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7834,13 +9685,23 @@ export interface operations {
                     "application/json": components["schemas"]["Page_ContactRow_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7867,13 +9728,70 @@ export interface operations {
                     "application/json": components["schemas"]["ContactRow"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_contact_v1_contacts__contact_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                contact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeleteIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedResult"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7904,13 +9822,23 @@ export interface operations {
                     "application/json": components["schemas"]["ContactRow"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7939,13 +9867,23 @@ export interface operations {
                     "application/json": components["schemas"]["Page_CompanyRow_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7974,13 +9912,70 @@ export interface operations {
                     "application/json": components["schemas"]["CompanyRow"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_company_v1_companies__company_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeleteIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedResult"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8011,13 +10006,23 @@ export interface operations {
                     "application/json": components["schemas"]["CompanyRow"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8045,13 +10050,64 @@ export interface operations {
                     "application/json": components["schemas"]["ProductRow"][];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    unpriced_v1_products_unpriced_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnpricedOut"][];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8078,13 +10134,70 @@ export interface operations {
                     "application/json": components["schemas"]["ProductRow"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_product_v1_products__product_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeleteIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedResult"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8115,13 +10228,23 @@ export interface operations {
                     "application/json": components["schemas"]["ProductRow"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8150,13 +10273,23 @@ export interface operations {
                     "application/json": components["schemas"]["Page_OrderRow_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8181,13 +10314,23 @@ export interface operations {
                     "application/json": components["schemas"]["FxRow"][];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8216,13 +10359,23 @@ export interface operations {
                     "application/json": components["schemas"]["FxRow"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8251,13 +10404,23 @@ export interface operations {
                     "application/json": components["schemas"]["SalespersonBoard"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8285,13 +10448,23 @@ export interface operations {
                     "application/json": components["schemas"]["ManagerBoard"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8319,13 +10492,23 @@ export interface operations {
                     "application/json": components["schemas"]["MdBoard"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8354,13 +10537,23 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8385,13 +10578,23 @@ export interface operations {
                     "application/json": components["schemas"]["TextOut"][];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8422,13 +10625,23 @@ export interface operations {
                     "application/json": components["schemas"]["TextOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8455,13 +10668,23 @@ export interface operations {
                     "application/json": components["schemas"]["TextOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8490,13 +10713,23 @@ export interface operations {
                     "application/json": components["schemas"]["kx__crm__api__texts__ChangeOut"][];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8521,13 +10754,23 @@ export interface operations {
                     "application/json": components["schemas"]["QueuedOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8555,13 +10798,23 @@ export interface operations {
                     "application/json": components["schemas"]["NotificationsOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8588,13 +10841,23 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8619,13 +10882,23 @@ export interface operations {
                     "application/json": components["schemas"]["PublicKeyOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8652,13 +10925,23 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8685,13 +10968,202 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_task_v1_tasks__task_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeleteIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedResult"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_deleted_v1_deleted_get: {
+        parameters: {
+            query?: {
+                kind?: ("deal" | "requirement" | "contact" | "company" | "product" | "task" | "user") | null;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedOut"][];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleted_history_v1_deleted__kind___row_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                kind: "deal" | "requirement" | "contact" | "company" | "product" | "task" | "user";
+                row_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryOut"][];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    restore_v1_deleted__kind___row_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                kind: "deal" | "requirement" | "contact" | "company" | "product" | "task" | "user";
+                row_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedResult"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8716,13 +11188,68 @@ export interface operations {
                     "application/json": components["schemas"]["ChannelAccountOut"][];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_account_v1_admin_channel_accounts_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelAccountIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelAccountOut"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8753,13 +11280,23 @@ export interface operations {
                     "application/json": components["schemas"]["ChannelAccountOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8786,13 +11323,23 @@ export interface operations {
                     "application/json": components["schemas"]["TemplateOut"][];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8821,13 +11368,23 @@ export interface operations {
                     "application/json": components["schemas"]["TemplateOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8858,13 +11415,23 @@ export interface operations {
                     "application/json": components["schemas"]["TemplateOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -8887,6 +11454,15 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };

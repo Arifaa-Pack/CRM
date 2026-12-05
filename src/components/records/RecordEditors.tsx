@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { type Company, type CompanyInput, type Contact, type ContactEdit, createCompany, editCompany, editContact } from "@/lib/api/records";
+import { can } from "@/config/roles";
+import { useSession } from "@/store/session";
+import { DeleteRecord } from "@/components/DeleteRecord";
 import { FormCard, Select, TextArea, TextInput } from "@/components/forms";
 
 const CHANNELS = [
@@ -31,6 +34,7 @@ const optional = (value: string) => value.trim() || null;
  * isn't edited here (team decision), and company_id is left out of the save so the contact keeps its company.
  */
 export function ContactEditor({ contact, onClose }: { contact: Contact; onClose: () => void }) {
+  const { role } = useSession();
   const [form, setForm] = useState({
     full_name: contact.full_name ?? "",
     designation: contact.designation ?? "",
@@ -52,20 +56,25 @@ export function ContactEditor({ contact, onClose }: { contact: Contact; onClose:
   };
 
   return (
-    <FormCard title={contact.full_name ?? "Contact"} submitLabel="Save" onSubmit={save} onCancel={onClose}>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <TextInput label="Name" value={form.full_name} onChange={(event) => update({ full_name: event.target.value })} maxLength={200} />
-        <TextInput label="Designation" value={form.designation} onChange={(event) => update({ designation: event.target.value })} maxLength={200} />
-        <Select label="Contact via" value={form.preferred_channel} onChange={(event) => update({ preferred_channel: event.target.value })} options={CHANNELS} />
-        <TextInput label="Language" value={form.language} onChange={(event) => update({ language: event.target.value })} maxLength={16} />
-        <TextInput label="Time zone" value={form.timezone} onChange={(event) => update({ timezone: event.target.value })} maxLength={64} />
-      </div>
-    </FormCard>
+    <div className="space-y-2">
+      <FormCard title={contact.full_name ?? "Contact"} submitLabel="Save" onSubmit={save} onCancel={onClose}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <TextInput label="Name" value={form.full_name} onChange={(event) => update({ full_name: event.target.value })} maxLength={200} />
+          <TextInput label="Designation" value={form.designation} onChange={(event) => update({ designation: event.target.value })} maxLength={200} />
+          <Select label="Contact via" value={form.preferred_channel} onChange={(event) => update({ preferred_channel: event.target.value })} options={CHANNELS} />
+          <TextInput label="Language" value={form.language} onChange={(event) => update({ language: event.target.value })} maxLength={16} />
+          <TextInput label="Time zone" value={form.timezone} onChange={(event) => update({ timezone: event.target.value })} maxLength={64} />
+        </div>
+      </FormCard>
+      {/* 4 Dec (§1.4): manager / MD, soft; a contact with open deals is refused (409 has_deals). */}
+      {can(role, "DELETE_RECORDS") && <DeleteRecord kind="contact" id={contact.id} label="Contact" warning="A contact with open deals can't be deleted: close or delete those deals first." onDeleted={onClose} />}
+    </div>
   );
 }
 
 /** A new company, or an existing one edited (every change is logged). */
 export function CompanyEditor({ company, onClose }: { company: Company | null; onClose: () => void }) {
+  const { role } = useSession();
   const [form, setForm] = useState({
     name: company?.name ?? "",
     country_code: company?.country_code ?? "",
@@ -93,16 +102,19 @@ export function CompanyEditor({ company, onClose }: { company: Company | null; o
   };
 
   return (
-    <FormCard title={company ? company.name : "New company"} submitLabel={company ? "Save" : "Add company"} canSubmit={form.name.trim() !== "" && countryValid} onSubmit={save} onCancel={onClose}>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <TextInput label="Name" autoFocus={!company} value={form.name} onChange={(event) => update({ name: event.target.value })} maxLength={300} />
-        <Select label="Customer type" value={form.customer_type} onChange={(event) => update({ customer_type: event.target.value as CustomerType | "" })} options={CUSTOMER_TYPES} />
-        <TextInput label="Country (2 letters)" placeholder="AE" value={form.country_code} onChange={(event) => update({ country_code: event.target.value.toUpperCase() })} maxLength={2} />
-        <TextInput label="City" value={form.city} onChange={(event) => update({ city: event.target.value })} maxLength={200} />
-        <TextInput label="VAT / TRN" value={form.vat_trn} onChange={(event) => update({ vat_trn: event.target.value })} maxLength={64} />
-        <TextInput label="Website" value={form.website} onChange={(event) => update({ website: event.target.value })} maxLength={500} />
-      </div>
-      <TextArea label="Notes" rows={2} value={form.notes} onChange={(event) => update({ notes: event.target.value })} maxLength={4000} />
-    </FormCard>
+    <div className="space-y-2">
+      <FormCard title={company ? company.name : "New company"} submitLabel={company ? "Save" : "Add company"} canSubmit={form.name.trim() !== "" && countryValid} onSubmit={save} onCancel={onClose}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <TextInput label="Name" autoFocus={!company} value={form.name} onChange={(event) => update({ name: event.target.value })} maxLength={300} />
+          <Select label="Customer type" value={form.customer_type} onChange={(event) => update({ customer_type: event.target.value as CustomerType | "" })} options={CUSTOMER_TYPES} />
+          <TextInput label="Country (2 letters)" placeholder="AE" value={form.country_code} onChange={(event) => update({ country_code: event.target.value.toUpperCase() })} maxLength={2} />
+          <TextInput label="City" value={form.city} onChange={(event) => update({ city: event.target.value })} maxLength={200} />
+          <TextInput label="VAT / TRN" value={form.vat_trn} onChange={(event) => update({ vat_trn: event.target.value })} maxLength={64} />
+          <TextInput label="Website" value={form.website} onChange={(event) => update({ website: event.target.value })} maxLength={500} />
+        </div>
+        <TextArea label="Notes" rows={2} value={form.notes} onChange={(event) => update({ notes: event.target.value })} maxLength={4000} />
+      </FormCard>
+      {company && can(role, "DELETE_RECORDS") && <DeleteRecord kind="company" id={company.id} label="Company" onDeleted={onClose} />}
+    </div>
   );
 }

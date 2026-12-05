@@ -14,14 +14,15 @@ const DEFAULTS: CompanyFields = {
   address: "Industrial Area 2, Sharjah, UAE",
   trn: "100000000000003",
   phone: "+97165550000",
+  team_mobile: "+971501234567",
   email: "sales@arifapack.com",
   bank: { account_name: "Arifa Pack Trading LLC", bank_name: "Emirates NBD", iban: "AE070331234567890123456", swift: "EBILAEAD" },
 };
 const BANK_KEYS = ["account_name", "bank_name", "iban", "swift"] as const;
-const COMPANY_KEYS = ["name", "address", "trn", "phone", "email"] as const;
+const COMPANY_KEYS = ["name", "address", "trn", "phone", "team_mobile", "email"] as const;
 
 const company = {
-  saved: { name: null, address: null, trn: null, phone: null, email: null, bank: { account_name: null, bank_name: null, iban: null, swift: null } } as CompanyFields,
+  saved: { name: null, address: null, trn: null, phone: null, team_mobile: null, email: null, bank: { account_name: null, bank_name: null, iban: null, swift: null } } as CompanyFields,
   hasLogo: false,
 };
 
@@ -47,6 +48,7 @@ function isIban(value: string) {
 const COMPANY_RULES: [field: string, isValid: (value: string) => boolean, message: string][] = [
   ["trn", (value) => /^\d{15}$/.test(value), "The TRN must have 15 digits"],
   ["phone", (value) => /^\+?[0-9 ()-]{7,20}$/.test(value), "Not a phone number"],
+  ["team_mobile", (value) => /^\+[0-9 ()-]{7,20}$/.test(value), "Not a mobile number: start with + and the country code"],
   ["email", (value) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value), "Not an email address"],
   ["bank.iban", isIban, "This IBAN is not valid (check digits)"],
   ["bank.swift", (value) => /^[A-Z0-9]{8}([A-Z0-9]{3})?$/i.test(value), "SWIFT has 8 or 11 characters"],
@@ -177,6 +179,8 @@ function erpImport(query: URLSearchParams) {
     rows: 42, created: 1, updated: 35, rekeyed: 0, for_sale: 30, not_for_sale: 12, missing_now_zero: 0, costs_changed: 3, linked_to_website: 29, website_products_known: true,
     unlinked: [{ sku: "AC-9001", description: "Aluminium container 9001", brand: null, packing: "500 pcs", reason: "no website product with this code" }],
     link_warnings: ["AC-8342 matches two website products: confirm the link"], errors: [], saved,
+    // 4 Dec: a saved import sends the linked website products' packings to the CMS as drafts.
+    cms_products_updated: saved ? 4 : 0,
   });
 }
 

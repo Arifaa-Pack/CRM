@@ -49,7 +49,13 @@ export type Permission =
   | "REPRICE_QUOTES"
   | "SEE_ERP_ITEMS"
   | "SET_FOR_SALE"
-  | "SEE_ERP_COSTS";
+  | "SEE_ERP_COSTS"
+  | "EDIT_DEAL_LINES"
+  | "MAKE_FINAL_QUOTE"
+  | "SEE_UNPRICED"
+  | "DELETE_RECORDS"
+  | "DELETE_USERS"
+  | "SEE_DELETED";
 
 const PERMISSIONS: Record<Permission, Role[]> = {
   SEE_ALL_DEALS: ["manager", "md", "admin"],
@@ -101,6 +107,17 @@ const PERMISSIONS: Record<Permission, Role[]> = {
   SEE_ERP_ITEMS: ["manager", "admin", "md"],
   SET_FOR_SALE: ["manager", "md"],
   SEE_ERP_COSTS: ["manager", "md"],
+  // 4 Dec (Bug_Fix_1 §1.1): add, edit or delete a deal's product lines; the backend refuses Admin / IT on deals.
+  EDIT_DEAL_LINES: ["sales", "manager", "md"],
+  // #138 (CRM-09): the worst case only, when the AI could not make the final quote; Admin / IT get 403.
+  MAKE_FINAL_QUOTE: ["sales", "manager", "md"],
+  // #126: every product must have a price; the list of those that can't be quoted yet.
+  SEE_UNPRICED: ["manager", "md"],
+  // 4 Dec (Bug_Fix_1 §1.4): every delete is soft. Deals, contacts, companies, products and tasks: manager / MD (MFA);
+  // users: admin, manager, MD (MFA). The Deleted items page and Restore: manager / MD.
+  DELETE_RECORDS: ["manager", "md"],
+  DELETE_USERS: ["admin", "manager", "md"],
+  SEE_DELETED: ["manager", "md"],
 };
 
 export function can(role: Role, permission: Permission): boolean {

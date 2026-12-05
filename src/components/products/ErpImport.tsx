@@ -82,6 +82,12 @@ export function ErpImport({ onClose }: { onClose: () => void }) {
               </li>
             ))}
           </ul>
+          {/* 4 Dec (§1.5): a saved import also sends the new packings to the CMS as drafts. */}
+          {result.saved && result.cms_products_updated > 0 && (
+            <p className="rounded-2xl bg-black px-4 py-3 text-sm text-white">
+              The CMS has {result.cms_products_updated} product {result.cms_products_updated === 1 ? "draft" : "drafts"} with the new packings: publish them in the CMS.
+            </p>
+          )}
           {/* The import names every for-sale item with no website link and every link to confirm (WP-D12). */}
           {result.unlinked.length > 0 && <p className="text-xs text-neutral-500">For sale with no website link: {result.unlinked.map((item) => item.sku).join(", ")}</p>}
           {result.link_warnings.length > 0 && (

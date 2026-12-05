@@ -20,6 +20,8 @@ export class ApiError extends Error {
     readonly reason?: string,
     /** Per-field problems (e.g. invalid_company): shown under each field. */
     readonly fields: { field: string; message: string }[] = [],
+    /** The rest of the problem body, e.g. `candidates` and `requirement_id` with `line_not_matched` (4 Dec). */
+    readonly details: Record<string, unknown> = {},
   ) {
     super(message);
   }
@@ -116,5 +118,5 @@ export function unwrap<T>(result: { data?: T; error?: unknown; response: Respons
   const message = Array.isArray(problem.detail)
     ? problem.detail.map((field) => (typeof field.loc?.at(-1) === "string" ? `${field.loc.at(-1)}: ${field.msg}` : field.msg)).join(", ")
     : (problem.detail ?? problem.title ?? `Request failed (${result.response.status})`);
-  throw new ApiError(result.response.status, message, problem.reason, problem.errors ?? []);
+  throw new ApiError(result.response.status, message, problem.reason, problem.errors ?? [], problem as Record<string, unknown>);
 }

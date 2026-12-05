@@ -32,6 +32,8 @@ const price = (value: unknown) => Number(value).toFixed(2);
 /** One value in words: prices with 2 decimals, quantities with separators, lists joined. */
 function formatValue(key: string, value: unknown): string {
   if (isEmpty(value)) return "—";
+  // CRM-13: a switch reads Yes / No (before any number formatting).
+  if (typeof value === "boolean") return value ? "Yes" : "No";
   if (Array.isArray(value)) return value.join(", ");
   if (typeof value === "object") return JSON.stringify(value);
   if (/price/.test(key) && !Number.isNaN(Number(value))) return price(value);

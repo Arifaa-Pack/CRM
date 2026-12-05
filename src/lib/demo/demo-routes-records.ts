@@ -94,6 +94,12 @@ export const RECORD_ROUTES: [string, RegExp, Handler][] = [
     const quotable = query.get("quotable");
     return json(getRecords().products.filter((product) => (!category || product.category_code === category) && (quotable === null || String(product.is_quotable) === quotable)));
   }],
+  // #126: for-sale, active items with no current price or switched off for quoting (custom printing is priced by hand).
+  ["GET", /^\/v1\/products\/unpriced$/, () => {
+    const { products, tiers } = getRecords();
+    const priced = new Set(tiers.filter((tier) => tier.status !== "superseded").map((tier) => tier.product_id));
+    return json(products.filter((product) => product.is_active && (!priced.has(product.id) || !product.is_quotable)).map((product) => ({ id: product.id, sku: product.sku, name: product.name, brand: "Arifaa", why: priced.has(product.id) ? "not_quotable" : "no_price_tiers" })));
+  }],
   ["GET", /^\/v1\/products\/([^/]+)$/, ([id]) => {
     const product = getRecords().products.find((item) => item.id === id);
     return product ? json(product) : problem(404, "Product not found");
@@ -107,13 +113,22 @@ export const RECORD_ROUTES: [string, RegExp, Handler][] = [
     logChange("product.updated", "product", id, before, after);
     return json(product);
   }],
-  ["GET", /^\/v1\/products\/([^/]+)\/price-tiers$/, ([id]) => json(getRecords().tiers.filter((tier) => tier.product_id === id).sort((a, b) => Number(a.min_qty) - Number(b.min_qty)))],
+  // CRM-14: the current and scheduled tiers; history=true adds the superseded ones.
+  ["GET", /^\/v1\/products\/([^/]+)\/price-tiers$/, ([id], _, query) => {
+    const withHistory = query.get("history") === "true";
+    return json(getRecords().tiers.filter((tier) => tier.product_id === id && (withHistory || tier.status !== "superseded")).sort((a, b) => Number(a.min_qty) - Number(b.min_qty) || a.valid_from.localeCompare(b.valid_from)));
+  }],
   ["POST", /^\/v1\/products\/([^/]+)\/price-tiers$/, ([id], body) => {
-    const tier = { id: newId(), product_id: id, min_qty: String(body.min_qty), max_qty: body.max_qty ? String(body.max_qty) : null, list_price: Number(body.list_price).toFixed(2), min_price: body.min_price ? Number(body.min_price).toFixed(2) : null, currency: "INR", valid_from: nowIso() };
-    getRecords().tiers.push(tier);
+    const tier = { id: newId(), product_id: id, min_qty: String(body.min_qty), max_qty: body.max_qty ? String(body.max_qty) : null, list_price: Number(body.list_price).toFixed(2), min_price: body.min_price ? Number(body.min_price).toFixed(2) : null, currency: "INR", valid_from: typeof body.valid_from === "string" ? body.valid_from : nowIso() };
+    const tierWithStatus = { ...tier, status: tier.valid_from > nowIso() ? ("scheduled" as const) : ("current" as const) };
+    // CRM-14: the first price makes the item quotable.
+    const isFirstPrice = !getRecords().tiers.some((item) => item.product_id === id && item.status !== "superseded");
+    const product = getRecords().products.find((item) => item.id === id);
+    if (product && isFirstPrice) product.is_quotable = true;
+    getRecords().tiers.push(tierWithStatus);
     // Like the backend's log: the product, the quantities, the prices and the start date.
     logChange("price_tier.created", "price_tier", tier.id, null, { product_id: tier.product_id, source: "manual", min_qty: tier.min_qty, max_qty: tier.max_qty, list_price: tier.list_price, min_price: tier.min_price, valid_from: nowIso() });
-    return json(tier, 201);
+    return json(tierWithStatus, 201);
   }],
   ["PATCH", /^\/v1\/price-tiers\/([^/]+)$/, withTier((tier, body) => {
     const patch: Body = {};

@@ -3,15 +3,16 @@
 import { ArrowLeft, CalendarDays, Clock, Package, UserRound } from "lucide-react";
 import Link from "next/link";
 import { lostReasonLabel } from "@/config/stages";
-import { requestedChangesOf, useChangeRequests } from "@/lib/api/change-requests";
-import { type DealDetail as Deal, useDeal } from "@/lib/api/crm";
-import { channelLabel, countryName, formatCount, formatDate, formatRelative, humanize, languageName } from "@/lib/format";
+import { useChangeRequests } from "@/lib/api/change-requests";
+import { useDeal } from "@/lib/api/crm";
+import { channelLabel, formatCount, formatDate, formatRelative, humanize, languageName } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { ActivityChat } from "@/components/deal/ActivityChat";
 import { BuyerConversation } from "@/components/deal/BuyerConversation";
 import { AiCard, OwnerValue, StageActions } from "@/components/deal/DealActions";
 import { DealControlsCard, OpenRequestBanner } from "@/components/deal/DealControls";
+import { DealLines } from "@/components/deal/DealLines";
 import { DealOrder } from "@/components/deal/DealOrder";
 import { QuotePanel } from "@/components/deal/QuotePanel";
 import { RequestCard } from "@/components/requests/RequestCard";
@@ -28,40 +29,6 @@ function DealRequests({ dealId }: { dealId: string }) {
         <RequestCard key={request.id} request={request} index={index} />
       ))}
     </>
-  );
-}
-
-function Requirements({ deal }: { deal: Deal }) {
-  // While an open request asks for another quantity, it shows next to Quantity (the requirement changes once the
-  // revised quote is approved, on the backend).
-  const { data: openRequests } = useChangeRequests("open", deal.id);
-  const requestedQuantity = openRequests?.map((request) => requestedChangesOf(request).quantity).find(Boolean);
-  if (deal.requirements.length === 0) return null;
-  return (
-    <Section title="Requirement" index={5}>
-      <ul className="space-y-4">
-        {deal.requirements.map((requirement, index) => (
-          <li key={requirement.id}>
-            <DetailList
-              items={[
-                ["Product", requirement.product_text],
-                [
-                  "Quantity",
-                  requirement.quantity && (
-                    <span key="quantity" className="flex flex-wrap items-center gap-2">
-                      {formatCount(requirement.quantity)} {requirement.unit}
-                      {index === 0 && requestedQuantity && <span className="rounded-full bg-black px-2.5 py-0.5 text-[11px] font-medium text-white">Change requested: {requestedQuantity.requested}</span>}
-                    </span>
-                  ),
-                ],
-                ["Deliver to", [requirement.delivery_city, requirement.delivery_country && countryName(requirement.delivery_country)].filter(Boolean).join(", ")],
-                ["Needed by", requirement.needed_by && formatDate(requirement.needed_by)],
-              ]}
-            />
-          </li>
-        ))}
-      </ul>
-    </Section>
   );
 }
 
@@ -145,17 +112,20 @@ export function DealDetail({ id }: { id: string }) {
           <DealRequests dealId={deal.id} />
           <QuotePanel deal={deal} />
           <DealOrder deal={deal} />
-          <Requirements deal={deal} />
+          <DealLines deal={deal} />
           <Section title="Contact" index={5}>
             <DetailList
               items={[
                 ["Name", contact.full_name],
+                ["Company", contact.company?.name],
                 ["Phone", contact.phone_e164],
                 // Only a problem with the number is worth a line ("valid" and "unknown" are not).
                 ["Phone status", contact.phone_status && !["valid", "unknown"].includes(contact.phone_status) && `${humanize(contact.phone_status)} number${contact.phone_status_at ? ` · ${formatDate(contact.phone_status_at)}` : ""}`],
                 ["WhatsApp", contact.whatsapp_e164],
                 ["WhatsApp name", contact.whatsapp_profile_name],
                 ["Email", contact.email],
+                // 4 Dec (§1.1): a buyer who joined on Telegram.
+                ["Telegram", contact.telegram_chat_id && "Connected"],
                 ["Contact via", contact.preferred_channel && channelLabel(contact.preferred_channel)],
                 ["Language", contact.language && languageName(contact.language)],
               ]}

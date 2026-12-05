@@ -27,7 +27,7 @@ function ContactCard({ contact }: { contact: Contact }) {
   return (
     <>
       <p className="font-medium">{contact.full_name ?? "—"}</p>
-      {contact.designation && <p className="text-xs text-neutral-500">{contact.designation}</p>}
+      {(contact.designation || contact.company) && <p className="text-xs text-neutral-500">{[contact.designation, contact.company?.name].filter(Boolean).join(" · ")}</p>}
       <p className="mt-2 text-sm">{[phoneOf(contact), phoneProblem(contact)].filter(Boolean).join(" · ")}</p>
       {contact.email && <p className="truncate text-sm text-neutral-600">{contact.email}</p>}
       {contact.preferred_channel && <p className="mt-1 text-xs text-neutral-500">Contact via {[channelLabel(contact.preferred_channel), contact.language && languageName(contact.language)].filter(Boolean).join(" · ")}</p>}
@@ -67,7 +67,7 @@ export function ContactsScreen() {
   };
 
   const contactColumns: Column<Contact>[] = [
-    { label: "Name", cell: (contact) => contact.full_name ?? "—", sub: (contact) => contact.designation, width: "30%" },
+    { label: "Name", cell: (contact) => contact.full_name ?? "—", sub: (contact) => [contact.designation, contact.company?.name].filter(Boolean).join(" · "), width: "30%" },
     { label: "Phone", cell: phoneOf, sub: (contact) => [phoneProblem(contact), contact.email].filter(Boolean).join(" · "), width: "34%" },
     { label: "Contact via", cell: (contact) => (contact.preferred_channel ? channelLabel(contact.preferred_channel) : "—"), sub: (contact) => contact.language && languageName(contact.language), width: "18%" },
     { label: "Added", cell: (contact) => formatDate(contact.created_at), sub: (contact) => contact.source && humanize(contact.source), width: "18%" },

@@ -80,8 +80,13 @@ export function importErp(file: File, dryRun: boolean) {
     dryRun ? [] : ["products", "stock"],
   );
 }
-export const usePriceTiers = (productId: string | null) =>
-  useApi(productId ? `products:${productId}:tiers` : null, async () => unwrap(await api.GET("/v1/products/{product_id}/price-tiers", productPath(productId!))));
+/** CRM-14: the current and scheduled tiers; with history, the superseded ones too. */
+export const usePriceTiers = (productId: string | null, withHistory = false) =>
+  useApi(productId ? `products:${productId}:tiers${withHistory ? ":history" : ""}` : null, async () =>
+    unwrap(await api.GET("/v1/products/{product_id}/price-tiers", { params: { path: { product_id: productId! }, query: withHistory ? { history: true } : {} } })),
+  );
+/** #126 (manager / MD; false skips the call): items with no current price or switched off for quoting. */
+export const useUnpricedProducts = (canSee: boolean) => useApi(canSee ? "products:unpriced" : null, async () => unwrap(await api.GET("/v1/products/unpriced")));
 export const useProductHistory = (productId: string | null) =>
   useApi(productId ? `products:${productId}:history` : null, async () => unwrap(await api.GET("/v1/products/{product_id}/history", { ...productPath(productId!), params: { ...productPath(productId!).params, query: { limit: 50 } } })));
 /** Only while "Price changes" is open (false skips the call). */
@@ -94,15 +99,15 @@ export function editProduct(product: Product, edit: ProductEdit) {
 }
 
 export function addPriceTier(product: Product, tier: PriceTierInput) {
-  return runAction(async () => unwrap(await api.POST("/v1/products/{product_id}/price-tiers", { ...productPath(product.id), body: tier })), "Price tier added", [`products:${product.id}`, "products:price-list-history"]);
+  return runAction(async () => unwrap(await api.POST("/v1/products/{product_id}/price-tiers", { ...productPath(product.id), body: tier })), "Price tier added", [`products:${product.id}`, "products:price-list-history", "products:unpriced"]);
 }
 
 export function editPriceTier(tier: PriceTier, patch: PriceTierPatch) {
-  return runAction(async () => unwrap(await api.PATCH("/v1/price-tiers/{tier_id}", { ...tierPath(tier.id), body: patch })), "Price tier saved", [`products:${tier.product_id}`, "products:price-list-history"]);
+  return runAction(async () => unwrap(await api.PATCH("/v1/price-tiers/{tier_id}", { ...tierPath(tier.id), body: patch })), "Price tier saved", [`products:${tier.product_id}`, "products:price-list-history", "products:unpriced"]);
 }
 
 export function removePriceTier(tier: PriceTier) {
-  return runAction(async () => unwrap(await api.DELETE("/v1/price-tiers/{tier_id}", tierPath(tier.id))), "Price tier removed", [`products:${tier.product_id}`, "products:price-list-history"]);
+  return runAction(async () => unwrap(await api.DELETE("/v1/price-tiers/{tier_id}", tierPath(tier.id))), "Price tier removed", [`products:${tier.product_id}`, "products:price-list-history", "products:unpriced"]);
 }
 
 /** §10: the .xlsx itself is the body. Every row is checked first; any error saves nothing and lists the rows. */

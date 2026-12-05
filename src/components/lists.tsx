@@ -7,6 +7,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { LAYOUT_SPRING } from "@/config/motion";
 import type { InboxItem } from "@/lib/api/crm";
+import { TASK_LABEL } from "@/lib/api/tasks";
 import { formatRelative, humanize } from "@/lib/format";
 import { ApprovalTimerRing } from "@/components/charts/ApprovalTimerRing";
 import { enterDelay } from "@/components/ui";
@@ -42,10 +43,12 @@ interface DealRowProps {
   leading?: ReactNode;
   /** Quick action shown on hover, so common work is done without opening the deal. */
   action?: { label: string; onClick: () => void };
+  /** Buttons under the row (e.g. a task's Done), outside the link so they don't open the deal. */
+  footer?: ReactNode;
 }
 
 /** One clickable row that leads to a deal page. */
-export function DealRow({ href, title, detail, trailing, isUrgent = false, leading, action }: DealRowProps) {
+export function DealRow({ href, title, detail, trailing, isUrgent = false, leading, action, footer }: DealRowProps) {
   return (
     <motion.li layout transition={LAYOUT_SPRING} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 8 }} className="group relative">
       <Link
@@ -69,6 +72,7 @@ export function DealRow({ href, title, detail, trailing, isUrgent = false, leadi
           {action.label}
         </button>
       )}
+      {footer && <div className="pt-1.5 pl-12">{footer}</div>}
     </motion.li>
   );
 }
@@ -84,13 +88,14 @@ function dueText(item: InboxItem, now: number): string {
  * One inbox item (§20.2): an approval, change request, below-minimum alert or buyer message. The time sits under
  * the title; the type is left out when the list is already filtered to one type (showKind false).
  */
-export function InboxRow({ item, now, showKind = true }: { item: InboxItem; now: number; showKind?: boolean }) {
+export function InboxRow({ item, now, showKind = true, footer }: { item: InboxItem; now: number; showKind?: boolean; footer?: ReactNode }) {
   return (
     <DealRow
       href={`/deals/${item.deal_id}`}
       title={item.title}
-      detail={[item.deal_number, showKind ? humanize(item.kind) : null, dueText(item, now)].filter(Boolean).join(" · ")}
+      detail={[item.deal_number, showKind ? (TASK_LABEL[item.kind] ?? humanize(item.kind)) : null, dueText(item, now)].filter(Boolean).join(" · ")}
       isUrgent={item.overdue}
+      footer={footer}
       leading={
         item.overdue ? (
           <span className="grid size-8 place-items-center" aria-label="Overdue">

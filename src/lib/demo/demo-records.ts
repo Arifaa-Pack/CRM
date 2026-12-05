@@ -36,7 +36,12 @@ const PRODUCTS: [name: string, sku: string, category: string, capacity: number, 
   ["450ml Foil Container", "AP-AL-450", "foil_containers", 450, "Aluminium 8011"],
   ["660ml Foil Container", "AP-AL-660", "foil_containers", 660, "Aluminium 8011"],
   ["250ml Sauce Cup", "AP-PP-250C", "sauce_cups", 250, "PP"],
+  // #126: two items that can't be quoted yet: one with no price, one switched off for quoting.
+  ["350ml Round Container", "AP-PP-350R", "plastic_containers", 350, "PP"],
+  ["1500ml Rectangular Container", "AP-PP-1500S", "plastic_containers", 1500, "PP"],
 ];
+const NO_PRICE_SKU = "AP-PP-350R";
+const NOT_QUOTABLE_SKU = "AP-PP-1500S";
 
 // A valid UUID (hex only, as the API requires): the kind letter becomes its character code, e.g. "p" → "0070".
 const id = (kind: string, n: number) => `00000000-0000-4000-e000-${[...kind].map((letter) => letter.charCodeAt(0).toString(16)).join("").slice(-4).padStart(4, "0")}${String(n).padStart(8, "0")}`;
@@ -61,8 +66,10 @@ export function createRecordsState(now: number): RecordsState {
       vat_trn: null, website: null, notes: null, created_at: toIso(now - (20 + index) * DAY),
     });
     deal.contact.company_id = companyId;
+    // CRM-15: the contact carries its company (name) in the deal and in the contacts list.
+    deal.contact.company = { id: companyId, name: companyByDeal[deal.id] };
     records.contacts.push({
-      id: deal.contact.id, full_name: deal.contact.full_name, designation: "Purchase manager", company_id: companyId, phone_e164: deal.contact.phone_e164,
+      id: deal.contact.id, full_name: deal.contact.full_name, designation: "Purchase manager", company_id: companyId, company: { id: companyId, name: companyByDeal[deal.id] }, phone_e164: deal.contact.phone_e164,
       whatsapp_e164: deal.contact.whatsapp_e164, email: deal.contact.email, preferred_channel: deal.contact.preferred_channel, language: deal.contact.language,
       timezone: deal.contact.timezone, phone_status: "valid", source: deal.contact.preferred_channel === "email" ? "email" : "website_chat", created_at: toIso(now - (10 + index) * DAY),
     });
@@ -72,7 +79,7 @@ export function createRecordsState(now: number): RecordsState {
     const productId = id("p", index + 1);
     const price = unitPriceOf(name);
     records.products.push({
-      id: productId, sku, name, category_code: category, unit: "pcs", moq: 5000, carton_qty: category === "sauce_cups" ? 2000 : 500, is_active: true, is_quotable: true,
+      id: productId, sku, name, category_code: category, unit: "pcs", moq: 5000, carton_qty: category === "sauce_cups" ? 2000 : 500, is_active: true, is_quotable: sku !== NOT_QUOTABLE_SKU && sku !== NO_PRICE_SKU,
       custom_printing: category !== "sauce_cups", default_lead_days_min: 10, default_lead_days_max: 12, spec: { capacity_ml: capacity, material, colour: category === "foil_containers" ? "Silver" : "Clear" },
       cms_product_id: `cms-${sku.toLowerCase()}`, cms_published: true, cms_synced_at: toIso(now - 2 * DAY),
     });
@@ -81,12 +88,20 @@ export function createRecordsState(now: number): RecordsState {
       [10000, 49999, price, price * 0.95],
       [50000, null, price * 0.96, price * 0.9],
     ];
+    if (sku === NO_PRICE_SKU) tiers.length = 0;
     tiers.forEach(([minQty, maxQty, listPrice, minPrice], tier) => {
       records.tiers.push({
         id: id("t", index * 10 + tier + 1), product_id: productId, min_qty: String(minQty), max_qty: maxQty === null ? null : String(maxQty),
-        list_price: listPrice.toFixed(2), min_price: minPrice.toFixed(2), currency: "INR", valid_from: toIso(now - 30 * DAY),
+        list_price: listPrice.toFixed(2), min_price: minPrice.toFixed(2), currency: "INR", valid_from: toIso(now - 30 * DAY), status: "current",
       });
     });
+    // CRM-14: the first product also has last month's price (superseded) and a new one from next week (scheduled).
+    if (index === 0) {
+      records.tiers.push(
+        { id: id("t", 7), product_id: productId, min_qty: "5000", max_qty: null, list_price: (price * 1.12).toFixed(2), min_price: (price * 1.02).toFixed(2), currency: "INR", valid_from: toIso(now - 90 * DAY), status: "superseded" },
+        { id: id("t", 8), product_id: productId, min_qty: "5000", max_qty: null, list_price: (price * 1.04).toFixed(2), min_price: (price * 0.97).toFixed(2), currency: "INR", valid_from: toIso(now + 7 * DAY), status: "scheduled" },
+      );
+    }
     records.stock.push({ id: id("s", index + 1), item_type: "product", product_id: productId, material_code: null, quantity: String(40000 + index * 12500), reserved_quantity: String(index % 3 === 0 ? 20000 : 0), unit: "pcs" });
   });
 
@@ -128,9 +143,9 @@ export function createRecordsState(now: number): RecordsState {
   ];
 
   records.channels = [
-    { id: id("w", 1), channel: "whatsapp", provider: "meta", display_name: "Arifa Pack UAE", address: "+97143334444", purpose: "sales", status: "active", region: "Gulf", countries: ["AE", "OM", "QA"], is_default: true, created_at: toIso(now - 90 * DAY) },
-    { id: id("w", 2), channel: "whatsapp", provider: "meta", display_name: "Arifa Pack India", address: "+914442223333", purpose: "sales", status: "active", region: "India", countries: ["IN"], is_default: false, created_at: toIso(now - 60 * DAY) },
-    { id: id("w", 3), channel: "email", provider: "smtp", display_name: "Arifa Pack Sales", address: "sales@arifapack.com", purpose: "sales", status: "active", region: null, countries: [], is_default: true, created_at: toIso(now - 90 * DAY) },
+    { id: id("w", 1), channel: "whatsapp", provider: "meta", external_account_id: "109876543210001", display_name: "Arifa Pack UAE", address: "+97143334444", purpose: "sales", status: "active", region: "Gulf", countries: ["AE", "OM", "QA"], is_default: true, created_at: toIso(now - 90 * DAY) },
+    { id: id("w", 2), channel: "whatsapp", provider: "meta", external_account_id: "109876543210002", display_name: "Arifa Pack India", address: "+914442223333", purpose: "sales", status: "active", region: "India", countries: ["IN"], is_default: false, created_at: toIso(now - 60 * DAY) },
+    { id: id("w", 3), channel: "email", provider: "smtp", external_account_id: "sales@arifapack.com", display_name: "Arifa Pack Sales", address: "sales@arifapack.com", purpose: "sales", status: "active", region: null, countries: [], is_default: true, created_at: toIso(now - 90 * DAY) },
   ];
 
   const template = (n: number, channel: string, name: string, category: string, status: string, body: string, version = 1, subject: string | null = null): S["TemplateOut"] => ({

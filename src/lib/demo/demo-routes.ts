@@ -1,6 +1,8 @@
 /** What the sample backend answers, endpoint by endpoint (CRM_API.md), using the state in demo-store.ts. */
 import type { DealStage } from "@/lib/api/client";
-import { DEMO_STAFF, demoId, demoUserForEmail } from "./demo-data";
+import { sampleNextStages } from "@/config/stages";
+import { DEMO_STAFF, SENT_STATUSES, demoId, demoUserForEmail } from "./demo-data";
+import { samplePdf } from "./demo-pdf";
 import {
   type Body,
   type ChangeRequest,
@@ -111,6 +113,15 @@ const AUTH_ROUTES: [string, RegExp, Handler][] = [
 
 const DEAL_ROUTES: [string, RegExp, Handler][] = [
   ["GET", /^\/v1\/inbox$/, () => json(inboxItems())],
+  // CRM-04: the assignee, the manager or the MD closes a task they dealt with; asking again changes nothing.
+  ["POST", /^\/v1\/tasks\/([^/]+)\/done$/, ([id]) => {
+    const task = getState().tasks.find((item) => item.id === id);
+    if (!task) return problem(404, "Task not found");
+    const me = currentUser();
+    if (me?.role !== "manager" && me?.role !== "md" && task.assigned_user_id !== me?.id) return problem(403, "Only the person it is assigned to, the manager or the MD can close this task");
+    if (task.status === "open") Object.assign(task, { status: "done", done_at: nowIso(), done_by: me?.id ?? null });
+    return json(task);
+  }],
   ["GET", /^\/v1\/approvals$/, (_, __, query) => {
     // status=open (the default) or decided (approved, rejected, corrected), newest decision first.
     const wantsDecided = query.get("status") === "decided";
@@ -118,9 +129,11 @@ const DEAL_ROUTES: [string, RegExp, Handler][] = [
     return json({ items: wantsDecided ? items.sort((a, b) => (b.decided_at ?? "").localeCompare(a.decided_at ?? "")) : items, next_cursor: null });
   }],
   ["GET", /^\/v1\/deals$/, (_, __, query) => json({ items: getState().deals.filter(canSee).filter((deal) => matchesDealQuery(deal, query)).map(summaryOf), next_cursor: null })],
-  ["GET", /^\/v1\/deals\/([^/]+)$/, withDeal((deal) => json(deal))],
+  // next_stages is worked out fresh, so it follows stage moves and accepted quotes (WP-E28).
+  ["GET", /^\/v1\/deals\/([^/]+)$/, withDeal((deal) => json({ ...deal, next_stages: sampleNextStages(deal.stage, getState().quotes[deal.id][0]?.status === "accepted") }))],
   ["GET", /^\/v1\/deals\/([^/]+)\/timeline$/, withDeal((deal) => json({ items: getState().timeline[deal.id], next_cursor: null }))],
-  ["GET", /^\/v1\/deals\/([^/]+)\/quotes$/, withDeal((deal) => json(getState().quotes[deal.id]))],
+  // Like the backend (CRM-02): the list comes without lines; GET /v1/quote-versions/{id} has them.
+  ["GET", /^\/v1\/deals\/([^/]+)\/quotes$/, withDeal((deal) => json(getState().quotes[deal.id].map((version) => ({ ...version, lines: [] }))))],
 
   ["POST", /^\/v1\/deals\/([^/]+)\/stage$/, withDeal((deal, body) => {
     const to = body.to as DealStage;
@@ -196,12 +209,38 @@ const QUOTE_ROUTES: [string, RegExp, Handler][] = [
     return version ? json(version) : problem(404, "Quote version not found");
   }],
   ["POST", /^\/v1\/deals\/([^/]+)\/quotes$/, withDeal((deal) => {
+    // 4 Dec (§1.2): a line naming only a website product needs its exact catalogue item; a line needs a quantity.
+    const unmatched = deal.requirements.find((line) => !line.product_id && line.spec?.website_product);
+    if (unmatched) {
+      return problem(422, `the line '${unmatched.product_text}' needs the exact catalogue item before it can be priced: pick it on the deal (or quote it by hand)`, {
+        reason: "line_not_matched", requirement_id: unmatched.id, candidates: ["AP-AL-450", "AP-AL-660"],
+      });
+    }
+    const noQuantity = deal.requirements.find((line) => !line.quantity);
+    if (noQuantity) return problem(422, `the line '${noQuantity.product_text}' has no quantity yet`, { reason: "line_no_quantity", requirement_id: noQuantity.id });
     // Like the backend's business rule (422 rule_violation): an incomplete requirement can't be priced yet.
     if (deal.missing_fields.length) return problem(422, `The requirement isn't complete, so the price list can't price it: ${deal.missing_fields.join(", ")} missing`, { reason: "incomplete_requirement" });
     const version = addQuoteVersion(deal);
     changeDeal(deal, {}, `Built quote v${version.version_no} from the price list, waiting for approval`, "ai");
     return json(version, 201);
   })],
+  // #138 (CRM-09): the staff make the final quote at the sent quote's offer, only after it was sent; never twice.
+  ["POST", /^\/v1\/deals\/([^/]+)\/final-quote$/, withDeal((deal, body) => {
+    if (!["QUOTATION", "NEGOTIATION"].includes(deal.stage)) return problem(422, "A final quote is made in Quotation or Negotiation", { reason: "stage" });
+    const latest = getState().quotes[deal.id][0];
+    if (latest?.kind === "final" && latest.status === "pending_approval") return json(latest);
+    if (!latest || !SENT_STATUSES.includes(latest.status)) return problem(422, "The latest quote hasn't been sent to the buyer yet", { reason: "quote_not_sent" });
+    const version = addQuoteVersion(deal, { kind: "final" });
+    const note = typeof body?.note === "string" ? body.note.trim() : "";
+    changeDeal(deal, {}, `Made the final quote v${version.version_no}${note ? `: ${note}` : ""}, waiting for Approval 2`);
+    return json(version);
+  })],
+  // CRM-16: the stored PDF the buyer received (here a one-page stand-in); none before the version is sent.
+  ["GET", /^\/v1\/quote-versions\/([^/]+)\/pdf$/, ([id]) => {
+    const version = findVersion(id);
+    if (!version?.pdf_s3_key) return problem(404, "This version has no PDF yet: it is made when the quote is approved and sent", { reason: "not_found" });
+    return new Response(samplePdf(`Quotation v${version.version_no} - total ${version.currency} ${version.total}`), { headers: { "Content-Type": "application/pdf" } });
+  }],
   ["POST", /^\/v1\/deals\/([^/]+)\/quotes\/revise$/, withDeal((deal, body) => revise(deal, null, body, "Revised the quote"))],
   ["POST", /^\/v1\/deals\/([^/]+)\/quotes\/manual$/, withDeal((deal, body) => {
     const lines = (body.lines as Body[]).map((line) => ({ description: String(line.description), quantity: Number(line.quantity), unitPrice: Number(line.unit_price), unit: String(line.unit ?? "pcs") }));
@@ -217,6 +256,7 @@ const QUOTE_ROUTES: [string, RegExp, Handler][] = [
     const decision = body.decision as "approve" | "reject" | "correct";
     Object.assign(approval, { status: { approve: "approved", reject: "rejected", correct: "corrected" }[decision], decided_by: currentUser()?.id ?? null, decided_at: nowIso(), decision_note: (body.note as string) ?? null });
     version.status = { approve: "sent", reject: "rejected", correct: "correction_requested" }[decision];
+    if (decision === "approve") version.pdf_s3_key = `quotes/${deal.number}-v${version.version_no}.pdf`;
     changeDeal(deal, {}, `${{ approve: "Approved", reject: "Rejected", correct: "Asked for a correction on" }[decision]} quote v${version.version_no}${body.note ? `: ${body.note}` : ""}`);
     if (decision === "approve") changeDeal(deal, { next_action_at: new Date(Date.now() + 48 * HOUR).toISOString() }, `Sent quote v${version.version_no} to the buyer`, "ai");
     // Like the backend (resolve_for_version): the request this revision answers closes by itself.

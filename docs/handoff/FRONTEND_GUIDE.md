@@ -6,9 +6,11 @@ consent and turns visitors into leads. Every step ends with a check you can run 
 `WEBSITE_API.md` (the assistant), `CMS_API.md` (content) and the two Postman collections `Kairox-Website` and
 `Kairox-CMS`.
 
-Status of the site this guide was checked against: commit `0e160eb` (19 Nov). It already talks to the
-backend (`src/lib/arifaApi.ts`: sessions, messages, voice, identify) and has product pages. The live test of
-20 Nov ran that code against the real backend: what works and what is missing is in `WEBSITE_API.md` §5.
+Status of the site this guide was checked against: commit `cffcb97` (26 Nov), in the live test of 2 Dec
+against the real backend and real Claude. The test saw steps 1, 2, 3, 5 and 7 below working, and step 4 is in
+the code (the form was not submitted); step 6 (voice) could not be tested, the test stack has no voice server. What
+is still to do (WEB-01, WEB-06, WEB-07, WEB-08) is in `E2E_TEST_REPORT.md` section 4 and `WEBSITE_API.md` §5; use
+the checks below to keep it working.
 
 ---
 
@@ -33,23 +35,13 @@ Mock without a backend: `npx @stoplight/prism-cli mock docs/handoff/openapi/open
 
 ## 1. Send the visitor's place, and do the assistant's actions
 
-This is the change with the most effect: the assistant then knows the page and moves it.
-`website-adapter/arifa-site-actions.patch` is the exact change the live test ran (4 files, about 55 lines):
+This is the change with the most effect: the assistant then knows the page and moves it. **Done in the current
+site** (`cffcb97`): `siteContext()` in `src/lib/arifaApi.ts` goes with every message and event, and the actions
+are mapped onto the site's own (`show_family` → family, `show_product` → product, `fill_enquiry` → quote,
+`factory_tour` → factory, `navigate` / `scroll_to` → the page of the locale). (The 20 Nov patch in
+`website-adapter/` is history: it no longer applies, do not apply it.)
 
-1. `src/lib/arifaApi.ts`: the `SiteAction` type, `actions?` on `MessageOut`, and `siteContext()` (path, page,
-   locale, family filter, product page, quick view). Send `context: siteContext()` with every message.
-2. `src/assistant/brain.ts`: `toAction(r.actions)` maps the backend's actions onto the site's own:
-   `show_family` → `family`, `show_product` → `product` (by its ref, from `catalogue.json`), `fill_enquiry` →
-   `quote`, `factory_tour` → `factory`, `navigate` / `scroll_to` → a new `navigate` action (to the path of the
-   page's locale).
-3. `src/assistant/types.ts`: the new `navigate` action type.
-4. `src/assistant/assistant.ts` `act()`: `navigate` goes to that path.
-
-```bash
-git apply path/to/arifa-site-actions.patch
-```
-
-Then:
+Keep doing:
 * do each action `id` once (the instant layer and the AI may send the same intent);
 * use `resolved.path_ar` on Arabic pages, `resolved.path_en` otherwise;
 * run the actions one after another, and stop the queue when the visitor scrolls or clicks;
@@ -69,7 +61,10 @@ have 8325?" opened the 8325 quick view (with `product_pages` on, #90, it opens t
 ## 2. Stream the turn (the page moves in under a fifth of a second)
 
 With the JSON answer the page moves only when the whole reply is written (3 to 19 s in the live test). With
-`Accept: text/event-stream` the first `action` event arrives in 15 to 150 ms:
+`Accept: text/event-stream` the first `action` event arrives in 15 to 150 ms. **Keep the stream open while the
+page moves:** the reply text comes after the actions, and a full page load (`window.location.href = …`) ends the
+stream, so the visitor never sees the reply (live test 2 Dec, WEB-01). Navigate client-side (`router.push`, the
+assistant panel in the root layout), or start a full page load only after the `done` event:
 
 ```ts
 const r = await fetch(`${BASE}/v1/public/sessions/${id}/messages`, {

@@ -4,8 +4,10 @@
  * The deal controls from the 1 Dec decisions (CRM_API.md): who answers on each channel, follow-ups, "keep refreshing
  * this quote", a buyer's open request (with the manager's decline), and deleting a buyer's data on their request.
  */
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { can } from "@/config/roles";
+import { DeleteRecord } from "@/components/DeleteRecord";
 import { isClosedStage } from "@/config/stages";
 import { hasMfaSession } from "@/lib/api/client";
 import type { DealDetail } from "@/lib/api/crm";
@@ -62,6 +64,7 @@ function EraseForm({ deal, onClose }: { deal: DealDetail; onClose: () => void })
 /** Who answers on each of the buyer's channels, the follow-ups, quote refresh, and deleting the buyer's data. */
 export function DealControlsCard({ deal, now }: { deal: DealDetail; now: number | null }) {
   const { role } = useSession();
+  const router = useRouter();
   const [isErasing, setIsErasing] = useState(false);
   const isOpen = !isClosedStage(deal.stage);
   // A stop from the buyer can never be lifted: the channels then stay with nobody (§8.1).
@@ -72,8 +75,10 @@ export function DealControlsCard({ deal, now }: { deal: DealDetail; now: number 
   const showRefresh = isOpen && !isStopped && can(role, "REFRESH_QUOTES");
   // After an erase the contact has no way to reach them left, so there is nothing more to delete.
   const canErase = can(role, "ERASE_BUYERS") && buyerChannels(deal).length > 0;
+  // 4 Dec (§1.4): a soft delete the manager or the MD can undo, unlike the legal erase above it.
+  const canDelete = can(role, "DELETE_RECORDS");
 
-  if (channels.length === 0 && !showFollowups && !showRefresh && !canErase) return null;
+  if (channels.length === 0 && !showFollowups && !showRefresh && !canErase && !canDelete) return null;
 
   return (
     <Section title="Controls" index={4}>
@@ -115,6 +120,15 @@ export function DealControlsCard({ deal, now }: { deal: DealDetail; now: number 
             Delete this buyer&apos;s data…
           </button>
         ))}
+      {canDelete && !isErasing && (
+        <DeleteRecord
+          kind="deal"
+          id={deal.id}
+          label="Deal"
+          warning={deal.stage === "PAYMENT" || deal.stage === "WON" ? "A deal with an order or a payment can't be deleted: cancel the order instead." : undefined}
+          onDeleted={() => router.push("/pipeline")}
+        />
+      )}
     </Section>
   );
 }

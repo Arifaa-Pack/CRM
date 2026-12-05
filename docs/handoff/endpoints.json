@@ -240,9 +240,10 @@
       "name": "Create a QA staff user (MFA; saves user_id)",
       "method": "POST",
       "path": "/v1/users",
-      "who": "md, admin + signed in with the authenticator app (mfa=true)",
+      "who": "manager, md, admin + signed in with the authenticator app (mfa=true)",
       "roles": [
         "admin",
+        "manager",
         "md"
       ],
       "mfa_required": true,
@@ -256,9 +257,10 @@
       "name": "Edit the QA staff user, then switch it off (MFA)",
       "method": "PATCH",
       "path": "/v1/users/{user_id}",
-      "who": "md, admin + signed in with the authenticator app (mfa=true)",
+      "who": "manager, md, admin + signed in with the authenticator app (mfa=true)",
       "roles": [
         "admin",
+        "manager",
         "md"
       ],
       "mfa_required": true,
@@ -269,12 +271,30 @@
     },
     {
       "folder": "02 Users and admin settings",
+      "name": "Delete user",
+      "method": "DELETE",
+      "path": "/v1/users/{user_id}",
+      "who": "manager, md, admin + signed in with the authenticator app (mfa=true)",
+      "roles": [
+        "admin",
+        "manager",
+        "md"
+      ],
+      "mfa_required": true,
+      "auth": "staff",
+      "purpose": "Soft delete a staff account: never the MD (422 `md_protected`), never your own; a manager never deletes the admin's account.",
+      "expected_status": 200,
+      "package": "CRM"
+    },
+    {
+      "folder": "02 Users and admin settings",
       "name": "Reset a user's authenticator (lost phone, MFA)",
       "method": "POST",
       "path": "/v1/users/{user_id}/reset-mfa",
-      "who": "md, admin + signed in with the authenticator app (mfa=true)",
+      "who": "manager, md, admin + signed in with the authenticator app (mfa=true)",
       "roles": [
         "admin",
+        "manager",
         "md"
       ],
       "mfa_required": true,
@@ -288,9 +308,10 @@
       "name": "Unlock a locked-out user (MFA)",
       "method": "POST",
       "path": "/v1/users/{user_id}/unlock",
-      "who": "md, admin + signed in with the authenticator app (mfa=true)",
+      "who": "manager, md, admin + signed in with the authenticator app (mfa=true)",
       "roles": [
         "admin",
+        "manager",
         "md"
       ],
       "mfa_required": true,
@@ -350,6 +371,22 @@
       "mfa_required": false,
       "auth": "staff",
       "purpose": "§20.4 deal page: buyer, company, requirement, stage, AI state, AI summary (§7A.2), opt-out.",
+      "expected_status": 200,
+      "package": "CRM"
+    },
+    {
+      "folder": "03 Contacts, companies and deals",
+      "name": "Delete deal",
+      "method": "DELETE",
+      "path": "/v1/deals/{deal_id}",
+      "who": "manager, md + signed in with the authenticator app (mfa=true)",
+      "roles": [
+        "manager",
+        "md"
+      ],
+      "mfa_required": true,
+      "auth": "staff",
+      "purpose": "Soft delete a deal (manager / MD, MFA).",
       "expected_status": 200,
       "package": "CRM"
     },
@@ -421,7 +458,61 @@
       ],
       "mfa_required": false,
       "auth": "staff",
-      "purpose": "Move the deal to another stage (rules in §5; LOST needs a reason).",
+      "purpose": "Move the deal to another stage (rules in §5).",
+      "expected_status": 200,
+      "package": "CRM"
+    },
+    {
+      "folder": "03 Contacts, companies and deals",
+      "name": "Add line",
+      "method": "POST",
+      "path": "/v1/deals/{deal_id}/requirements",
+      "who": "sales, manager, md, admin",
+      "roles": [
+        "sales",
+        "manager",
+        "admin",
+        "md"
+      ],
+      "mfa_required": false,
+      "auth": "staff",
+      "purpose": "4 Dec (CRUD): staff add a product line to a deal (a product and its details).",
+      "expected_status": 201,
+      "package": "CRM"
+    },
+    {
+      "folder": "03 Contacts, companies and deals",
+      "name": "Edit line",
+      "method": "PATCH",
+      "path": "/v1/deals/{deal_id}/requirements/{requirement_id}",
+      "who": "sales, manager, md, admin",
+      "roles": [
+        "sales",
+        "manager",
+        "admin",
+        "md"
+      ],
+      "mfa_required": false,
+      "auth": "staff",
+      "purpose": "4 Dec (CRUD; the owner's \"no such product in the catalogue\" at approval): staff correct a line, including picking its exact catalogue item when the AI only knew the website product (422 `line_not_matched` on a quote list",
+      "expected_status": 200,
+      "package": "CRM"
+    },
+    {
+      "folder": "03 Contacts, companies and deals",
+      "name": "Delete line",
+      "method": "DELETE",
+      "path": "/v1/deals/{deal_id}/requirements/{requirement_id}",
+      "who": "sales, manager, md, admin",
+      "roles": [
+        "sales",
+        "manager",
+        "admin",
+        "md"
+      ],
+      "mfa_required": false,
+      "auth": "staff",
+      "purpose": "Soft delete one product line of a deal (whoever may edit the deal).",
       "expected_status": 200,
       "package": "CRM"
     },
@@ -563,6 +654,24 @@
       "auth": "staff",
       "purpose": "#101 (2 Dec): only the manager or the MD declines a special price (MFA).",
       "expected_status": 204,
+      "package": "CRM"
+    },
+    {
+      "folder": "03 Contacts, companies and deals",
+      "name": "Staff make the final quote (worst case, #138)",
+      "method": "POST",
+      "path": "/v1/deals/{deal_id}/final-quote",
+      "who": "sales, manager, md, admin",
+      "roles": [
+        "sales",
+        "manager",
+        "admin",
+        "md"
+      ],
+      "mfa_required": false,
+      "auth": "staff",
+      "purpose": "#138 (CRM-09, decided 3 Dec): the worst case only.",
+      "expected_status": 200,
       "package": "CRM"
     },
     {
@@ -820,6 +929,24 @@
     },
     {
       "folder": "05 Quotes, approvals and change requests",
+      "name": "Open the PDF sent to the buyer",
+      "method": "GET",
+      "path": "/v1/quote-versions/{version_id}/pdf",
+      "who": "sales, manager, md, admin",
+      "roles": [
+        "sales",
+        "manager",
+        "admin",
+        "md"
+      ],
+      "mfa_required": false,
+      "auth": "staff",
+      "purpose": "CRM-16: the exact PDF the buyer received for this version (the stored file, never a re-render), for staff who may see the deal.",
+      "expected_status": 200,
+      "package": "CRM"
+    },
+    {
+      "folder": "05 Quotes, approvals and change requests",
       "name": "Cost view of a quote version (MD only)",
       "method": "GET",
       "path": "/v1/quote-versions/{version_id}/costs",
@@ -861,7 +988,7 @@
       ],
       "mfa_required": false,
       "auth": "staff",
-      "purpose": "D64 (#100): after a price-list change, every sent quotation (deal still waiting for the buyer) whose catalogue price is now different, with the lines that changed.",
+      "purpose": "D64 (#100): every sent quotation (deal still waiting for the buyer) whose catalogue price is now different, with the lines that changed.",
       "expected_status": 200,
       "package": "CRM"
     },
@@ -877,7 +1004,7 @@
       ],
       "mfa_required": true,
       "auth": "staff",
-      "purpose": "D64: one click re-prices them all at today's prices; the click is the approval (MFA), so each buyer gets the updated quotation with its own follow-ups.",
+      "purpose": "D64 / #131 (3 Dec): one click and every buyer gets the updated quotation now: each outdated list-price quotation is re-priced at today's prices (a rise like a drop) and the re-quotes a price change drafted are approved; ",
       "expected_status": 200,
       "package": "CRM"
     },
@@ -984,7 +1111,7 @@
       ],
       "mfa_required": false,
       "auth": "staff",
-      "purpose": "Close the change request as done (a revised quote was sent or the answer given).",
+      "purpose": "Close the change request as done: §13.4 \"Resolved (new version sent)\", so `version_id` is a version approved and sent after the request (422 `no_new_version` otherwise).",
       "expected_status": 200,
       "package": "CRM"
     },
@@ -1008,7 +1135,7 @@
     },
     {
       "folder": "03 Contacts, companies and deals",
-      "name": "My inbox (approvals, change requests, tasks; saves approval_id / cr_id)",
+      "name": "My inbox (approvals, change requests, tasks; saves special_approval_id / task_id)",
       "method": "GET",
       "path": "/v1/inbox",
       "who": "sales, manager, md, admin",
@@ -1021,6 +1148,24 @@
       "mfa_required": false,
       "auth": "staff",
       "purpose": "§20.2: approvals, change requests, below-minimum alerts, buyer messages on handed-over deals.",
+      "expected_status": 200,
+      "package": "CRM"
+    },
+    {
+      "folder": "03 Contacts, companies and deals",
+      "name": "Mark an inbox task done",
+      "method": "POST",
+      "path": "/v1/tasks/{task_id}/done",
+      "who": "sales, manager, md, admin",
+      "roles": [
+        "sales",
+        "manager",
+        "admin",
+        "md"
+      ],
+      "mfa_required": false,
+      "auth": "staff",
+      "purpose": "CRM-04: close an inbox task the salesperson dealt with (`ref_id` of the inbox item): buyer not reached, unclear stop reviewed, special-price decline told, LOST proposal dismissed, a buyer message after a sent quote check",
       "expected_status": 200,
       "package": "CRM"
     },
@@ -1650,7 +1795,7 @@
       ],
       "mfa_required": false,
       "auth": "staff",
-      "purpose": "§20.6 one contact (a salesperson only for contacts of their own deals).",
+      "purpose": "§20.6 one contact (a salesperson only for contacts of their own deals), with its company.",
       "expected_status": 200,
       "package": "CRM"
     },
@@ -1669,6 +1814,22 @@
       "mfa_required": false,
       "auth": "staff",
       "purpose": "Edit name, designation, company, preferred channel, language, time zone (phone / email change through the deal).",
+      "expected_status": 200,
+      "package": "CRM"
+    },
+    {
+      "folder": "03 Contacts, companies and deals",
+      "name": "Delete contact",
+      "method": "DELETE",
+      "path": "/v1/contacts/{contact_id}",
+      "who": "manager, md + signed in with the authenticator app (mfa=true)",
+      "roles": [
+        "manager",
+        "md"
+      ],
+      "mfa_required": true,
+      "auth": "staff",
+      "purpose": "Soft delete a contact (manager / MD, MFA).",
       "expected_status": 200,
       "package": "CRM"
     },
@@ -1727,6 +1888,22 @@
       "package": "CRM"
     },
     {
+      "folder": "03 Contacts, companies and deals",
+      "name": "Delete company",
+      "method": "DELETE",
+      "path": "/v1/companies/{company_id}",
+      "who": "manager, md + signed in with the authenticator app (mfa=true)",
+      "roles": [
+        "manager",
+        "md"
+      ],
+      "mfa_required": true,
+      "auth": "staff",
+      "purpose": "Soft delete a company (manager / MD, MFA).",
+      "expected_status": 200,
+      "package": "CRM"
+    },
+    {
       "folder": "04 Products, stock and price list",
       "name": "List products (saves product_id)",
       "method": "GET",
@@ -1741,6 +1918,22 @@
       "mfa_required": false,
       "auth": "staff",
       "purpose": "§20.7 product catalogue with the CRM-owned fields (MOQ, lead time, quotable) and CMS sync state.",
+      "expected_status": 200,
+      "package": "CRM"
+    },
+    {
+      "folder": "04 Products, stock and price list",
+      "name": "Products without a price (manager, #126: empty before go-live)",
+      "method": "GET",
+      "path": "/v1/products/unpriced",
+      "who": "manager, md",
+      "roles": [
+        "manager",
+        "md"
+      ],
+      "mfa_required": false,
+      "auth": "staff",
+      "purpose": "#126 (decided 3 Dec): every product must have a price.",
       "expected_status": 200,
       "package": "CRM"
     },
@@ -1775,6 +1968,22 @@
       "mfa_required": true,
       "auth": "staff",
       "purpose": "Manager (MFA): MOQ for quoting, default delivery time, quotable/active (D22: CRM-owned fields).",
+      "expected_status": 200,
+      "package": "CRM"
+    },
+    {
+      "folder": "04 Products, stock and price list",
+      "name": "Delete product",
+      "method": "DELETE",
+      "path": "/v1/products/{product_id}",
+      "who": "manager, md + signed in with the authenticator app (mfa=true)",
+      "roles": [
+        "manager",
+        "md"
+      ],
+      "mfa_required": true,
+      "auth": "staff",
+      "purpose": "Soft delete a catalogue item (manager / MD, MFA): switched off for the AI and quoting too.",
       "expected_status": 200,
       "package": "CRM"
     },
@@ -2068,6 +2277,70 @@
       "package": "CRM"
     },
     {
+      "folder": "03 Contacts, companies and deals",
+      "name": "Delete task",
+      "method": "DELETE",
+      "path": "/v1/tasks/{task_id}",
+      "who": "manager, md + signed in with the authenticator app (mfa=true)",
+      "roles": [
+        "manager",
+        "md"
+      ],
+      "mfa_required": true,
+      "auth": "staff",
+      "purpose": "Soft delete a task (manager / MD, MFA).",
+      "expected_status": 200,
+      "package": "CRM"
+    },
+    {
+      "folder": "03 Contacts, companies and deals",
+      "name": "List deleted",
+      "method": "GET",
+      "path": "/v1/deleted",
+      "who": "manager, md",
+      "roles": [
+        "manager",
+        "md"
+      ],
+      "mfa_required": false,
+      "auth": "staff",
+      "purpose": "Manager / MD: everything deleted, newest first, with who deleted it, when, why and how.",
+      "expected_status": 200,
+      "package": "CRM"
+    },
+    {
+      "folder": "03 Contacts, companies and deals",
+      "name": "Deleted history",
+      "method": "GET",
+      "path": "/v1/deleted/{kind}/{row_id}/history",
+      "who": "manager, md",
+      "roles": [
+        "manager",
+        "md"
+      ],
+      "mfa_required": false,
+      "auth": "staff",
+      "purpose": "Manager / MD: every delete and restore of one item (from the audit trail).",
+      "expected_status": 200,
+      "package": "CRM"
+    },
+    {
+      "folder": "03 Contacts, companies and deals",
+      "name": "Restore",
+      "method": "POST",
+      "path": "/v1/deleted/{kind}/{row_id}/restore",
+      "who": "manager, md + signed in with the authenticator app (mfa=true)",
+      "roles": [
+        "manager",
+        "md"
+      ],
+      "mfa_required": true,
+      "auth": "staff",
+      "purpose": "Manager / MD (MFA): bring a deleted item back (a product and a user are switched on again; a deal's AI is on again, its follow-ups stay paused until the salesperson resumes them).",
+      "expected_status": 200,
+      "package": "CRM"
+    },
+    {
       "folder": "09 Buyer simulation - WhatsApp",
       "name": "Meta webhook verification (hub.challenge)",
       "method": "GET",
@@ -2147,14 +2420,14 @@
     },
     {
       "folder": "12 Unsubscribe link",
-      "name": "Press Unsubscribe (stops every channel)",
+      "name": "Press Unsubscribe (stops our e-mails only, #147)",
       "method": "POST",
       "path": "/v1/public/unsubscribe",
       "who": "The buyer (anyone holding the signed link from an email)",
       "roles": [],
       "mfa_required": false,
       "auth": "none",
-      "purpose": "Stops every channel at once (§8.1 step 2) and records the optional reason (step 4).",
+      "purpose": "Stops our e-mails at once (§8.1 step 2; e-mail only since 3 Dec) and records the optional reason (step 4).",
       "expected_status": 200,
       "package": "Automation"
     },
@@ -2169,6 +2442,19 @@
       "auth": "none",
       "purpose": "§6 step 1: start a website conversation (Turnstile-checked).",
       "expected_status": 201,
+      "package": "Website"
+    },
+    {
+      "folder": "10 Buyer simulation - Website chat",
+      "name": "Renew",
+      "method": "POST",
+      "path": "/v1/public/sessions/{session_id}/renew",
+      "who": "A website visitor: header Authorization: Bearer <session_token>",
+      "roles": [],
+      "mfa_required": false,
+      "auth": "website_session",
+      "purpose": "4 Dec (the owner: \"in the same visit the second product replaced the first\"): a new token for the SAME session, so the visit keeps its contact, deals and chat.",
+      "expected_status": 200,
       "package": "Website"
     },
     {
@@ -2264,6 +2550,21 @@
       "auth": "staff",
       "purpose": "§20.11 company WhatsApp numbers and email addresses, with the countries each number serves.",
       "expected_status": 200,
+      "package": "Automation"
+    },
+    {
+      "folder": "08 Channels admin",
+      "name": "Add a channel account (admin, MFA)",
+      "method": "POST",
+      "path": "/v1/admin/channel-accounts",
+      "who": "admin + signed in with the authenticator app (mfa=true)",
+      "roles": [
+        "admin"
+      ],
+      "mfa_required": true,
+      "auth": "staff",
+      "purpose": "WP-E7 (API-01): add a company sending identity on a fresh install: a WhatsApp number (Meta's phone_number_id), the sales e-mail address or the Telegram bot.",
+      "expected_status": 201,
       "package": "Automation"
     },
     {
@@ -2523,6 +2824,24 @@
     },
     {
       "folder": "15 CMS: website content and editors",
+      "name": "Delete document",
+      "method": "DELETE",
+      "path": "/v1/cms/collections/{collection}/{key}",
+      "who": "manager, md, admin, content_editor",
+      "roles": [
+        "content_editor",
+        "admin",
+        "manager",
+        "md"
+      ],
+      "mfa_required": false,
+      "auth": "staff",
+      "purpose": "4 Dec: SOFT delete.",
+      "expected_status": 204,
+      "package": "CMS"
+    },
+    {
+      "folder": "15 CMS: website content and editors",
       "name": "Publish",
       "method": "POST",
       "path": "/v1/cms/collections/{collection}/{key}/publish",
@@ -2572,6 +2891,38 @@
       "mfa_required": false,
       "auth": "staff",
       "purpose": "Throw the open draft away (a document that was never published disappears with it).",
+      "expected_status": 204,
+      "package": "CMS"
+    },
+    {
+      "folder": "15 CMS: website content and editors",
+      "name": "Deleted",
+      "method": "GET",
+      "path": "/v1/cms/deleted",
+      "who": "manager, md",
+      "roles": [
+        "manager",
+        "md"
+      ],
+      "mfa_required": false,
+      "auth": "staff",
+      "purpose": "4 Dec, manager / MD: every deleted document, newest first: what, who, when, why.",
+      "expected_status": 200,
+      "package": "CMS"
+    },
+    {
+      "folder": "15 CMS: website content and editors",
+      "name": "Undelete",
+      "method": "POST",
+      "path": "/v1/cms/deleted/{collection}/{key}/restore",
+      "who": "manager, md",
+      "roles": [
+        "manager",
+        "md"
+      ],
+      "mfa_required": false,
+      "auth": "staff",
+      "purpose": "4 Dec, manager / MD: bring a deleted document back as a DRAFT (publish it to go live again).",
       "expected_status": 204,
       "package": "CMS"
     },
@@ -2698,6 +3049,40 @@
       "mfa_required": false,
       "auth": "staff",
       "purpose": "Alt text per language (accessibility and SEO).",
+      "expected_status": 200,
+      "package": "CMS"
+    },
+    {
+      "folder": "15 CMS: website content and editors",
+      "name": "Delete media",
+      "method": "DELETE",
+      "path": "/v1/cms/media/{asset_id}",
+      "who": "manager, md, admin, content_editor",
+      "roles": [
+        "content_editor",
+        "admin",
+        "manager",
+        "md"
+      ],
+      "mfa_required": false,
+      "auth": "staff",
+      "purpose": "4 Dec: SOFT delete: off the library list; pages that use the file keep it; the manager or the MD restores it (`POST /v1/cms/media/{id}/restore`).",
+      "expected_status": 200,
+      "package": "CMS"
+    },
+    {
+      "folder": "15 CMS: website content and editors",
+      "name": "Restore media",
+      "method": "POST",
+      "path": "/v1/cms/media/{asset_id}/restore",
+      "who": "manager, md",
+      "roles": [
+        "manager",
+        "md"
+      ],
+      "mfa_required": false,
+      "auth": "staff",
+      "purpose": "4 Dec, manager / MD: bring a deleted file back to the library.",
       "expected_status": 200,
       "package": "CMS"
     },

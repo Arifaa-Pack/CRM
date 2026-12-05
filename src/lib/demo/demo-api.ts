@@ -8,6 +8,8 @@ import { ROUTES } from "./demo-routes";
 import { ADMIN_ROUTES } from "./demo-routes-admin";
 import { CONTENT_ROUTES } from "./demo-routes-content";
 import { DEAL_CONTROL_ROUTES } from "./demo-routes-deal-controls";
+import { DEAL_LINE_ROUTES } from "./demo-routes-deal-lines";
+import { DELETED_ROUTES } from "./demo-routes-deleted";
 import { ERP_ROUTES } from "./demo-routes-erp";
 import { NOTIFICATION_ROUTES } from "./demo-routes-notifications";
 import { RECORD_ROUTES } from "./demo-routes-records";
@@ -35,7 +37,7 @@ function enterDemoMode() {
 
 // ---------- Answering ----------
 
-const ALL_ROUTES = [...ROUTES, ...DEAL_CONTROL_ROUTES, ...ERP_ROUTES, ...NOTIFICATION_ROUTES, ...RECORD_ROUTES, ...ADMIN_ROUTES, ...CONTENT_ROUTES];
+const ALL_ROUTES = [...ROUTES, ...DEAL_CONTROL_ROUTES, ...DEAL_LINE_ROUTES, ...DELETED_ROUTES, ...ERP_ROUTES, ...NOTIFICATION_ROUTES, ...RECORD_ROUTES, ...ADMIN_ROUTES, ...CONTENT_ROUTES];
 
 function answer(method: string, url: string, bodyText: string): Response {
   const { pathname, searchParams } = new URL(url);

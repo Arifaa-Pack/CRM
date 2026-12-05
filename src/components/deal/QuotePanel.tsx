@@ -1,19 +1,24 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { ROLE_LABEL, type Role, can } from "@/config/roles";
 import { isClosedStage } from "@/config/stages";
-import type { ApiError } from "@/lib/api/client";
+import { type ApiError, hasMfaSession } from "@/lib/api/client";
 import { type Approval, type DealDetail, type QuoteDecision, type QuoteVersion, decideApproval, findOpenApproval, requestQuote, useDecidedApprovals, useInbox, useOpenApprovals, useQuotes } from "@/lib/api/crm";
 import { reviseForRequest, revisePrefillOf, useChangeRequests } from "@/lib/api/change-requests";
-import { reviseQuote } from "@/lib/api/deal-work";
-import { formatCount, formatDate, formatDateTime, formatMoney, formatRelative, humanize } from "@/lib/format";
+import { isSentQuote, openQuotePdf, reviseQuote, useQuoteVersion } from "@/lib/api/deal-work";
+import { formatDate, formatDateTime, formatMoney, formatRelative, humanize } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
 import { ManualQuoteForm } from "@/components/quote/ManualQuoteForm";
+import { LineFixer } from "@/components/deal/DealLines";
+import { lineProblemOf } from "@/lib/api/deal-lines";
 import { QuoteCompare } from "@/components/quote/QuoteCompare";
 import { QuoteEditForm } from "@/components/quote/QuoteEditForm";
+import { FinalQuoteForm } from "@/components/quote/FinalQuoteForm";
+import { QuoteLines } from "@/components/quote/QuoteLines";
 import { Button, DetailList, Section } from "@/components/ui";
 
 type Mode = "VIEW" | "REVISE" | "MANUAL";
@@ -28,6 +33,8 @@ function ApprovalActions({ approval, dealId, hasDelivery }: { approval: { id: st
   const isOverdue = now !== null && approval.dueAt !== null && new Date(approval.dueAt).getTime() < now;
 
   const decide = (decision: QuoteDecision) => void decideApproval(approval.id, dealId, decision, note.trim()).then(() => setNote(""));
+  // CRM-11: an email-code sign-in can't decide (the backend answers 403), so say how before the click.
+  const hasMfa = hasMfaSession();
 
   return (
     <div className="mt-5 space-y-3 border-t border-dashed border-neutral-200 pt-4">
@@ -41,14 +48,22 @@ function ApprovalActions({ approval, dealId, hasDelivery }: { approval: { id: st
         className="h-10 w-full rounded-full border border-neutral-200 bg-white px-4 text-sm transition-[border-color,box-shadow] outline-none hover:border-neutral-400 focus:shadow-md placeholder:text-neutral-400 focus:border-black"
       />
       {!hasDelivery && <p className="text-sm font-medium">Select a delivery date to approve this quotation.</p>}
+      {!hasMfa && (
+        <p className="text-sm font-medium">
+          Sign in with your authenticator app to approve.{" "}
+          <Link href="/account" className="underline underline-offset-4 hover:no-underline">
+            Account
+          </Link>
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
-        <Button disabled={!hasDelivery} onClick={() => decide("approve")}>
+        <Button disabled={!hasDelivery || !hasMfa} onClick={() => decide("approve")}>
           Approve
         </Button>
-        <Button variant="secondary" onClick={() => decide("correct")}>
+        <Button variant="secondary" disabled={!hasMfa} onClick={() => decide("correct")}>
           Ask for correction
         </Button>
-        <Button variant="secondary" onClick={() => decide("reject")}>
+        <Button variant="secondary" disabled={!hasMfa} onClick={() => decide("reject")}>
           Reject
         </Button>
       </div>
@@ -82,50 +97,6 @@ function ApprovalStatus({ versionId, canList, approvals }: { versionId: string; 
           {last.decision_note && ` · “${last.decision_note}”`}
         </p>
       )}
-    </div>
-  );
-}
-
-function QuoteLines({ quote }: { quote: QuoteVersion }) {
-  if (quote.lines.length === 0) return null;
-  return (
-    <div className="mb-5">
-      {/* On a phone each line is a small block (item, then qty × unit price = total), not a table to scroll sideways. */}
-      <ul className="divide-y divide-dashed divide-neutral-200 sm:hidden">
-        {quote.lines.map((line) => (
-          <li key={line.line_no} className="py-2.5 text-sm">
-            <p>{line.description}</p>
-            <p className="mt-0.5 flex justify-between gap-3 text-neutral-500 tabular-nums">
-              <span>
-                {formatCount(line.quantity)} {line.unit} × {formatMoney(line.unit_price, quote.currency)}
-              </span>
-              <span className="font-medium text-black">{formatMoney(line.line_total, quote.currency)}</span>
-            </p>
-          </li>
-        ))}
-      </ul>
-      <table className="hidden w-full text-sm sm:table">
-        <thead>
-          <tr className="text-left text-xs text-neutral-500">
-            <th className="py-2 pr-3 font-medium">Item</th>
-            <th className="py-2 pr-3 text-right font-medium">Qty</th>
-            <th className="py-2 pr-3 text-right font-medium">Unit price</th>
-            <th className="py-2 text-right font-medium">Total</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-dashed divide-neutral-200">
-          {quote.lines.map((line) => (
-            <tr key={line.line_no}>
-              <td className="py-2.5 pr-3">{line.description}</td>
-              <td className="py-2.5 pr-3 text-right tabular-nums">
-                {formatCount(line.quantity)} {line.unit}
-              </td>
-              <td className="py-2.5 pr-3 text-right tabular-nums">{formatMoney(line.unit_price, quote.currency)}</td>
-              <td className="py-2.5 text-right font-medium tabular-nums">{formatMoney(line.line_total, quote.currency)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   );
 }
@@ -171,23 +142,29 @@ function QuoteRequestError({ error, missingFields, onClose }: { error: ApiError;
   );
 }
 
+const withLines = <T extends QuoteVersion | undefined>(listed: T, loaded: QuoteVersion | undefined): T =>
+  listed && loaded?.id === listed.id && listed.lines.length === 0 ? { ...listed, lines: loaded.lines } : listed;
+
 /** The newest quote version (the backend builds every price) and the earlier versions under it. */
 export function QuotePanel({ deal }: { deal: DealDetail }) {
   const { user, role } = useSession();
   const { data: quotes } = useQuotes(deal.id);
+  const [compareId, setCompareId] = useState<string | null>(null);
+  // CRM-02: the list may come without lines; each shown version is loaded on its own (GET /v1/quote-versions/{id}).
+  const { data: loadedCurrent } = useQuoteVersion(quotes?.[0]?.id ?? null);
+  const { data: loadedCompared } = useQuoteVersion(compareId);
   const { data: approvals } = useOpenApprovals(can(role, "LIST_APPROVALS"));
   const { data: inbox } = useInbox();
   const [mode, setMode] = useState<Mode>("VIEW");
-  const [compareId, setCompareId] = useState<string | null>(null);
   // With an open request, Revise answers it (so approving the revision closes the request); with several, pick one.
   const { data: openRequests } = useChangeRequests("open", deal.id);
   const [answeredRequestId, setAnsweredRequestId] = useState<string | null>(null);
   const answeredRequest = openRequests?.find((request) => request.id === answeredRequestId) ?? openRequests?.[0];
   const canQuote = !isClosedStage(deal.stage);
-  const requirement = deal.requirements[0];
   // A refused "Request quote" stays on screen (with the backend's reason) until it is closed or retried.
   const [quoteError, setQuoteError] = useState<ApiError | null>(null);
   const [isRequesting, setIsRequesting] = useState(false);
+  const lineProblem = lineProblemOf(quoteError);
   const askForQuote = async () => {
     setQuoteError(null);
     setIsRequesting(true);
@@ -199,7 +176,8 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
     <ManualQuoteForm
       dealId={deal.id}
       currency={deal.currency}
-      firstLine={requirement ? { description: requirement.product_text ?? "", quantity: requirement.quantity ?? "" } : undefined}
+      // 4 Dec (§1.1): every product line of the deal, not only the first.
+      initialLines={deal.requirements.map((line) => ({ description: line.product_text ?? "", quantity: line.quantity ?? "" }))}
       onClose={() => setMode("VIEW")}
     />
   );
@@ -212,7 +190,9 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
     );
   }
 
-  const [currentQuote, ...olderQuotes] = quotes;
+  const [listedQuote, ...olderQuotes] = quotes;
+  // A version's lines never change, its status does: lines from the loaded version, the rest from the fresh list.
+  const currentQuote = withLines(listedQuote, loadedCurrent);
   if (!currentQuote) {
     return (
       <Section title="Quote">
@@ -233,13 +213,27 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
             )}
           </div>
         )}
-        {quoteError && mode !== "MANUAL" && <QuoteRequestError error={quoteError} missingFields={deal.missing_fields} onClose={() => setQuoteError(null)} />}
+        {quoteError &&
+          mode !== "MANUAL" &&
+          // §1.2: a line that needs its exact catalogue item (or a quantity) is fixed here, then the quote is asked again.
+          (lineProblem ? (
+            <div className="mt-4">
+              <LineFixer deal={deal} problem={lineProblem} onFixed={() => void askForQuote()} onClose={() => setQuoteError(null)} />
+            </div>
+          ) : (
+            <QuoteRequestError error={quoteError} missingFields={deal.missing_fields} onClose={() => setQuoteError(null)} />
+          ))}
       </Section>
     );
   }
 
+  // Never show (or revise) a quote without its lines while the full version is still loading.
+  const isLoadingLines = currentQuote.lines.length === 0 && loadedCurrent?.id !== currentQuote.id;
   const openApproval = can(role, "APPROVE_QUOTES") ? findOpenApproval(currentQuote, deal.id, approvals, inbox, { userId: user?.id, role, canListApprovals: can(role, "LIST_APPROVALS") }) : null;
-  const comparedQuote = olderQuotes.find((quote) => quote.id === compareId);
+  const listedCompared = olderQuotes.find((quote) => quote.id === compareId);
+  const comparedQuote = withLines(listedCompared, loadedCompared);
+  // #138: after a quote was sent, in Quotation or Negotiation, and not a final quote already.
+  const canMakeFinal = can(role, "MAKE_FINAL_QUOTE") && (deal.stage === "QUOTATION" || deal.stage === "NEGOTIATION") && isSentQuote(currentQuote) && currentQuote.kind !== "final";
 
   return (
     <Section title="Quote">
@@ -250,7 +244,7 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
         <span className={`rounded-full px-3 py-1 text-xs font-medium ${openApproval ? "bg-black text-white" : "bg-neutral-100"}`}>{humanize(currentQuote.status)}</span>
       </div>
 
-      <QuoteLines quote={currentQuote} />
+      {isLoadingLines ? <div className="mb-5 h-16 animate-pulse rounded-2xl bg-neutral-100" /> : <QuoteLines quote={currentQuote} />}
 
       <DetailList
         items={[
@@ -262,8 +256,16 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
           ["Incoterm", currentQuote.incoterm],
           ["Valid until", currentQuote.valid_until && `${formatDate(currentQuote.valid_until)} · ${currentQuote.validity_days} days`],
           ["Delivery", [currentQuote.delivery_time_text, currentQuote.delivery_place].filter(Boolean).join(" · ")],
-          ["Payment terms", currentQuote.payment_terms_text],
-          ["Quote PDF", currentQuote.pdf_s3_key ? "Ready (sent by the backend)" : "Not made yet"],
+          [
+            "Quote PDF",
+            currentQuote.pdf_s3_key ? (
+              <button key="pdf" type="button" onClick={() => void openQuotePdf(currentQuote.id)} className="press font-medium underline underline-offset-4 hover:no-underline">
+                Open PDF
+              </button>
+            ) : (
+              "Made when the quote is approved and sent"
+            ),
+          ],
           ["Concessions used", String(deal.concessions_used)],
         ]}
       />
@@ -289,12 +291,13 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
 
       {canQuote && mode === "VIEW" && (
         <div className="mt-5 flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => setMode("REVISE")}>
+          <Button variant="secondary" disabled={isLoadingLines} onClick={() => setMode("REVISE")}>
             Revise
           </Button>
           <Button variant="secondary" onClick={() => setMode("MANUAL")}>
             Manual quote
           </Button>
+          {canMakeFinal && <FinalQuoteForm key={currentQuote.id} dealId={deal.id} />}
         </div>
       )}
       {mode === "REVISE" && (
@@ -328,17 +331,22 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
       {olderQuotes.length > 0 && (
         <ul className="mt-5 space-y-1 border-t border-dashed border-neutral-200 pt-4 text-xs text-neutral-500">
           {olderQuotes.map((quote) => (
-            <li key={quote.id}>
+            <li key={quote.id} className="-mx-2 flex items-center gap-1">
               <button
                 onClick={() => setCompareId(compareId === quote.id ? null : quote.id)}
                 aria-pressed={compareId === quote.id}
-                className={`-mx-2 flex w-[calc(100%+1rem)] justify-between rounded-full px-2 py-1 text-left transition-colors hover:bg-black/[0.04] hover:text-black ${compareId === quote.id ? "bg-black/[0.06] text-black" : ""}`}
+                className={`flex min-w-0 flex-1 justify-between rounded-full px-2 py-1 text-left transition-colors hover:bg-black/[0.04] hover:text-black ${compareId === quote.id ? "bg-black/[0.06] text-black" : ""}`}
               >
                 <span>
                   v{quote.version_no} · {formatMoney(quote.total, quote.currency)}
                 </span>
                 <span>{humanize(quote.status)}</span>
               </button>
+              {quote.pdf_s3_key && (
+                <button type="button" onClick={() => void openQuotePdf(quote.id)} aria-label={`Open the PDF of version ${quote.version_no}`} className="press shrink-0 rounded-full px-2 py-1 font-medium text-black hover:bg-black/[0.04]">
+                  PDF
+                </button>
+              )}
             </li>
           ))}
         </ul>

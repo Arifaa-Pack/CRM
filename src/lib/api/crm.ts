@@ -103,6 +103,10 @@ export function findOpenApproval(
   return inboxItem ? { id: inboxItem.ref_id, dueAt: inboxItem.due_at } : null;
 }
 
+/** CRM-11: a 403 for an email-code sign-in says what to do, not the backend's wording. */
+const MFA_NEEDED = "Sign in with your authenticator app to do this (Account page)";
+const errorText = (error: ApiError) => (error.status === 403 && /multi-factor|mfa/i.test(error.message) ? MFA_NEEDED : error.message);
+
 /** Runs a change, toasts the outcome and reloads the affected reads. A 409 (changed by someone else) reloads too. */
 export async function runAction<T>(call: () => Promise<T>, success: string, refresh: string[]): Promise<T | undefined> {
   try {
@@ -111,7 +115,7 @@ export async function runAction<T>(call: () => Promise<T>, success: string, refr
     revalidate(...refresh);
     return result;
   } catch (error) {
-    showToast(error instanceof ApiError ? error.message : "Something went wrong");
+    showToast(error instanceof ApiError ? errorText(error) : "Something went wrong");
     if (error instanceof ApiError && error.status === 409) revalidate(...refresh);
     return undefined;
   }

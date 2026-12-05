@@ -110,8 +110,21 @@ export function inboxItems() {
       due_at: request.sla_due_at, created_at: request.created_at, overdue: new Date(request.sla_due_at).getTime() < now,
     }];
   });
-  return [...approvalItems, ...requestItems];
+  const taskItems = getState().tasks.flatMap((task) => {
+    const deal = task.deal_id ? dealById(task.deal_id) : undefined;
+    if (task.status !== "open" || !canSee(deal)) return [];
+    return [{
+      kind: task.kind, ref_id: task.id, deal_id: deal.id, deal_number: deal.number, title: `${companyByDeal[deal.id]}: ${TASK_TITLE[task.kind] ?? words(task.kind).toLowerCase()}`,
+      due_at: task.due_at, created_at: task.created_at, overdue: task.due_at !== null && new Date(task.due_at).getTime() < now,
+    }];
+  });
+  return [...approvalItems, ...requestItems, ...taskItems];
 }
+
+const TASK_TITLE: Record<string, string> = {
+  phone_unreached: "buyer not reached on the phone",
+  final_quote_needed: "buyer wrote after the sent quote: is a final quote needed?",
+};
 
 /** Change requests by status ("open" covers in-progress cards), oldest due first. */
 export function changeRequestsFor(status: string, dealId: string | null) {

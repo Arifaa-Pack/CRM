@@ -6,6 +6,7 @@ import { useSession } from "@/store/session";
 import { BusinessSettings } from "@/components/settings/BusinessSettings";
 import { ChannelsSettings } from "@/components/settings/ChannelsSettings";
 import { CompanySettings } from "@/components/settings/CompanySettings";
+import { DeletedItems } from "@/components/settings/DeletedItems";
 import { KillSwitchPanel } from "@/components/settings/KillSwitchPanel";
 import { MessageTexts } from "@/components/settings/MessageTexts";
 import { PricesSettings } from "@/components/settings/PricesSettings";
@@ -20,6 +21,7 @@ const TABS = [
   { id: "texts", label: "Message texts" },
   { id: "company", label: "Company" },
   { id: "kill-switch", label: "Kill switch" },
+  { id: "deleted", label: "Deleted items" },
 ] as const;
 
 type Tab = (typeof TABS)[number]["id"];
@@ -28,7 +30,8 @@ type Tab = (typeof TABS)[number]["id"];
  * Tabs that need more than opening Settings. Everything on Prices (proposed and approved material rates, FX) is
  * manager / MD only in CRM_API.md, so Admin doesn't get the tab (it would only call endpoints that answer 403).
  */
-const TAB_PERMISSION: Partial<Record<Tab, Permission>> = { prices: "DECIDE_MATERIAL_PRICES" };
+// Deleted items (4 Dec, §1.4): the manager and the MD only.
+const TAB_PERMISSION: Partial<Record<Tab, Permission>> = { prices: "DECIDE_MATERIAL_PRICES", deleted: "SEE_DELETED" };
 const tabsFor = (role: Role) => TABS.filter((item) => !TAB_PERMISSION[item.id] || can(role, TAB_PERMISSION[item.id]!));
 
 /** §20.11 settings for manager, admin and MD (§5.2 message texts and §5.3 company details, 18 Nov). Who may change what is decided per tab (and again by the backend). */
@@ -70,6 +73,7 @@ export function SettingsScreen() {
       {tab === "texts" && <MessageTexts canEdit={can(role, "EDIT_TEXTS")} />}
       {tab === "company" && <CompanySettings canEdit={can(role, "EDIT_COMPANY")} />}
       {tab === "kill-switch" && <KillSwitchPanel canSet={can(role, "SET_KILL_SWITCH")} />}
+      {tab === "deleted" && can(role, "SEE_DELETED") && <DeletedItems />}
     </>
   );
 }

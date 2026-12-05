@@ -43,6 +43,16 @@ export function nextStageOf(stage: DealStage, isQuoteAccepted = false): DealStag
   return next === "NEGOTIATION" && isQuoteAccepted ? "READY_TO_CLOSE" : next;
 }
 
+/**
+ * The moves the sample backend allows (DealDetail.next_stages, WP-E28): the next stage and LOST while the deal is
+ * open; none once it is won or lost (a lost deal is reopened with its own action).
+ */
+export function sampleNextStages(stage: DealStage, isQuoteAccepted = false): DealStage[] {
+  if (isClosedStage(stage)) return [];
+  const next = nextStageOf(stage, isQuoteAccepted);
+  return next ? [next, "LOST"] : ["LOST"];
+}
+
 export function isClosedStage(stage: DealStage): boolean {
   return stage === "WON" || stage === "LOST";
 }

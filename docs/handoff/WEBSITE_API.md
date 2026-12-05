@@ -10,6 +10,8 @@ comes from), `CRM_API.md` (staff app).
 
 ---
 
+> **4 Dec fixes (branch `Bug_Fix_1`):** renew the SAME session (`POST /v1/public/sessions/{id}/renew`) instead of starting a new visitor; deltas carry their own spacing; Telegram links in replies: see `BUGFIX1_FRONTEND_CHANGES.md` §3.
+
 ## 1. Working against a mock
 
 ```bash
@@ -116,11 +118,9 @@ another language gets none. Each kind (product, enquiry list, Contact) at most o
 the latest visitor message or assistant reply, never while a voice session may be open (from asking for a voice
 room until its token expires); a visitor who opted out gets none (#86, built 2 Dec).
 
-**Reference implementation.** `website-adapter/arifa-site-actions.patch` is the change the live test of
-20 Nov ran on the current site (commit `0e160eb`): `siteContext()` in `src/lib/arifaApi.ts`, `context` on every
-message, and the actions mapped onto `act()` (`show_family` -> family, `show_product` -> product by its ref,
-`fill_enquiry` -> quote, `factory_tour` -> factory, `navigate` -> the page). Apply it with `git apply`, or use
-it as a guide.
+**History.** `website-adapter/arifa-site-actions.patch` is the change the live test of 20 Nov ran on the site
+(commit `0e160eb`). The site's current code (commit `cffcb97`, 26 Nov) does all of it itself (`siteContext()`,
+`context` on every message, the actions mapped onto `act()`), and the patch no longer applies: do not apply it.
 
 ---
 
@@ -150,6 +150,10 @@ it as a guide.
    * `Accept: text/event-stream` streams the turn: `event: action` (the page can move at once, before the
      reply), `event: delta` `{text}` (the reply, a sentence at a time), `event: done`
      `{language, handed_over}`, or `event: error` `{status, code, message}` instead of `done`.
+   * **Keep the stream open while the page moves.** The reply's `delta` events come *after* the actions. A full
+     page load (`window.location.href = …`) ends the stream, and the visitor never sees the reply (live test
+     2 Dec, WEB-01). Move with client-side navigation (`router.push`, the assistant panel in the root layout, as
+     for voice), or start a full page load only after `done`.
    * The same conversation continues in voice: chat and voice of one visit share one thread.
 3. Voice: `POST /v1/public/sessions/{id}/voice` -> `{livekit_url, token, room, language, expires_at}`.
    Join with the LiveKit browser SDK (`livekit-client`): `room.connect(livekit_url, token)`, publish the
@@ -185,10 +189,11 @@ it as a guide.
 When the visitor says "stop" in voice, the agent stops talking and listens (§8.1: on voice "stop" means
 "wait"); nothing for the site to do.
 
-*(Decided 1 Dec, #118; built 2 Dec, WP-D11.)* A "stop" typed in the chat is read by its meaning: a
-known contact is opted out on every channel, or on that channel only when that is what the words mean (a
-one-channel stop still needs Arifa's approval), and is never nudged again; an anonymous visitor's stop ends the
-nudges for the visit when that is what it means. The server does this; nothing for the site to do either.
+*(Decided 3 Dec, #140, #147; built WP-E19; replaces #118.)* **The website chat is never stopped.** A stop
+counts only on the channel it is said on, so "stop" typed in the chat records nothing and the chat carries on;
+a buyer who wants another channel stopped is told plainly how to stop it there (STOP on WhatsApp, /stop on
+Telegram, the unsubscribe link in our e-mails). Only a request to delete their data stops every channel; the
+chat then shows the one plain confirmation (the `reply`). The server does this; nothing for the site to do.
 
 ---
 
@@ -208,23 +213,23 @@ the CRM API.
 
 ---
 
-## 5. What the live test found on the current site (20 Nov, commit `0e160eb`)
+## 5. What the live tests found on the site
 
-The site ran (`next dev`) against the live backend with the real AI. What already works with the backend
-unchanged: sessions, chat turns, voice tokens, identify, error handling (429 / 503 / WhatsApp fallback). What
-to add, in order of value:
+**2 Dec (commit `cffcb97`, against the live backend with real Claude).** The eight items the 20 Nov test asked
+for are built: the text box in the assistant panel, the site actions, `context` on every message and event,
+streaming (`Accept: text/event-stream`), the contact card with two unticked consent ticks, the `events`, the
+content from the CMS, and the enquiry desk's `POST /v1/public/enquiries` (in the code; the form itself was not
+submitted in this test). Every website request seen in the test matched this document.
+Still to do (full write-up, evidence and fixes: `E2E_TEST_REPORT.md`, section 4):
 
-| # | Finding | What to do |
+| ID | Finding | What to do |
 |---|---|---|
-| 1 | The assistant panel has **no text box**: a visitor without a microphone (or who prefers typing) cannot ask anything; design doc AS-02 and §9 (accessibility) ask for it | add a text field to the panel; send what is typed through the same `handle()`; in a call, send it on `kx.chat.in` |
-| 2 | `actions` are ignored (`backendTurn` returns `action: null`) | map them onto `act()`: `website-adapter/arifa-site-actions.patch` |
-| 3 | No `context` is sent | `siteContext()` in the patch; also send it with `events` when the visitor moves |
-| 4 | Turns use the JSON answer, so the page moves only after the whole reply (live: 3-19 s) | `Accept: text/event-stream` (§2a): the page moves in under 0.2 s |
-| 5 | The enquiry desk opens `mailto:` | `POST /v1/public/enquiries` (§3 item 7) |
-| 6 | No contact card, no consent ticks | the `ask_contact` action and `POST /sessions/{id}/contact` |
-| 7 | No `events` | `product_dwell`, `enquiry_add`, `idle`, `page_view` (§3 item 6) |
-| 8 | Content is read from `catalogue.json`, `site.ts`, `clients.json` | `GET /v1/content/*` with revalidation (`CMS_API.md`) |
-| 9 | `showProduct()` keeps the previous search (`?q=30 cm`): behind the opened product the grid reads "No match" | clear `q` (and the family filter) when the assistant opens a product |
+| WEB-01 | When the assistant moves to another page first, its reply is never shown: the full page load ends the stream | keep the stream open while the page moves (§3 item 2) |
+| WEB-07 | The Turnstile widget is rendered with `size: 'invisible'`, which Cloudflare rejects (`src/lib/arifaApi.ts`) | drop `size`; choose invisible mode for the widget in the Cloudflare dashboard; test with the real site key |
+| WEB-06 | A company typed after "from …" in the chat is not picked up for the contact | add "from <company>" after a name in `src/assistant/contactCapture.ts` |
+| WEB-08 | `/clients` passes an empty `src` to 12 images (console errors) | skip a client logo whose URL is empty |
+
+The 20 Nov item "`showProduct()` keeps the previous search (`?q=30 cm`)" was not re-checked on 2 Dec.
 
 ---
 
@@ -292,6 +297,55 @@ to add, in order of value:
 
 </details>
 
+**Response 4XX:** `Problem`
+
+---
+
+#### `POST /v1/public/sessions/{session_id}/renew`
+
+4 Dec (the owner: "in the same visit the second product replaced the first"): a new token for the SAME session, so the visit keeps its contact, deals and chat. Use it instead of `POST /sessions` when the token expired (up to 24 h after) or when the visitor turns voice on (`voice_consent: true`). A new session is a new visitor, with new deals and an empty conversation.
+
+**Who:** the website session: header `Authorization: Bearer <session_token>`
+
+**Parameters**
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `session_id` | path | string (uuid) | yes |  |
+
+**Request body** (`application/json`): `RenewIn`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `voice_consent` | boolean | no | default `false` |
+
+<details><summary>Example request</summary>
+
+```json
+{
+  "voice_consent": false
+}
+```
+
+</details>
+
+**Response 200:** `SessionOut`
+
+<details><summary>Example response 200</summary>
+
+```json
+{
+  "session_id": "0195f0c2-7a3e-7c41-9b1d-2f4e6a8c0d12",
+  "session_token": "eyJhbGciOiJIUzI1NiJ9.eyJzaWQiOiIuLi4ifQ.signature",
+  "expires_at": "2026-12-15T09:00:00+04:00",
+  "language": "en",
+  "voice_available": false
+}
+```
+
+</details>
+
+**Response 4XX:** `Problem`
 
 ---
 
@@ -356,6 +410,7 @@ One chat turn (§6 steps 2-6) through the same agents, guard and router as Whats
 
 </details>
 
+**Response 4XX:** `Problem`
 
 ---
 
@@ -387,6 +442,7 @@ A LiveKit room token for live voice (participant metadata: deal_ref, language, s
 
 </details>
 
+**Response 4XX:** `Problem`
 
 ---
 
@@ -434,6 +490,7 @@ A LiveKit room token for live voice (participant metadata: deal_ref, language, s
 
 </details>
 
+**Response 4XX:** `Problem`
 
 ---
 
@@ -489,6 +546,7 @@ The chat's contact card (D59): details plus the WhatsApp / email opt-ins with th
 
 </details>
 
+**Response 4XX:** `Problem`
 
 ---
 
@@ -551,6 +609,7 @@ The visitor moved on the site. Their place is saved; the assistant may nudge (ra
 
 </details>
 
+**Response 4XX:** `Problem`
 
 ---
 
@@ -636,6 +695,7 @@ CT-01 enquiry desk (replaces `mailto:`). With a session token the enquiry joins 
 
 </details>
 
+**Response 4XX:** `Problem`
 
 ---
 
@@ -811,6 +871,25 @@ The enquiry desk's fields (their own names), the enquiry list and the consents.
 | `type` | `navigate` | no | default `"navigate"` |
 | `page` | string | yes | pattern `^[a-z0-9][a-z0-9_-]{0,127}$` |
 | `section` | string or null | no |  |
+
+### `Problem`
+
+RFC 9457 problem details. A refused business rule (422) also carries `reason` (a stable code the screen can switch on) and sometimes `fields` / `errors`.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `type` | string | yes |  |
+| `title` | string | yes |  |
+| `status` | integer | yes |  |
+| `detail` | string | yes |  |
+| `instance` | string | no |  |
+| `reason` | string | no |  |
+
+### `RenewIn`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `voice_consent` | boolean | no | default `false` |
 
 ### `Resolved`
 

@@ -4,6 +4,7 @@
 import { ApiError, api, unwrap, type Schemas } from "./client";
 import { type Deal, afterDealChange, dealPath, runAction } from "./crm";
 import { revalidate, useApi } from "./use-api";
+import { showToast } from "@/components/Toaster";
 
 export type QuoteEdits = Schemas["QuoteEditsIn"];
 export type ManualQuote = Schemas["ManualQuoteIn"];
@@ -23,6 +24,34 @@ export const useQuoteVersion = (id: string | null) => useApi(id ? `quote:${id}` 
 /** §11.3 "Edit then approve": only the changed fields; below the minimum goes to the manager first. */
 export function reviseQuote(dealId: string, edits: QuoteEdits) {
   return runAction(async () => unwrap(await api.POST("/v1/deals/{deal_id}/quotes/revise", { ...dealPath(dealId), body: edits })), "Revised quote sent for approval", afterQuoteChange(dealId));
+}
+
+/** Versions the buyer received: they have a PDF, and a final quote can follow them. */
+export const isSentQuote = (version: { status: string }) => version.status === "sent" || version.status === "accepted";
+
+/**
+ * #138 (CRM-09), the worst case only: the buyer agreed where the AI could not make the final quote. It is built at the
+ * sent quote's offer and goes to Approval 2 like the AI's; asking twice returns the same waiting version.
+ */
+export function makeFinalQuote(dealId: string, note: string) {
+  return runAction(async () => unwrap(await api.POST("/v1/deals/{deal_id}/final-quote", { ...dealPath(dealId), body: { note: note || null } })), "Final quote made: waiting for Approval 2", afterQuoteChange(dealId));
+}
+
+/** CRM-16: the exact PDF the buyer received for a version, opened in a new tab (fetched with the staff sign-in). */
+export async function openQuotePdf(versionId: string) {
+  // The tab is opened at once: a tab opened after waiting for the file is blocked by the browser.
+  const tab = window.open("", "_blank");
+  try {
+    const result = await api.GET("/v1/quote-versions/{version_id}/pdf", { params: { path: { version_id: versionId } }, parseAs: "stream" });
+    unwrap(result);
+    const url = URL.createObjectURL(await result.response.blob());
+    if (tab) tab.location.href = url;
+    else window.open(url, "_blank");
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (error) {
+    tab?.close();
+    showToast(error instanceof ApiError ? error.message : "The PDF couldn't be opened");
+  }
 }
 
 /** D8: a custom or unpriced item priced by hand, then approved as usual. */

@@ -8,6 +8,7 @@ import { formatCount, formatDateTime, humanize } from "@/lib/format";
 import { useDismiss } from "@/hooks/useDismiss";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
+import { DeleteRecord } from "@/components/DeleteRecord";
 import { TextInput } from "@/components/forms";
 import { ChangeHistory } from "@/components/products/ChangeHistory";
 import { PriceTiers } from "@/components/products/PriceTiers";
@@ -235,6 +236,12 @@ export function ProductPanel({ product, onClose }: { product: Product; onClose: 
       {tab === "prices" && <PriceTiers product={product} canEdit={can(role, "EDIT_PRICES")} />}
       {tab === "website" && <WebsiteLink key={`${product.id}-${product.cms_product_id}`} product={product} canLink={can(role, "USE_WORKBOOK")} />}
       {tab === "changes" && <ChangeHistory changes={history} nameOf={(id) => nameOf(id)} showProduct={false} />}
+      {/* 4 Dec (§1.4): manager / MD, soft; a deleted product is also switched off for quoting. */}
+      {can(role, "DELETE_RECORDS") && (
+        <div className="border-t border-dashed border-neutral-200 pt-3">
+          <DeleteRecord kind="product" id={product.id} label="Product" warning="It is also switched off for quoting." onDeleted={onClose} />
+        </div>
+      )}
     </section>
   );
 }

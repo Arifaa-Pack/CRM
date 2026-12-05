@@ -11,7 +11,6 @@ function rowsOf(version: QuoteVersion): [label: string, value: string][] {
     ["Total", formatMoney(version.total, version.currency)],
     ["Incoterm", version.incoterm],
     ["Delivery", [version.delivery_time_text, version.delivery_place].filter(Boolean).join(" · ") || "—"],
-    ["Payment terms", version.payment_terms_text ?? "—"],
     ["Valid until", version.valid_until ? formatDate(version.valid_until) : "—"],
   ];
 }

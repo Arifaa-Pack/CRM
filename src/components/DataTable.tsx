@@ -23,10 +23,12 @@ interface DataTableProps<Row> {
   emptyText?: string;
   /** On a phone or tablet, one card per row instead of a table that scrolls sideways. */
   mobileCard?: (row: Row) => ReactNode;
+  /** The card has its own buttons (e.g. Restore), so it is a plain box, not one big button. */
+  cardHasButtons?: boolean;
 }
 
 /** The list layout every records screen shares: fixed columns, a main line and a grey line per cell. */
-export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, minWidth = 720, emptyText = "Nothing here", mobileCard }: DataTableProps<Row>) {
+export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, minWidth = 720, emptyText = "Nothing here", mobileCard, cardHasButtons = false }: DataTableProps<Row>) {
   if (rows.length === 0) {
     return (
       <div className="animate-enter panel flex flex-col items-center py-16 text-center">
@@ -81,7 +83,7 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
         {rows.map((row) => (
           <li key={rowKey(row)}>
             {/* A card that opens something is a button; one with its own buttons inside (e.g. Stock's Edit) is a plain box. */}
-            {onRowClick ? (
+            {onRowClick && !cardHasButtons ? (
               <button type="button" onClick={() => onRowClick(row)} className={`animate-enter panel block w-full p-4 text-left ${activeKey === rowKey(row) ? "ring-1 ring-black" : ""}`}>
                 {mobileCard(row)}
               </button>

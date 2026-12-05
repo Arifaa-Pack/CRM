@@ -2,12 +2,24 @@
 
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { ROLE_LABEL, type Role } from "@/config/roles";
+import { ROLE_LABEL, type Role, can } from "@/config/roles";
+import { DeleteRecord } from "@/components/DeleteRecord";
 import { countryName, languageName } from "@/lib/format";
 import { type NewStaff, type StaffAccount, type StaffPatch, createStaff, editStaff, resetStaffMfa, setAvailability, unlockStaff, useStaffAccounts } from "@/lib/api/admin";
 import { type Column, DataTable } from "@/components/DataTable";
 import { FormCard, Select, TextInput } from "@/components/forms";
 import { Button, ErrorState, LoadingState } from "@/components/ui";
+import { useSession } from "@/store/session";
+
+/**
+ * 4 Dec (Bug_Fix_1 §1.3): only the MD edits the MD's account (422 md_protected), and a manager may not edit the
+ * admin's account (403). Returns why this person can't edit the account, or null when they can.
+ */
+function lockReason(account: StaffAccount, viewerRole: Role): string | null {
+  if (account.role === "md" && viewerRole !== "md") return "Only the MD can edit this account.";
+  if (account.role === "admin" && viewerRole === "manager") return "Only the admin or the MD can edit this account.";
+  return null;
+}
 
 // Backend 4 Dec (Bug_Fix_1): exactly one MD, never given or removed by an edit (422 md_exists / md_protected)
 const ROLE_OPTIONS = (Object.keys(ROLE_LABEL) as Role[]).filter((role) => role !== "md").map((role) => ({ value: role, label: ROLE_LABEL[role] }));
@@ -75,7 +87,7 @@ function NewUserForm({ onClose }: { onClose: () => void }) {
  * Name, role, phone, active, and what the person is given (§9: languages, countries, product categories) and how
  * they are alerted; plus away with a backup (§9.3). Admin edits users; the manager can set availability.
  */
-function UserEditor({ account, staff, canManage, onClose }: { account: StaffAccount; staff: StaffAccount[]; canManage: boolean; onClose: () => void }) {
+function UserEditor({ account, staff, canManage, selfId, onClose }: { account: StaffAccount; staff: StaffAccount[]; canManage: boolean; selfId: string | undefined; onClose: () => void }) {
   const [fullName, setFullName] = useState(account.full_name);
   const [role, setRole] = useState(account.role);
   const [phone, setPhone] = useState(account.phone_e164 ?? "");
@@ -86,6 +98,9 @@ function UserEditor({ account, staff, canManage, onClose }: { account: StaffAcco
   const [alertChannels, setAlertChannels] = useState<string[]>(account.alert_channels ?? []);
   const [isAway, setIsAway] = useState(account.is_away);
   const isMd = account.role === "md"; // the MD's role and active flag are never edited
+  // Nobody changes their own role or switches their own account off (403).
+  const isSelf = account.id === selfId;
+  const isRoleFixed = isMd || isSelf;
   const [backupId, setBackupId] = useState(account.backup_user_id ?? "");
   const backups = staff.filter((member) => member.id !== account.id && member.is_active);
   const countriesValid = toList(countries, true).every((code) => /^[A-Z]{2}$/.test(code));
@@ -95,7 +110,7 @@ function UserEditor({ account, staff, canManage, onClose }: { account: StaffAcco
     if (canManage) {
       const saved = await editStaff(account.id, {
         full_name: fullName.trim(),
-        ...(isMd ? {} : { role: role as NewStaff["role"], is_active: isActive }),
+        ...(isRoleFixed ? {} : { role: role as NewStaff["role"], is_active: isActive }),
         phone_e164: phone || null,
         languages: toList(languages),
         countries: toList(countries, true),
@@ -114,7 +129,11 @@ function UserEditor({ account, staff, canManage, onClose }: { account: StaffAcco
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <TextInput label="Name" value={fullName} onChange={(event) => setFullName(event.target.value)} maxLength={200} />
-            <Select label="Role" value={role} onChange={(event) => setRole(event.target.value)} options={isMd ? [{ value: "md", label: ROLE_LABEL.md }] : ROLE_OPTIONS} />
+            {isRoleFixed ? (
+              <TextInput label="Role" value={ROLE_LABEL[account.role as Role] ?? account.role} disabled readOnly />
+            ) : (
+              <Select label="Role" value={role} onChange={(event) => setRole(event.target.value)} options={ROLE_OPTIONS} />
+            )}
             <TextInput label="Phone" value={phone} onChange={(event) => setPhone(event.target.value.trim())} />
             <TextInput label="Languages (e.g. en, ar, hi)" value={languages} onChange={(event) => setLanguages(event.target.value)} />
             <TextInput label="Countries (2 letters, e.g. AE, IN)" value={countries} onChange={(event) => setCountries(event.target.value)} />
@@ -138,7 +157,7 @@ function UserEditor({ account, staff, canManage, onClose }: { account: StaffAcco
           <label className="flex cursor-pointer items-center gap-2 text-sm">
             <input type="checkbox" checked={isAway} onChange={(event) => setIsAway(event.target.checked)} className="size-4 accent-black" /> Away
           </label>
-          {canManage && (
+          {canManage && !isRoleFixed && (
             <label className="flex cursor-pointer items-center gap-2 text-sm">
               <input type="checkbox" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} className="size-4 accent-black" /> Active
             </label>
@@ -162,6 +181,7 @@ function UserEditor({ account, staff, canManage, onClose }: { account: StaffAcco
 
 /** §20.11 users and roles, with authenticator and lock state. */
 export function UsersSettings({ canManage }: { canManage: boolean }) {
+  const { user, role: viewerRole } = useSession();
   const { data: staff, error } = useStaffAccounts(true);
   const [openId, setOpenId] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
@@ -171,7 +191,12 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
 
   const columns: Column<StaffAccount>[] = [
     { label: "Name", cell: (account) => account.full_name, sub: (account) => account.email, width: "24%" },
-    { label: "Role", cell: (account) => ROLE_LABEL[account.role as Role] ?? account.role, sub: (account) => account.phone_e164, width: "14%" },
+    {
+      label: "Role",
+      cell: (account) => ROLE_LABEL[account.role as Role] ?? account.role,
+      sub: (account) => (canManage && lockReason(account, viewerRole) ? "Locked" : account.phone_e164),
+      width: "14%",
+    },
     { label: "Status", cell: statusOf, sub: (account) => (account.totp_enrolled ? "Authenticator set up" : "No authenticator"), width: "16%" },
     {
       label: "Gets deals in",
@@ -211,7 +236,26 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
         </Button>
       )}
       {isAdding && <NewUserForm onClose={() => setIsAdding(false)} />}
-      {openAccount && <UserEditor key={openAccount.id} account={openAccount} staff={staff} canManage={canManage} onClose={() => setOpenId(null)} />}
+      {openAccount &&
+        (canManage && lockReason(openAccount, viewerRole) ? (
+          // A locked account opens read-only: the table row already shows its details.
+          <div className="animate-enter flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-neutral-200 bg-white/60 p-5">
+            <p className="text-sm">
+              <span className="font-semibold">{openAccount.full_name}</span> · {lockReason(openAccount, viewerRole)}
+            </p>
+            <Button variant="secondary" onClick={() => setOpenId(null)}>
+              Close
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <UserEditor key={openAccount.id} account={openAccount} staff={staff} canManage={canManage} selfId={user?.id} onClose={() => setOpenId(null)} />
+            {/* 4 Dec (§1.3–1.4): never the MD's account (md_protected) nor one's own (403). */}
+            {can(viewerRole, "DELETE_USERS") && openAccount.role !== "md" && openAccount.id !== user?.id && (
+              <DeleteRecord key={`delete-${openAccount.id}`} kind="user" id={openAccount.id} label="User" onDeleted={() => setOpenId(null)} />
+            )}
+          </div>
+        ))}
       <DataTable rows={staff} columns={columns} rowKey={(account) => account.id} activeKey={openId} onRowClick={(account) => (setOpenId(account.id), setIsAdding(false))} mobileCard={card} />
     </div>
   );

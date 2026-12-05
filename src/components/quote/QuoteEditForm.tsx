@@ -10,13 +10,13 @@ import { FormCard, INPUT, Select, TextArea, TextInput } from "@/components/forms
 /** A box filled in from the buyer's request: marked so the salesperson sees what was taken from the request. */
 const PREFILLED = "ring-2 ring-black";
 
-const TERMS = ["delivery_time_text", "delivery_place", "payment_terms_text"] as const;
+// CRM-17: v1 quotes carry no payment terms (#7), so the box is gone.
+const TERMS = ["delivery_time_text", "delivery_place"] as const;
 type Term = (typeof TERMS)[number];
 
 const TERM_LABEL: Record<Term, string> = {
   delivery_time_text: "Delivery time",
   delivery_place: "Delivery place",
-  payment_terms_text: "Payment terms",
 };
 
 /**
@@ -47,7 +47,6 @@ export function QuoteEditForm({
   const [terms, setTerms] = useState<Record<Term, string>>(() => ({
     delivery_time_text: prefill?.delivery || version.delivery_time_text || "",
     delivery_place: version.delivery_place ?? "",
-    payment_terms_text: version.payment_terms_text ?? "",
   }));
   const [incoterm, setIncoterm] = useState(version.incoterm);
   const [currency, setCurrency] = useState(version.currency);
@@ -133,7 +132,7 @@ export function QuoteEditForm({
             label={TERM_LABEL[term]}
             value={terms[term]}
             onChange={(event) => setTerms((current) => ({ ...current, [term]: event.target.value }))}
-            maxLength={term === "payment_terms_text" ? 1000 : 300}
+            maxLength={300}
             className={term === "delivery_time_text" && prefill?.delivery ? "[&_input]:ring-2 [&_input]:ring-black" : undefined}
           />
         ))}

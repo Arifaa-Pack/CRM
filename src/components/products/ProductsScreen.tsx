@@ -15,6 +15,7 @@ import { type ProductTool, ProductToolsMenu } from "@/components/products/Produc
 import { ProductWorkbook } from "@/components/products/ProductWorkbook";
 import { ErpImport } from "@/components/products/ErpImport";
 import { OutdatedQuotes } from "@/components/products/OutdatedQuotes";
+import { UnpricedProducts } from "@/components/products/UnpricedProducts";
 import { ErpCosts } from "@/components/products/ErpCosts";
 import { ErpItems } from "@/components/products/ErpItems";
 import { Button, ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
@@ -155,6 +156,7 @@ export function ProductsScreen() {
         <>
           {/* D64: after a price-list change, the sent quotes to re-price (manager / MD; hidden when there are none). */}
           <OutdatedQuotes />
+          <UnpricedProducts onOpen={setOpenId} />
 
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <SearchBox value={search} onChange={setSearch} placeholder="Search name, SKU or category" />

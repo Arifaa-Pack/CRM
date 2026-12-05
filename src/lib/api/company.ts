@@ -14,6 +14,8 @@ export interface CompanyFields {
   address: string | null;
   trn: string | null;
   phone: string | null;
+  /** CRM-18b: the sales team mobile printed on quotes. */
+  team_mobile: string | null;
   email: string | null;
   bank: BankFields | null;
 }

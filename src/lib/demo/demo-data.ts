@@ -3,6 +3,7 @@
  * The deals are the examples from the client document.
  */
 import type { DealStage, Schemas } from "@/lib/api/client";
+import { sampleNextStages } from "@/config/stages";
 
 type DealDetail = Schemas["DealDetail"];
 type QuoteVersion = Schemas["QuoteVersionOut"];
@@ -11,6 +12,7 @@ type Approval = Schemas["ApprovalOut"];
 type StaffMember = Schemas["UserAdminOut"];
 type ChangeRequest = Schemas["ChangeRequestOut"];
 type Order = Schemas["OrderRow"];
+type Task = Schemas["TaskOut"];
 
 const HOUR = 3_600_000;
 const DAY = 86_400_000;
@@ -124,6 +126,10 @@ export interface QuoteLineDraft {
   unit?: string;
 }
 
+const SAMPLE_CARTON = 500;
+/** Versions the buyer received (sent, then maybe accepted). */
+export const SENT_STATUSES = ["sent", "accepted"];
+
 /** One quote version (the backend builds every quote; the demo copies that): priced from the list, or by hand. */
 export function buildQuoteVersion(dealNumber: number, version: number, lines: QuoteLineDraft[], status: string, createdMs: number, kind = "price_list"): QuoteVersion {
   const subtotal = lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
@@ -132,11 +138,14 @@ export function buildQuoteVersion(dealNumber: number, version: number, lines: Qu
     id: demoId("quote", dealNumber, version), quote_id: demoId("quote", dealNumber), version_no: version, kind, status, currency: "INR",
     subtotal: subtotal.toFixed(2), vat_rate: String(VAT_RATE), vat_amount: vat.toFixed(2), total: (subtotal + vat).toFixed(2), total_aed: ((subtotal + vat) * INR_TO_AED).toFixed(2),
     incoterm: "EXW", validity_days: 15, valid_until: toDate(createdMs + 15 * DAY), clauses: [], approver_summary: null,
-    delivery_time_text: "10–12 days", delivery_place: null, payment_terms_text: "50% advance, balance before dispatch",
-    pdf_s3_key: null, created_at: toIso(createdMs),
+    delivery_time_text: "10–12 days", delivery_place: null, payment_terms_text: null,
+    // A quote the buyer received has its stored PDF (CRM-16).
+    pdf_s3_key: SENT_STATUSES.includes(status) ? `quotes/${dealNumber}-v${version}.pdf` : null, created_at: toIso(createdMs),
     lines: lines.map((line, index) => ({
       line_no: index + 1, description: line.description, quantity: String(line.quantity), unit: line.unit ?? "pcs",
       unit_price: line.unitPrice.toFixed(2), line_total: (line.unitPrice * line.quantity).toFixed(2),
+      // CRM-03 (#114): pieces with cartons and the carton price; a hand-priced (manual) line has no carton size.
+      ...(kind === "manual" ? {} : { brand: "Arifaa", carton_qty: SAMPLE_CARTON, cartons: String(Math.ceil(line.quantity / SAMPLE_CARTON)), carton_price: (line.unitPrice * SAMPLE_CARTON).toFixed(2) }),
     })),
   };
 }
@@ -160,12 +169,14 @@ export interface DemoState {
   companyByDeal: Record<string, string>;
   changeRequests: ChangeRequest[];
   orders: Order[];
+  /** CRM-04 inbox tasks a person closes (open ones show in the inbox). */
+  tasks: Task[];
   /** The stage a lost deal was lost from, for Reopen. */
   lostFrom: Record<string, DealStage>;
 }
 
 export function createDemoState(now: number): DemoState {
-  const state: DemoState = { deals: [], quotes: {}, timeline: {}, approvals: [], companyByDeal: {}, lostFrom: {}, changeRequests: [], orders: [] };
+  const state: DemoState = { deals: [], quotes: {}, timeline: {}, approvals: [], companyByDeal: {}, lostFrom: {}, changeRequests: [], orders: [], tasks: [] };
   let eventId = 1;
 
   for (const seed of SEEDS) {
@@ -189,7 +200,7 @@ export function createDemoState(now: number): DemoState {
       missing_fields: seed.missing ?? [], lost_reason: seed.lostReason ?? null, lost_note: null,
       ai_summary: `${seed.contact} from ${seed.company} needs ${seed.quantity.toLocaleString("en-IN")} × ${seed.product}, delivered to ${seed.city}.`, ai_summary_at: toIso(now - HOUR),
       personal_contact_shared_at: null,
-      followups_paused_at: null, auto_refresh_quote: false, taken_over_channels: seed.takenOver ?? [], open_request: seed.openRequest ?? null, qualification: seed.basic ? "basic" : "full",
+      next_stages: sampleNextStages(seed.stage, (seed.quotes ?? []).at(-1)?.status === "accepted"), followups_paused_at: null, auto_refresh_quote: false, taken_over_channels: seed.takenOver ?? [], open_request: seed.openRequest ?? null, qualification: seed.basic ? "basic" : "full",
     });
 
     const versions = (seed.quotes ?? []).map((quote, index) => ({
@@ -212,7 +223,9 @@ export function createDemoState(now: number): DemoState {
       .reverse();
   }
 
+  addLineExamples(state);
   state.changeRequests = createChangeRequests(state, now);
+  state.tasks = createTasks(state, now);
   state.orders = [
     {
       id: demoId("deal", 1009, 9), number: "O-1009", deal_id: demoId("deal", 1009), status: "in_production", production_started_on: toDate(now - 3 * DAY),
@@ -220,6 +233,24 @@ export function createDemoState(now: number): DemoState {
     },
   ];
   return state;
+}
+
+/**
+ * 4 Dec (Bug_Fix_1 §1.1–1.2): D-1045 holds two lines (container and lid, with the item's units and cartons);
+ * D-1001's line names only a website product, so "Request quote" asks for the exact catalogue item.
+ */
+function addLineExamples(state: DemoState) {
+  const multiLine = state.deals.find((deal) => deal.number === "D-1045");
+  if (multiLine) {
+    const [container] = multiLine.requirements;
+    container.spec = { erp_units: "100", cartons: 100, carton_pcs: 500, carton_plan: "confirmed" };
+    multiLine.requirements.push({
+      ...container, id: `${multiLine.id}-r2`, product_text: "Lid for 750ml Round Container",
+      spec: { erp_units: "50", cartons: 50, carton_pcs: 1000, carton_plan: "suggested" },
+    });
+  }
+  const websiteLine = state.deals.find((deal) => deal.number === "D-1001")?.requirements[0];
+  if (websiteLine) Object.assign(websiteLine, { product_id: null, product_text: "Foil Container & Lid (website product)", spec: { website_product: "foil-container-lid" } });
 }
 
 /** Two buyers asking to change a quote (§13): one waiting, one already being worked on and past its SLA. */
@@ -244,4 +275,16 @@ function createChangeRequests(state: DemoState, now: number): ChangeRequest[] {
       sla_due_at: toIso(now - HOUR), created_at: toIso(now - 5 * HOUR),
     }),
   ];
+}
+
+/** WP-E8 / #138: a buyer the AI couldn't reach on the phone, and a buyer message after a sent quote to check. */
+function createTasks(state: DemoState, now: number): Task[] {
+  const task = (dealNumber: number, kind: string, dueInHours: number): Task => {
+    const dealId = demoId("deal", dealNumber);
+    return {
+      id: demoId("approval", dealNumber, 800), deal_id: dealId, kind, status: "open", assigned_user_id: state.deals.find((deal) => deal.id === dealId)?.owner_user_id ?? null,
+      due_at: toIso(now + dueInHours * HOUR), created_at: toIso(now - 2 * HOUR), done_at: null, done_by: null,
+    };
+  };
+  return [task(1004, "phone_unreached", -1), task(1005, "final_quote_needed", 4)];
 }

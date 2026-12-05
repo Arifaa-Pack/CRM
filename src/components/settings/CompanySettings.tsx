@@ -7,7 +7,7 @@ import { showToast } from "@/components/Toaster";
 import { TextArea, TextInput } from "@/components/forms";
 import { Button, ErrorState, LoadingState, Section } from "@/components/ui";
 
-const COMPANY_KEYS = ["name", "address", "trn", "phone", "email"] as const;
+const COMPANY_KEYS = ["name", "address", "trn", "phone", "team_mobile", "email"] as const;
 const BANK_KEYS = ["account_name", "bank_name", "iban", "swift"] as const;
 type Draft = Record<(typeof COMPANY_KEYS)[number] | (typeof BANK_KEYS)[number], string>;
 
@@ -16,6 +16,7 @@ const LABELS: Record<keyof Draft, string> = {
   address: "Address",
   trn: "TRN (15 digits)",
   phone: "Phone",
+  team_mobile: "Sales team mobile (printed on quotes)",
   email: "Email",
   account_name: "Account name",
   bank_name: "Bank",
@@ -52,7 +53,7 @@ function PrintedPreview({ printed, hasLogo }: { printed: CompanyFields; hasLogo:
       </div>
       <p className="text-neutral-600">
         {printed.trn && <>TRN {printed.trn} · </>}
-        {[printed.phone, printed.email].filter(Boolean).join(" · ")}
+        {[printed.phone, printed.team_mobile && `Mobile ${printed.team_mobile}`, printed.email].filter(Boolean).join(" · ")}
       </p>
       {bank && (bank.iban || bank.bank_name) && (
         <div className="rounded-2xl bg-neutral-50 p-4 text-xs leading-relaxed text-neutral-600">

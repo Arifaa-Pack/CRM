@@ -779,7 +779,7 @@
                 "users"
               ]
             },
-            "description": "Admin (MFA): a new staff user; the one-time password in the answer is shown once.\n\n**Who may call it:** md, admin + signed in with the authenticator app (mfa=true)\n\n**Expected on success:** HTTP 201",
+            "description": "Admin (MFA): a new staff user; the one-time password in the answer is shown once.\n\n**Who may call it:** manager, md, admin + signed in with the authenticator app (mfa=true)\n\n**Expected on success:** HTTP 201",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"{{new_user_email}}\",\n  \"full_name\": \"QA Test Salesperson\",\n  \"role\": \"sales\",\n  \"phone_e164\": \"+971500000101\",\n  \"break_glass\": false\n}",
@@ -824,7 +824,7 @@
                 "reset-mfa"
               ]
             },
-            "description": "A lost authenticator: sessions end; the person signs in with an email code and enrols again.\n\n**Who may call it:** md, admin + signed in with the authenticator app (mfa=true)\n\n**Expected on success:** HTTP 200"
+            "description": "A lost authenticator: sessions end; the person signs in with an email code and enrols again.\n\n**Who may call it:** manager, md, admin + signed in with the authenticator app (mfa=true)\n\n**Expected on success:** HTTP 200"
           },
           "event": [
             {
@@ -867,7 +867,7 @@
                 "unlock"
               ]
             },
-            "description": "Admin (MFA): lift a lock-out after too many wrong passwords or codes.\n\n**Who may call it:** md, admin + signed in with the authenticator app (mfa=true)\n\n**Expected on success:** HTTP 200"
+            "description": "Admin (MFA): lift a lock-out after too many wrong passwords or codes.\n\n**Who may call it:** manager, md, admin + signed in with the authenticator app (mfa=true)\n\n**Expected on success:** HTTP 200"
           },
           "event": [
             {
@@ -971,7 +971,7 @@
                 "{{user_id}}"
               ]
             },
-            "description": "Admin (MFA): role, active flag, phone, languages / countries / categories for assignment (§9), alert channels.\n\n**Who may call it:** md, admin + signed in with the authenticator app (mfa=true)\n\n**Expected on success:** HTTP 200",
+            "description": "Admin (MFA): role, active flag, phone, languages / countries / categories for assignment (§9), alert channels.\n\n**Who may call it:** manager, md, admin + signed in with the authenticator app (mfa=true)\n\n**Expected on success:** HTTP 200",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"languages\": [\n    \"en\",\n    \"ar\"\n  ],\n  \"countries\": [\n    \"AE\",\n    \"SA\"\n  ],\n  \"alert_channels\": [\n    \"email\",\n    \"in_app\"\n  ],\n  \"is_active\": false\n}",
@@ -995,6 +995,50 @@
                 ]
               }
             },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete user",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/v1/users/{{user_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "users",
+                "{{user_id}}"
+              ]
+            },
+            "description": "Soft delete a staff account: never the MD (422 `md_protected`), never your own; a manager never deletes the admin's account. The person can no longer sign in; restore lets them back.\n\n**Who may call it:** manager, md, admin + signed in with the authenticator app (mfa=true)\n\n**Expected on success:** HTTP 200",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"QA test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
             {
               "listen": "test",
               "script": {
@@ -1125,7 +1169,7 @@
                   "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
                   "if (pm.response.code === 200) {",
                   "  const flags = pm.response.json();",
-                  "  const key = pm.environment.get(\"flag_key\") || \"price_scraping\";",
+                  "  const key = pm.environment.get(\"flag_key\") || \"ai_enabled\";",
                   "  const row = flags.find(function (f) { return f.key === key; });",
                   "  pm.environment.set(\"flag_key\", key);",
                   "  if (row) { pm.environment.set(\"flag_enabled_json\", JSON.stringify(row.enabled)); }",
@@ -1229,7 +1273,7 @@
                 "company"
               ]
             },
-            "description": "Admin / MD / manager (MFA): change details; live on new quotes within 30 seconds. A change of bank details alerts the MD and the manager. 422 `invalid_company` lists the fields that are wrong (TRN 15 digits, IBAN checksum, SWIFT, email, phone).\n\n**Who may call it:** manager, md, admin + signed in with the authenticator app (mfa=true)\n\n**Expected on success:** HTTP 200\n\n**Safe on staging:** it writes back the phone it has just read.",
+            "description": "Admin / MD / manager (MFA): change details; live on new quotes within 30 seconds. A change of bank details alerts the MD and the manager. 422 `invalid_company` lists the fields that are wrong (TRN 15 digits, IBAN checksum, SWIFT, email, phone, team mobile).\n\n**Who may call it:** manager, md, admin + signed in with the authenticator app (mfa=true)\n\n**Expected on success:** HTTP 200\n\n**Safe on staging:** it writes back the phone it has just read.",
             "body": {
               "mode": "raw",
               "raw": "{{company_patch_json}}",
@@ -1837,7 +1881,7 @@
           ]
         },
         {
-          "name": "My inbox (approvals, change requests, tasks; saves approval_id / cr_id)",
+          "name": "My inbox (approvals, change requests, tasks; saves special_approval_id / task_id)",
           "request": {
             "method": "GET",
             "header": [],
@@ -1873,6 +1917,10 @@
                   "  const mine = items.filter(function (i) { return i.deal_id === pm.environment.get(\"deal_id\"); });",
                   "  const sp = mine.find(function (i) { return i.kind === \"special_price\"; });",
                   "  if (sp) { pm.environment.set(\"special_approval_id\", sp.ref_id); }",
+                  "  // 3 Dec (WP-E8): a task a person closes with 'Mark an inbox task done'",
+                  "  const closable = [\"phone_unreached\", \"optout_review\", \"tell_buyer_decline\", \"lost_proposal\", \"final_quote_needed\"];",
+                  "  const task = mine.find(function (i) { return closable.indexOf(i.kind) >= 0; });",
+                  "  pm.environment.set(\"task_id\", task ? task.ref_id : \"\");",
                   "  items.forEach(function (i) { console.log(i.kind + \" \" + i.deal_number + \": \" + i.title + (i.overdue ? \" (OVERDUE)\" : \"\")); });",
                   "}"
                 ]
@@ -1960,6 +2008,187 @@
                   "    console.log(t.at + \" \" + (t.direction || \"\") + \" \" + (t.channel || \"\") + \" \" + t.kind + \": \" + t.summary);",
                   "  });",
                   "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete deal",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/v1/deals/{{deal_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "deals",
+                "{{deal_id}}"
+              ]
+            },
+            "description": "Soft delete a deal (manager / MD, MFA). 409 `has_order` when it has an order or a payment.\n\n**Who may call it:** manager, md + signed in with the authenticator app (mfa=true)\n\n**Expected on success:** HTTP 200",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"QA test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add line",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/v1/deals/{{deal_id}}/requirements",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "deals",
+                "{{deal_id}}",
+                "requirements"
+              ]
+            },
+            "description": "4 Dec (CRUD): staff add a product line to a deal (a product and its details). Staff may keep several products on one deal (the one-deal-per-product rule is the AI's). `product_sku` is a catalogue item code (or a website product id / reference); with `unit` \"units\" the quantity is in the item's unit.\n\n**Who may call it:** sales, manager, md, admin\n\n**Expected on success:** HTTP 201",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product_sku\": \"QA test\",\n  \"product_text\": \"QA test\",\n  \"quantity\": 50000,\n  \"unit\": \"QA test\",\n  \"application\": \"QA test\",\n  \"delivery_country\": \"AE\",\n  \"delivery_city\": \"QA test\",\n  \"needed_by\": \"2026-12-15\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", function () { pm.response.to.have.status(201); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Edit line",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/v1/deals/{{deal_id}}/requirements/{{requirement_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "deals",
+                "{{deal_id}}",
+                "requirements",
+                "{{requirement_id}}"
+              ]
+            },
+            "description": "4 Dec (CRUD; the owner's \"no such product in the catalogue\" at approval): staff correct a line, including picking its exact catalogue item when the AI only knew the website product (422 `line_not_matched` on a quote lists the candidates). Only the fields sent change.\n\n**Who may call it:** sales, manager, md, admin\n\n**Expected on success:** HTTP 200",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product_sku\": \"QA test\",\n  \"product_text\": \"QA test\",\n  \"quantity\": 50000,\n  \"unit\": \"QA test\",\n  \"application\": \"QA test\",\n  \"delivery_country\": \"AE\",\n  \"delivery_city\": \"QA test\",\n  \"needed_by\": \"2026-12-15\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete line",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/v1/deals/{{deal_id}}/requirements/{{requirement_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "deals",
+                "{{deal_id}}",
+                "requirements",
+                "{{requirement_id}}"
+              ]
+            },
+            "description": "Soft delete one product line of a deal (whoever may edit the deal).\n\n**Who may call it:** sales, manager, md, admin\n\n**Expected on success:** HTTP 200",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"QA test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });"
                 ]
               }
             }
@@ -2258,6 +2487,51 @@
           ]
         },
         {
+          "name": "Staff make the final quote (worst case, #138)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/v1/deals/{{deal_id}}/final-quote",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "deals",
+                "{{deal_id}}",
+                "final-quote"
+              ]
+            },
+            "description": "#138 (CRM-09, decided 3 Dec): the worst case only. The buyer agreed where the AI could not make the final quote (on the phone, a taken-over channel, an unverified e-mail, the AI holding or handed over): the deal's salesperson, the manager or the MD makes it with the AI's own step, at the sent quote's current offer, so the final version and Approval 2 (MFA) are the same. Only after the latest version was sent, in QUOTATION or NEGOTIATION (else 422 `stage` / `quote_not_sent`). Idempotent: a final version waiting for Approval 2 is returned, never a second one. Admin / IT: 403.\n\n**Who may call it:** sales, manager, md, admin\n\n**Expected on success:** HTTP 200\n\n**Also accepted:** 422 `quote_not_sent` until the QA quote was approved and sent; 422 `stage` once the deal is past NEGOTIATION. A second call returns the same final version.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Agreed on the phone (QA test)\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is one of 200, 422\", function () { pm.expect([200, 422]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Record: salesperson shared a personal contact",
           "request": {
             "method": "POST",
@@ -2487,6 +2761,49 @@
           ]
         },
         {
+          "name": "Mark an inbox task done",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v1/tasks/{{task_id}}/done",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "tasks",
+                "{{task_id}}",
+                "done"
+              ]
+            },
+            "description": "CRM-04: close an inbox task the salesperson dealt with (`ref_id` of the inbox item): buyer not reached, unclear stop reviewed, special-price decline told, LOST proposal dismissed, a buyer message after a sent quote checked (no final quote needed, #138). The assignee (or the colleague covering them), the manager and the MD; others 403. Idempotent: a closed task comes back unchanged. 422 `closes_itself` for a kind the CRM closes when the work is done.\n\n**Who may call it:** sales, manager, md, admin\n\n**Expected on success:** HTTP 200\n\n**Also accepted:** 422 `closes_itself` for a task the CRM closes when the work is done (pricing needed, approvals)."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"task_id\")) {",
+                  "  console.log(\"Skipped: the QA deal has no open task to close\");",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is one of 200, 422\", function () { pm.expect([200, 422]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Search contacts (by buyer_phone; saves contact_id)",
           "request": {
             "method": "GET",
@@ -2554,7 +2871,7 @@
                 "{{contact_id}}"
               ]
             },
-            "description": "§20.6 one contact (a salesperson only for contacts of their own deals).\n\n**Who may call it:** sales, manager, md, admin\n\n**Expected on success:** HTTP 200"
+            "description": "§20.6 one contact (a salesperson only for contacts of their own deals), with its company.\n\n**Who may call it:** sales, manager, md, admin\n\n**Expected on success:** HTTP 200"
           },
           "event": [
             {
@@ -2593,6 +2910,50 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"designation\": \"Purchasing Manager\",\n  \"preferred_channel\": \"whatsapp\",\n  \"language\": \"en\",\n  \"timezone\": \"Asia/Dubai\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete contact",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/v1/contacts/{{contact_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "contacts",
+                "{{contact_id}}"
+              ]
+            },
+            "description": "Soft delete a contact (manager / MD, MFA). 409 `has_deals` while they have open deals. The legal erase of a buyer's data is `POST /v1/deals/{id}/buyer/erase` (irreversible, §22).\n\n**Who may call it:** manager, md + signed in with the authenticator app (mfa=true)\n\n**Expected on success:** HTTP 200",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"QA test\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2729,6 +3090,50 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"QA Test Restaurants LLC\",\n  \"city\": \"Abu Dhabi\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete company",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/v1/companies/{{company_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "companies",
+                "{{company_id}}"
+              ]
+            },
+            "description": "Soft delete a company (manager / MD, MFA).\n\n**Who may call it:** manager, md + signed in with the authenticator app (mfa=true)\n\n**Expected on success:** HTTP 200",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"QA test\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2971,6 +3376,156 @@
           ]
         },
         {
+          "name": "Delete task",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/v1/tasks/{{task_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "tasks",
+                "{{task_id}}"
+              ]
+            },
+            "description": "Soft delete a task (manager / MD, MFA).\n\n**Who may call it:** manager, md + signed in with the authenticator app (mfa=true)\n\n**Expected on success:** HTTP 200",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"QA test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List deleted",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v1/deleted?limit=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "deleted"
+              ],
+              "query": [
+                {
+                  "key": "kind",
+                  "value": "deal",
+                  "description": "one of: deal, requirement, contact, company, product, task, user; optional",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "optional"
+                }
+              ]
+            },
+            "description": "Manager / MD: everything deleted, newest first, with who deleted it, when, why and how.\n\n**Who may call it:** manager, md\n\n**Expected on success:** HTTP 200"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deleted history",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v1/deleted/{{kind}}/{{row_id}}/history",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "deleted",
+                "{{kind}}",
+                "{{row_id}}",
+                "history"
+              ]
+            },
+            "description": "Manager / MD: every delete and restore of one item (from the audit trail).\n\n**Who may call it:** manager, md\n\n**Expected on success:** HTTP 200"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Restore",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v1/deleted/{{kind}}/{{row_id}}/restore",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "deleted",
+                "{{kind}}",
+                "{{row_id}}",
+                "restore"
+              ]
+            },
+            "description": "Manager / MD (MFA): bring a deleted item back (a product and a user are switched on again; a deal's AI is on again, its follow-ups stay paused until the salesperson resumes them).\n\n**Who may call it:** manager, md + signed in with the authenticator app (mfa=true)\n\n**Expected on success:** HTTP 200"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Closing test: move a deal to LOST (creates its own deal)",
           "request": {
             "method": "POST",
@@ -2992,7 +3547,7 @@
                 "stage"
               ]
             },
-            "description": "Move the deal to another stage (rules in §5; LOST needs a reason). `expected_version` guards against overwriting a newer change (409).\n\n**Who may call it:** sales, manager, md, admin\n\n**Expected on success:** HTTP 200",
+            "description": "Move the deal to another stage (rules in §5). A stage needs what it stands for, whoever moves it (WP-E28): QUALIFIED the product and one channel (422 `needs_qualified` with `fields`), QUOTATION a drafted quote (`needs_quote_waiting`), NEGOTIATION a quote sent to the buyer (`needs_quote_issued`), READY_TO_CLOSE the final quote approved (`needs_final_quote`); LOST needs a reason. PAYMENT and WON have their own actions (`POST /payments`, `POST /won`): here 422 `own_action`. The deal page lists the moves that will work in `next_stages`. `expected_version` guards against overwriting a newer change (409).\n\n**Who may call it:** sales, manager, md, admin\n\n**Expected on success:** HTTP 200",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"to\": \"LOST\",\n  \"expected_version\": {{closing_deal_version}},\n  \"lost_reason\": \"duplicate\",\n  \"lost_note\": \"QA test deal - closed by the tester\"\n}",
@@ -3150,7 +3705,7 @@
                 "erase"
               ]
             },
-            "description": "#124 (2 Dec): \"Delete this buyer's data\" (manager or MD, MFA). Every channel is stopped first, then the person's details and messages are removed from the CRM, automation and the AI's records (CONTACT_ANONYMISED); only the hashed stop stays, so they are never contacted again. Deals, quotes and orders keep their numbers and amounts (UAE VAT records, OPEN_QUESTIONS #132).\n\n**Who may call it:** manager, md + signed in with the authenticator app (mfa=true)\n\n**Expected on success:** HTTP 200",
+            "description": "#124 (2 Dec): \"Delete this buyer's data\" (manager or MD, MFA). Every channel is stopped first, then the person's details and messages are removed from the CRM, automation and the AI's records (CONTACT_ANONYMISED); only the hashed stop stays, so they are never contacted again. #132 (decided 3 Dec): their files go too (sent quote and summary PDFs, payment proofs; payment references and notes cleared); deals, quotes and orders keep only their numbers and amounts, with no personal data.\n\n**Who may call it:** manager, md + signed in with the authenticator app (mfa=true)\n\n**Expected on success:** HTTP 200",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"words\": \"QA test\"\n}",
@@ -3242,9 +3797,17 @@
                 "products",
                 "{{product_id}}",
                 "price-tiers"
+              ],
+              "query": [
+                {
+                  "key": "history",
+                  "value": "",
+                  "description": "optional",
+                  "disabled": true
+                }
               ]
             },
-            "description": "§20.7 price list: the quantity tiers of one product (list price and minimum per tier).\n\n**Who may call it:** sales, manager, md, admin\n\n**Expected on success:** HTTP 200"
+            "description": "§20.7 price list: the quantity tiers of one product (list price and minimum per tier). Default: the current version and any scheduled one (`status` says which); `history=true` adds superseded versions.\n\n**Who may call it:** sales, manager, md, admin\n\n**Expected on success:** HTTP 200"
           },
           "event": [
             {
@@ -4314,6 +4877,36 @@
           ]
         },
         {
+          "name": "Products without a price (manager, #126: empty before go-live)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v1/products/unpriced",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "products",
+                "unpriced"
+              ]
+            },
+            "description": "#126 (decided 3 Dec): every product must have a price. The for-sale, active catalogue items that have no current price tier or are switched off for quoting (custom-printing items are priced by hand by design and not listed). Manager / MD; a quote that meets one also warns them.\n\n**Who may call it:** manager, md\n\n**Expected on success:** HTTP 200"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Get product",
           "request": {
             "method": "GET",
@@ -4395,6 +4988,50 @@
                 ]
               }
             },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete product",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/v1/products/{{product_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "products",
+                "{{product_id}}"
+              ]
+            },
+            "description": "Soft delete a catalogue item (manager / MD, MFA): switched off for the AI and quoting too.\n\n**Who may call it:** manager, md + signed in with the authenticator app (mfa=true)\n\n**Expected on success:** HTTP 200",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"QA test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
             {
               "listen": "test",
               "script": {
@@ -4855,7 +5492,7 @@
                 "outdated"
               ]
             },
-            "description": "D64 (#100): after a price-list change, every sent quotation (deal still waiting for the buyer) whose catalogue price is now different, with the lines that changed.\n\n**Who may call it:** manager, md\n\n**Expected on success:** HTTP 200"
+            "description": "D64 (#100): every sent quotation (deal still waiting for the buyer) whose catalogue price is now different, with the lines that changed. Since 3 Dec (#131) a price change expires the list-price ones at once and drafts their re-quotes, so this list mostly shows the negotiated ones (`negotiated`: they keep their own 7 days, #130) and prices scheduled to start later.\n\n**Who may call it:** manager, md\n\n**Expected on success:** HTTP 200"
           },
           "event": [
             {
@@ -4891,7 +5528,7 @@
                 "reprice"
               ]
             },
-            "description": "D64: one click re-prices them all at today's prices; the click is the approval (MFA), so each buyer gets the updated quotation with its own follow-ups. A deal that cannot be re-priced is skipped with the reason (its salesperson handles it).\n\n**Who may call it:** manager, md + signed in with the authenticator app (mfa=true)\n\n**Expected on success:** HTTP 200",
+            "description": "D64 / #131 (3 Dec): one click and every buyer gets the updated quotation now: each outdated list-price quotation is re-priced at today's prices (a rise like a drop) and the re-quotes a price change drafted are approved; the click is the approval (MFA). Never a negotiated quote (#130) and never another item; a deal that cannot be re-priced is skipped with the reason (its salesperson handles it).\n\n**Who may call it:** manager, md + signed in with the authenticator app (mfa=true)\n\n**Expected on success:** HTTP 200",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"deal_ids\": [\n    \"{{deal_id}}\"\n  ]\n}",
@@ -4975,6 +5612,37 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 201\", function () { pm.response.to.have.status(201); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Open the PDF sent to the buyer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v1/quote-versions/{{version_id}}/pdf",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "quote-versions",
+                "{{version_id}}",
+                "pdf"
+              ]
+            },
+            "description": "CRM-16: the exact PDF the buyer received for this version (the stored file, never a re-render), for staff who may see the deal. 404 `not_found` while the version has no PDF (not approved and sent yet); 503 `unavailable` when the file store cannot be read back.\n\n**Who may call it:** sales, manager, md, admin\n\n**Expected on success:** HTTP 200\n\n**Also accepted:** 404 until the QA quote was approved and sent: the PDF is made when it is sent."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is one of 200, 404\", function () { pm.expect([200, 404]).to.include(pm.response.code); });"
                 ]
               }
             }
@@ -5197,7 +5865,7 @@
                 "resolve"
               ]
             },
-            "description": "Close the change request as done (a revised quote was sent or the answer given).\n\n**Who may call it:** sales, manager, md, admin\n\n**Expected on success:** HTTP 200",
+            "description": "Close the change request as done: §13.4 \"Resolved (new version sent)\", so `version_id` is a version approved and sent after the request (422 `no_new_version` otherwise). Approving the revision made with \"Revise quote\" resolves the card by itself; a request answered without a new quote is declined.\n\n**Who may call it:** sales, manager, md, admin\n\n**Expected on success:** HTTP 200",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"version_id\": \"{{version_id}}\"\n}",
@@ -5362,7 +6030,7 @@
                 "won"
               ]
             },
-            "description": "§15.2: WON (mandatory) with an optional expected re-order date; the order record is created.\n\n**Who may call it:** sales, manager, md + signed in with the authenticator app (mfa=true)\n\n**Expected on success:** HTTP 201\n\n**Also accepted:** 422 until the deal is in PAYMENT: the buyer agrees in the chat, the AI drafts the final quote, Approval 2 (READY_TO_CLOSE), then the advance is recorded (PAYMENT). Only the AI drafts a final quote today (OPEN_QUESTIONS #138).",
+            "description": "§15.2: WON (mandatory) with an optional expected re-order date; the order record is created.\n\n**Who may call it:** sales, manager, md + signed in with the authenticator app (mfa=true)\n\n**Expected on success:** HTTP 201\n\n**Also accepted:** 422 until the deal is in PAYMENT: the buyer agrees in the chat, the AI drafts the final quote, Approval 2 (READY_TO_CLOSE), then the advance is recorded (PAYMENT). When the AI could not draft it, the staff use 'Staff make the final quote' (#138).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"expected_reorder_date\": \"2027-02-15\"\n}",

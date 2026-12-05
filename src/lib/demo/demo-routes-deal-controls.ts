@@ -1,4 +1,5 @@
 /** The sample backend's answers for the 1 Dec deal controls (CRM_API.md): manual deals, channels, follow-ups, erase, outdated quotes. */
+import { sampleNextStages } from "@/config/stages";
 import { DEMO_STAFF, demoId } from "./demo-data";
 import { type DealDetail, changeDeal, currentUser, dealById, getState, json, nowIso, problem } from "./demo-store";
 import { type Handler, withDeal } from "./demo-routes";
@@ -42,7 +43,7 @@ function createManualDeal(body: Record<string, unknown>) {
       delivery_country: textOf(body.delivery_country), delivery_city: textOf(body.delivery_city), needed_by: null,
     }],
     missing_fields: body.quantity ? [] : ["quantity"], lost_reason: null, lost_note: null, ai_summary: null, ai_summary_at: null, personal_contact_shared_at: null,
-    followups_paused_at: null, auto_refresh_quote: false, taken_over_channels: [], open_request: null, qualification: textOf(body.product_sku) ? "full" : "basic",
+    next_stages: sampleNextStages("QUALIFIED"), followups_paused_at: null, auto_refresh_quote: false, taken_over_channels: [], open_request: null, qualification: textOf(body.product_sku) ? "full" : "basic",
   };
   deals.unshift(deal);
   quotes[id] = [];

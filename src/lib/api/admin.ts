@@ -102,6 +102,13 @@ export function currentTemplates(versions: Template[]) {
   });
 }
 
+export type NewChannelAccount = Schemas["ChannelAccountIn"];
+
+/** WP-E7 (admin, MFA): a WhatsApp number, the sales e-mail address or the Telegram bot on a fresh install. */
+export function addChannelAccount(account: NewChannelAccount) {
+  return runAction(async () => unwrap(await api.POST("/v1/admin/channel-accounts", { body: account })), `${account.display_name} added`, ["channels"]);
+}
+
 export function editChannelAccount(id: string, patch: ChannelPatch) {
   return runAction(async () => unwrap(await api.PATCH("/v1/admin/channel-accounts/{account_id}", { params: { path: { account_id: id } }, body: patch })), "Number saved", ["channels"]);
 }

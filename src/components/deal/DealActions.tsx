@@ -84,7 +84,8 @@ function WonForm({ deal, onClose }: { deal: DealDetail; onClose: () => void }) {
   const [shownQuoteId, setShownQuoteId] = useState<string | null>(null);
   const [order, setOrder] = useState<{ number: string; final_quote_version_id: string } | null>(null);
   const { data: finalQuote } = useQuoteVersion(order?.final_quote_version_id ?? null);
-  const currentQuote = quotes?.[0];
+  // CRM-02: the list may come without lines, so the quote shown is loaded on its own.
+  const { data: currentQuote } = useQuoteVersion(quotes?.[0]?.id ?? null);
 
   if (order) {
     return (
@@ -114,7 +115,7 @@ function WonForm({ deal, onClose }: { deal: DealDetail; onClose: () => void }) {
         });
       }}
     >
-      {currentQuote ? <QuoteValues quote={currentQuote} /> : <p className="text-sm text-neutral-500">{quotes ? "This deal has no quote." : "Loading the quote…"}</p>}
+      {currentQuote ? <QuoteValues quote={currentQuote} /> : <p className="text-sm text-neutral-500">{quotes && !quotes.length ? "This deal has no quote." : "Loading the quote…"}</p>}
       <DateInput label="Expected re-order (optional)" value={reorderDate} onChange={(event) => setReorderDate(event.target.value)} />
     </FormCard>
   );
@@ -149,7 +150,11 @@ export function StageActions({ deal }: { deal: DealDetail }) {
   const [text, setText] = useState("");
   const { data: quotes } = useQuotes(deal.id);
   // Once the customer accepted the newest quote, the next step is Ready to close, never Negotiation.
-  const nextStage = nextStageOf(deal.stage, isAcceptedQuote(quotes?.[0]));
+  // WP-E28 (4 Dec): the deal lists the moves that will work (next_stages); an answer without it falls back to the
+  // usual next stage.
+  const allowed = Array.isArray(deal.next_stages) ? deal.next_stages : null;
+  const nextStage = allowed ? (allowed.find((stage) => stage !== "LOST") ?? null) : nextStageOf(deal.stage, isAcceptedQuote(quotes?.[0]));
+  const canMarkLost = !allowed || allowed.includes("LOST");
 
   const close = () => {
     setMode("IDLE");
@@ -215,9 +220,11 @@ export function StageActions({ deal }: { deal: DealDetail }) {
           Special price
         </Button>
       )}
-      <Button variant="secondary" onClick={() => setMode("LOST")}>
-        Mark lost
-      </Button>
+      {canMarkLost && (
+        <Button variant="secondary" onClick={() => setMode("LOST")}>
+          Mark lost
+        </Button>
+      )}
       {canMove && (
         <Button
           onClick={() => {

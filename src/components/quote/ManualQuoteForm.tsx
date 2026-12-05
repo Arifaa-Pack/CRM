@@ -17,8 +17,9 @@ let lineKey = 0;
 const emptyLine = (description = "", quantity = ""): LineDraft => ({ key: ++lineKey, description, quantity, unitPrice: "", unit: "pcs" });
 
 /** D8: a custom, printed or unpriced item priced by hand by the salesperson, then approved as usual. */
-export function ManualQuoteForm({ dealId, currency, firstLine, onClose }: { dealId: string; currency: string; firstLine?: { description: string; quantity: string }; onClose: () => void }) {
-  const [lines, setLines] = useState<LineDraft[]>(() => [emptyLine(firstLine?.description, firstLine?.quantity)]);
+export function ManualQuoteForm({ dealId, currency, initialLines = [], onClose }: { dealId: string; currency: string; initialLines?: { description: string; quantity: string }[]; onClose: () => void }) {
+  // One row per product line of the deal (4 Dec), or one empty row.
+  const [lines, setLines] = useState<LineDraft[]>(() => (initialLines.length ? initialLines.map((line) => emptyLine(line.description, line.quantity)) : [emptyLine()]));
   const [deliveryTime, setDeliveryTime] = useState("");
   const [buyerNote, setBuyerNote] = useState("");
   const [isSaving, setIsSaving] = useState(false);

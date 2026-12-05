@@ -126,9 +126,12 @@ function EmailCodeNotice() {
   const { user } = useSession();
   // Wait for the signed-in person, so a reload's token renewal has finished first.
   if (!user || hasMfaSession()) return null;
+  // CRM-12: on smaller screens a compact version, never hidden.
   return (
-    <Link href="/account" className="press hidden h-11 items-center gap-2 rounded-full bg-black px-4 text-xs font-medium text-white shadow-sm lg:flex" title="Set up or use the authenticator app">
-      <ShieldAlert className="size-4" /> Signed in with an email code: approvals need the authenticator app
+    <Link href="/account" className="press flex h-11 shrink-0 items-center gap-2 rounded-full bg-black px-3 text-xs font-medium text-white shadow-sm lg:px-4" title="Signed in with an email code: approvals need the authenticator app">
+      <ShieldAlert className="size-4 shrink-0" />
+      <span className="lg:hidden">Email code: no approvals</span>
+      <span className="hidden lg:inline">Signed in with an email code: approvals need the authenticator app</span>
     </Link>
   );
 }

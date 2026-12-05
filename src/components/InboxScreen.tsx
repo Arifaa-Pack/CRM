@@ -5,7 +5,9 @@ import { useState } from "react";
 import { useInbox } from "@/lib/api/crm";
 import { humanize } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
+import { TASK_LABEL, isClosableTask } from "@/lib/api/tasks";
 import { EmptyRow, InboxRow } from "@/components/lists";
+import { TaskActions } from "@/components/TaskActions";
 import { ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
 
 const ALL = "all";
@@ -24,7 +26,7 @@ export function InboxScreen() {
   // Each tab says how many items it holds: "All (4)", "Approvals (2)".
   const countOf = (id: string) => inbox.filter((item) => item.kind === id).length;
   const plural = (text: string) => (text.endsWith("s") ? text : `${text}s`);
-  const tabs = [{ id: ALL, label: `All (${inbox.length})` }, ...kinds.map((id) => ({ id, label: `${plural(humanize(id))} (${countOf(id)})` }))];
+  const tabs = [{ id: ALL, label: `All (${inbox.length})` }, ...kinds.map((id) => ({ id, label: `${TASK_LABEL[id] ?? plural(humanize(id))} (${countOf(id)})` }))];
   const items = inbox
     .filter((item) => kind === ALL || item.kind === kind)
     .sort((a, b) => Number(b.overdue) - Number(a.overdue) || (a.due_at ?? "~").localeCompare(b.due_at ?? "~"));
@@ -40,7 +42,7 @@ export function InboxScreen() {
         <ul key={kind} className="space-y-2">
           <AnimatePresence initial={false}>
             {items.map((item) => (
-              <InboxRow key={`${item.kind}-${item.ref_id}`} item={item} now={now} showKind={kind === ALL} />
+              <InboxRow key={`${item.kind}-${item.ref_id}`} item={item} now={now} showKind={kind === ALL} footer={isClosableTask(item.kind) ? <TaskActions taskId={item.ref_id} /> : undefined} />
             ))}
           </AnimatePresence>
         </ul>
