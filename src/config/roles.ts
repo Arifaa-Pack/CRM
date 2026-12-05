@@ -78,7 +78,7 @@ const PERMISSIONS: Record<Permission, Role[]> = {
   SEE_FX: ["manager", "md"],
   DECIDE_MATERIAL_PRICES: ["manager", "md"],
   // CRM_API.md "Who: admin, md" for add, edit, reset-mfa and unlock (/v1/users).
-  MANAGE_USERS: ["admin", "md"],
+  MANAGE_USERS: ["admin", "manager", "md"], // 4 Dec: the manager manages users (not the admin's or MD's account)
   EDIT_CHANNELS: ["admin"],
   SET_KILL_SWITCH: ["admin", "md"],
   // 18 Nov (§12, §5.1–5.3).
@@ -88,7 +88,7 @@ const PERMISSIONS: Record<Permission, Role[]> = {
   EDIT_TEXTS: ["manager", "md"],
   EDIT_TEMPLATES: ["manager", "md", "admin"],
   // 2 Dec (CRM_API.md "1 Dec decisions"): a deal entered by hand; take over or hand back the AI per channel; follow-ups.
-  CREATE_DEALS: ["sales", "manager", "md", "admin"],
+  CREATE_DEALS: ["sales", "manager", "md"], // the backend refuses Admin / IT on deals (403)
   TAKE_OVER_CHANNELS: ["sales", "manager", "md", "admin"],
   PAUSE_FOLLOWUPS: ["sales", "manager", "md", "admin"],
   // "Keep refreshing this quote", declining a special price and deleting a buyer's data: manager or MD (the last two with MFA).

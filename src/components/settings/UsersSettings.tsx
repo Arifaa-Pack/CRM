@@ -9,7 +9,8 @@ import { type Column, DataTable } from "@/components/DataTable";
 import { FormCard, Select, TextInput } from "@/components/forms";
 import { Button, ErrorState, LoadingState } from "@/components/ui";
 
-const ROLE_OPTIONS = (Object.keys(ROLE_LABEL) as Role[]).map((role) => ({ value: role, label: ROLE_LABEL[role] }));
+// Backend 4 Dec (Bug_Fix_1): exactly one MD, never given or removed by an edit (422 md_exists / md_protected)
+const ROLE_OPTIONS = (Object.keys(ROLE_LABEL) as Role[]).filter((role) => role !== "md").map((role) => ({ value: role, label: ROLE_LABEL[role] }));
 const PHONE_PATTERN = /^\+[1-9][0-9]{6,14}$/;
 type AlertChannel = NonNullable<StaffPatch["alert_channels"]>[number];
 const ALERT_CHANNELS: { value: AlertChannel; label: string }[] = [
@@ -84,6 +85,7 @@ function UserEditor({ account, staff, canManage, onClose }: { account: StaffAcco
   const [categories, setCategories] = useState(joinList(account.category_codes));
   const [alertChannels, setAlertChannels] = useState<string[]>(account.alert_channels ?? []);
   const [isAway, setIsAway] = useState(account.is_away);
+  const isMd = account.role === "md"; // the MD's role and active flag are never edited
   const [backupId, setBackupId] = useState(account.backup_user_id ?? "");
   const backups = staff.filter((member) => member.id !== account.id && member.is_active);
   const countriesValid = toList(countries, true).every((code) => /^[A-Z]{2}$/.test(code));
@@ -93,9 +95,8 @@ function UserEditor({ account, staff, canManage, onClose }: { account: StaffAcco
     if (canManage) {
       const saved = await editStaff(account.id, {
         full_name: fullName.trim(),
-        role: role as NewStaff["role"],
+        ...(isMd ? {} : { role: role as NewStaff["role"], is_active: isActive }),
         phone_e164: phone || null,
-        is_active: isActive,
         languages: toList(languages),
         countries: toList(countries, true),
         category_codes: toList(categories),
@@ -113,7 +114,7 @@ function UserEditor({ account, staff, canManage, onClose }: { account: StaffAcco
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <TextInput label="Name" value={fullName} onChange={(event) => setFullName(event.target.value)} maxLength={200} />
-            <Select label="Role" value={role} onChange={(event) => setRole(event.target.value)} options={ROLE_OPTIONS} />
+            <Select label="Role" value={role} onChange={(event) => setRole(event.target.value)} options={isMd ? [{ value: "md", label: ROLE_LABEL.md }] : ROLE_OPTIONS} />
             <TextInput label="Phone" value={phone} onChange={(event) => setPhone(event.target.value.trim())} />
             <TextInput label="Languages (e.g. en, ar, hi)" value={languages} onChange={(event) => setLanguages(event.target.value)} />
             <TextInput label="Countries (2 letters, e.g. AE, IN)" value={countries} onChange={(event) => setCountries(event.target.value)} />
