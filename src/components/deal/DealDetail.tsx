@@ -87,6 +87,9 @@ export function DealDetail({ id }: { id: string }) {
   const { contact } = deal;
   const title = contact.full_name ?? deal.number;
   const firstRequirement = deal.requirements[0];
+  // 4 Dec (Bug_Fix_1): a deal can hold several product lines; the header and cards no longer show only line 1
+  const moreLines = deal.requirements.length - 1;
+  const productLabel = firstRequirement?.product_text ? `${firstRequirement.product_text}${moreLines > 0 ? ` + ${moreLines} more` : ""}` : null;
   const isOverdue = now !== null && deal.next_action_at !== null && new Date(deal.next_action_at).getTime() < now;
 
   return (
@@ -107,7 +110,7 @@ export function DealDetail({ id }: { id: string }) {
               {deal.qualification === "basic" && !["WON", "LOST"].includes(deal.stage) && <span className="rounded-full border border-black px-2.5 py-1 text-[10px] font-semibold">Pricing needed</span>}
               {deal.taken_over_by && <span className="rounded-full bg-black px-2.5 py-1 text-[10px] font-semibold text-white">Taken over by {nameOf(deal.taken_over_by)}</span>}
             </div>
-            <p className="mt-1 text-sm text-neutral-500">{[deal.number, firstRequirement?.product_text].filter(Boolean).join(" · ")}</p>
+            <p className="mt-1 text-sm text-neutral-500">{[deal.number, productLabel].filter(Boolean).join(" · ")}</p>
           </div>
         </div>
         <StageActions deal={deal} />
@@ -132,7 +135,7 @@ export function DealDetail({ id }: { id: string }) {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard index={3} icon={Clock} label={isOverdue ? "Overdue" : "Next action"} value={deal.next_action_at && now !== null ? formatRelative(deal.next_action_at, now) : "—"} />
-        <StatCard index={4} icon={Package} label="Quantity" value={firstRequirement?.quantity ? formatCount(firstRequirement.quantity) : "—"} />
+        <StatCard index={4} icon={Package} label="Quantity" value={moreLines > 0 ? `${deal.requirements.length} lines` : firstRequirement?.quantity ? formatCount(firstRequirement.quantity) : "—"} />
         <StatCard index={5} icon={CalendarDays} label="Needed by" value={firstRequirement?.needed_by ? formatDate(firstRequirement.needed_by) : "—"} />
         <StatCard index={6} icon={UserRound} label="Salesperson" value={<OwnerValue deal={deal} />} />
       </div>
