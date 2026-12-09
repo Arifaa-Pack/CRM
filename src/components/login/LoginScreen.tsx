@@ -4,6 +4,7 @@
  * Sign-in (CRM_API.md §3): email and password, then a code from the authenticator app or by email.
  * Also covers a forgotten password and the forced change of a new user's one-time password.
  */
+import { Eye, EyeOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, type InputHTMLAttributes, type ReactNode, useLayoutEffect, useState } from "react";
 import { ApiError, setAccessToken } from "@/lib/api/client";
@@ -48,6 +49,22 @@ function Field({ label, ...props }: { label: string } & InputHTMLAttributes<HTML
     <label className="block">
       <span className="mb-1.5 block px-1 text-xs text-neutral-500">{label}</span>
       <input required className={INPUT} {...props} />
+    </label>
+  );
+}
+
+/** A password box with an eye button to show or hide what was typed. */
+function PasswordField({ label, ...props }: { label: string } & InputHTMLAttributes<HTMLInputElement>) {
+  const [isShown, setIsShown] = useState(false);
+  return (
+    <label className="block">
+      <span className="mb-1.5 block px-1 text-xs text-neutral-500">{label}</span>
+      <span className="relative block">
+        <input required className={`${INPUT} pr-12`} {...props} type={isShown ? "text" : "password"} />
+        <button type="button" onClick={() => setIsShown((shown) => !shown)} aria-label={isShown ? "Hide password" : "Show password"} className="press absolute inset-y-1 right-1 grid w-9 place-items-center rounded-full text-neutral-500 hover:bg-black/5 hover:text-black">
+          {isShown ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+        </button>
+      </span>
     </label>
   );
 }
@@ -109,7 +126,7 @@ export function LoginScreen() {
   };
 
   const signedIn = (tokens: Tokens) => {
-    setAccessToken(tokens.access_token, tokens.mfa, tokens.expires_in);
+    setAccessToken(tokens.access_token, tokens.mfa, tokens.expires_in, tokens.totp_enrolled);
     if (tokens.must_change_password) goTo({ name: "NEW_PASSWORD" });
     else openCrm();
   };
@@ -144,7 +161,7 @@ export function LoginScreen() {
 
   const codeField = <Field label="6-digit code" autoFocus value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} inputMode="numeric" autoComplete="one-time-code" minLength={6} maxLength={6} />;
   const newPasswordField = (
-    <Field label={`New password (at least ${MIN_PASSWORD_LENGTH} characters)`} type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} />
+    <PasswordField label={`New password (at least ${MIN_PASSWORD_LENGTH} characters)`} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} />
   );
 
   return (
@@ -157,7 +174,7 @@ export function LoginScreen() {
         {step.name === "SIGN_IN" && (
           <form onSubmit={handleSignIn} className="mt-8 space-y-4">
             <Field label="Work email" type="email" autoFocus value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" />
-            <Field label="Password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" />
+            <PasswordField label="Password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" />
             {message && <p className="text-sm font-medium">{message}</p>}
             <SubmitButton isBusy={isBusy}>Continue</SubmitButton>
             <button type="button" onClick={() => goTo({ name: "FORGOT" })} className={`${LINK} mx-auto block`}>
@@ -180,7 +197,7 @@ export function LoginScreen() {
               </button>
             )}
             {/* Email sign-in gives mfa false (CRM_API.md §3): approvals need the app. */}
-            <p className="text-center text-xs text-neutral-400">
+            <p className="text-center text-sm font-medium text-black">
               {step.challenge.methods.includes("totp") ? "An emailed code can’t approve quotes" : "Set up the authenticator app after signing in to approve quotes"}
             </p>
             {message && <p className="text-sm font-medium">{message}</p>}
@@ -193,7 +210,7 @@ export function LoginScreen() {
         {step.name === "CODE" && (
           <form onSubmit={handleCode(step.challenge, step.method)} className="mt-8 space-y-4">
             <p className="text-center text-sm text-neutral-500">{step.method === "totp" ? "Enter the code from your authenticator app." : "Enter the code from your email."}</p>
-            {step.method === "email" && <p className="text-center text-xs text-neutral-400">An emailed code can’t approve quotes</p>}
+            {step.method === "email" && <p className="text-center text-sm font-medium text-black">An emailed code can’t approve quotes</p>}
             {codeField}
             {message && <p className="text-sm font-medium">{message}</p>}
             <SubmitButton isBusy={isBusy}>Log in</SubmitButton>

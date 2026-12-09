@@ -21,12 +21,16 @@ const phoneOf = (contact: Contact) => contact.phone_e164 ?? contact.whatsapp_e16
 // phone_status is the backend's check of the number: only a problem is worth showing ("valid" and "unknown" are not).
 const phoneProblem = (contact: Contact) => (contact.phone_status && !["valid", "unknown"].includes(contact.phone_status) ? `${humanize(contact.phone_status)} number` : null);
 const locationOf = (company: Company) => [company.city, company.country_code && countryName(company.country_code)].filter(Boolean).join(", ");
+// Typed text matches the city, the country name ("India") or the 2-letter code ("AE").
+const isInLocation = (company: Company, needle: string) => locationOf(company).toLowerCase().includes(needle) || company.country_code?.toLowerCase() === needle;
 
 /** One contact as a card on a phone, instead of a table that scrolls sideways. */
 function ContactCard({ contact }: { contact: Contact }) {
   return (
     <>
-      <p className="font-medium">{contact.full_name ?? "—"}</p>
+      <p className="truncate font-medium" title={contact.full_name ?? undefined}>
+        {contact.full_name ?? "—"}
+      </p>
       {(contact.designation || contact.company) && <p className="text-xs text-neutral-500">{[contact.designation, contact.company?.name].filter(Boolean).join(" · ")}</p>}
       <p className="mt-2 text-sm">{[phoneOf(contact), phoneProblem(contact)].filter(Boolean).join(" · ")}</p>
       {contact.email && <p className="truncate text-sm text-neutral-600">{contact.email}</p>}
@@ -58,6 +62,12 @@ export function ContactsScreen() {
   }, [openId, isAddingCompany]);
   const contacts = useContacts(tab === "contacts" ? query : null);
   const companies = useCompanies(tab === "companies" ? query : null);
+  // The backend searches company names only, so a city or country is matched here, in the full list.
+  const allCompanies = useCompanies(tab === "companies" && query ? "" : null);
+  const companyRows = !query
+    ? companies.data
+    : companies.data &&
+      allCompanies.data && [...companies.data, ...allCompanies.data.filter((company) => !companies.data!.some((match) => match.id === company.id) && isInLocation(company, query.toLowerCase()))];
 
   const switchTab = (next: Tab) => {
     setTab(next);
@@ -83,16 +93,16 @@ export function ContactsScreen() {
   const active = tab === "contacts" ? contacts : companies;
   // An opened row is loaded on its own (GET /v1/contacts/{id}), so the form shows the contact as it is now.
   const openContact = useContact(tab === "contacts" ? openId : null);
-  const openCompany = companies.data?.find((company) => company.id === openId);
+  const openCompany = companyRows?.find((company) => company.id === openId);
 
   return (
     <>
-      <PageHeader title="Contacts">
+      <PageHeader title="Contacts" subtitle={tab === "contacts" ? "A contact is added with its first deal" : undefined}>
         <SegmentedControl options={TABS} value={tab} onChange={switchTab} label="Records" />
       </PageHeader>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <SearchBox value={search} onChange={setSearch} placeholder={tab === "contacts" ? "Search name, email or phone" : "Search companies"} />
+        <SearchBox value={search} onChange={setSearch} placeholder={tab === "contacts" ? "Search name, email or phone" : "Search company, city or country"} />
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {tab === "companies" && (
             <Button
@@ -138,8 +148,8 @@ export function ContactsScreen() {
         ) : (
           <LoadingState />
         )
-      ) : companies.data ? (
-        <DataTable rows={companies.data} columns={companyColumns} rowKey={(company) => company.id} activeKey={openId} onRowClick={(company) => (setOpenId(company.id), setIsAddingCompany(false))} emptyText="No companies found" mobileCard={(company) => <CompanyCard company={company} />} />
+      ) : companyRows ? (
+        <DataTable rows={companyRows} columns={companyColumns} rowKey={(company) => company.id} activeKey={openId} onRowClick={(company) => (setOpenId(company.id), setIsAddingCompany(false))} emptyText="No companies found" mobileCard={(company) => <CompanyCard company={company} />} />
       ) : (
         <LoadingState />
       )}

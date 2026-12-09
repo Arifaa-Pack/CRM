@@ -60,7 +60,7 @@ function PriceListPanel({ canImport, onClose }: { canImport: boolean; onClose: (
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-medium tracking-tight">Price list</h2>
-          <p className="text-xs text-neutral-500">Columns: sku, min_qty, max_qty, list_price, min_price, currency. Every row is checked first: one error saves nothing.</p>
+          <p className="text-xs text-neutral-500">Keep these column headings in the Excel file: sku, min_qty, max_qty, list_price, min_price, currency. Every row is checked first: if one row has an error, nothing is saved.</p>
         </div>
         <button onClick={onClose} className="press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover:bg-black/5 hover:text-black">
           Close

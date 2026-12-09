@@ -24,26 +24,40 @@ function greetingFor(now: number): string {
 }
 
 /** The three numbers worth a glance, in one compact strip (each one is shown nowhere else on the page). */
-function SummaryStrip({ stats }: { stats: { icon: LucideIcon; label: string; value: number }[] }) {
+function SummaryStrip({ stats }: { stats: { icon: LucideIcon; label: string; value: number; href?: string }[] }) {
   return (
     <section className="animate-enter panel grid grid-cols-3 divide-x divide-dashed divide-neutral-200 px-2 py-3 sm:px-4" style={enterDelay(1)}>
-      {stats.map(({ icon: Icon, label, value }) => (
-        <div key={label} className="flex min-w-0 items-center gap-3 px-3 sm:px-5">
-          <Icon className="hidden size-4 shrink-0 text-neutral-500 sm:block" />
-          <div className="min-w-0">
-            <p className="truncate text-xs text-neutral-500">{label}</p>
-            <p className="text-xl font-semibold tracking-tight tabular-nums">
-              <AnimatedNumber value={value} />
-            </p>
+      {stats.map(({ icon: Icon, label, value, href }) => {
+        const content = (
+          <>
+            <Icon className="hidden size-4 shrink-0 text-neutral-500 sm:block" />
+            <div className="min-w-0">
+              <p className="text-xs leading-tight text-neutral-500">{label}</p>
+              <p className="text-xl font-semibold tracking-tight tabular-nums">
+                <AnimatedNumber value={value} />
+              </p>
+            </div>
+          </>
+        );
+        const className = "flex min-w-0 items-end gap-3 px-3 sm:px-5";
+        return href ? (
+          <Link key={label} href={href} className={`${className} press rounded-2xl py-1 hover:bg-black/5`}>
+            {content}
+          </Link>
+        ) : (
+          <div key={label} className={className}>
+            {content}
           </div>
-        </div>
-      ))}
+        );
+      })}
     </section>
   );
 }
 
 /** Approvals, change requests, below-minimum alerts and buyer messages waiting for this person (§20.2). */
-function InboxPanel({ items, now }: { items: InboxItem[]; now: number }) {
+function InboxPanel({ items: unsorted, now }: { items: InboxItem[]; now: number }) {
+  // The same order as the Inbox page: overdue first, then by due time, so the first six are the most urgent.
+  const items = [...unsorted].sort((a, b) => Number(b.overdue) - Number(a.overdue) || (a.due_at ?? "~").localeCompare(b.due_at ?? "~"));
   return (
     <Panel title="Waiting for you" count={items.length} index={4}>
       <ul className="space-y-2 px-4 pb-4">
@@ -111,8 +125,9 @@ export function TodayDashboard() {
 
       <SummaryStrip
         stats={[
-          { icon: AlarmClock, label: "Overdue", value: inbox.filter((item) => item.overdue).length },
-          { icon: CalendarClock, label: "Due today", value: followUps.today.length },
+          // Named by where they come from: the Inbox's overdue items, and today's follow-ups listed below.
+          { icon: AlarmClock, label: "Overdue in inbox", value: inbox.filter((item) => item.overdue).length, href: "/inbox" },
+          { icon: CalendarClock, label: "Follow-ups today", value: followUps.today.length },
           { icon: BotOff, label: "AI paused", value: openDeals.filter((deal) => !deal.ai_enabled).length },
         ]}
       />

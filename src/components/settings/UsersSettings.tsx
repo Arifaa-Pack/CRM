@@ -4,7 +4,8 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { ROLE_LABEL, type Role, can } from "@/config/roles";
 import { DeleteRecord } from "@/components/DeleteRecord";
-import { countryName, languageName } from "@/lib/format";
+import { countryName, humanize, languageName } from "@/lib/format";
+import { useProducts } from "@/lib/api/catalogue";
 import { type NewStaff, type StaffAccount, type StaffPatch, createStaff, editStaff, resetStaffMfa, setAvailability, unlockStaff, useStaffAccounts } from "@/lib/api/admin";
 import { type Column, DataTable } from "@/components/DataTable";
 import { FormCard, Select, TextInput } from "@/components/forms";
@@ -94,7 +95,11 @@ function UserEditor({ account, staff, canManage, selfId, onClose }: { account: S
   const [isActive, setIsActive] = useState(account.is_active);
   const [languages, setLanguages] = useState(joinList(account.languages));
   const [countries, setCountries] = useState(joinList(account.countries));
-  const [categories, setCategories] = useState(joinList(account.category_codes));
+  const [categories, setCategories] = useState<string[]>(account.category_codes ?? []);
+  // The catalogue's categories to pick from (plus any already set that no product uses now).
+  const { data: products } = useProducts();
+  const categoryOptions = [...new Set([...(products ?? []).map((product) => product.category_code), ...categories])].sort();
+  const toggleCategory = (code: string) => setCategories((current) => (current.includes(code) ? current.filter((item) => item !== code) : [...current, code]));
   const [alertChannels, setAlertChannels] = useState<string[]>(account.alert_channels ?? []);
   const [isAway, setIsAway] = useState(account.is_away);
   const isMd = account.role === "md"; // the MD's role and active flag are never edited
@@ -114,7 +119,7 @@ function UserEditor({ account, staff, canManage, selfId, onClose }: { account: S
         phone_e164: phone || null,
         languages: toList(languages),
         countries: toList(countries, true),
-        category_codes: toList(categories),
+        category_codes: categories,
         alert_channels: alertChannels as AlertChannel[],
       });
       if (!saved) return;
@@ -137,7 +142,17 @@ function UserEditor({ account, staff, canManage, selfId, onClose }: { account: S
             <TextInput label="Phone" value={phone} onChange={(event) => setPhone(event.target.value.trim())} />
             <TextInput label="Languages (e.g. en, ar, hi)" value={languages} onChange={(event) => setLanguages(event.target.value)} />
             <TextInput label="Countries (2 letters, e.g. AE, IN)" value={countries} onChange={(event) => setCountries(event.target.value)} />
-            <TextInput label="Product categories (codes)" placeholder="foil_containers, sauce_cups" value={categories} onChange={(event) => setCategories(event.target.value)} />
+          </div>
+          <div>
+            <p className="mb-1.5 px-1 text-xs text-neutral-500">Product categories</p>
+            <div className="flex flex-wrap gap-2">
+              {categoryOptions.map((code) => (
+                <button key={code} type="button" aria-pressed={categories.includes(code)} onClick={() => toggleCategory(code)} className={`press h-8 rounded-full px-3 text-xs shadow-sm transition-colors ${categories.includes(code) ? "bg-black font-medium text-white" : "glass text-neutral-600 hover:bg-white"}`}>
+                  {humanize(code)}
+                </button>
+              ))}
+              {categoryOptions.length === 0 && <p className="px-1 text-xs text-neutral-500">No product categories yet</p>}
+            </div>
           </div>
           <div>
             <p className="mb-1.5 px-1 text-xs text-neutral-500">Alerts by</p>

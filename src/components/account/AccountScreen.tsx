@@ -4,6 +4,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import { changeMyPassword, confirmAuthenticator, setAvailability, startAuthenticatorSetup, useStaffAccounts } from "@/lib/api/admin";
 import { MIN_PASSWORD_LENGTH } from "@/lib/api/auth";
+import { hasAuthenticator } from "@/lib/api/client";
 import { useSession } from "@/store/session";
 import { ROLE_LABEL, can } from "@/config/roles";
 import { FormCard, Select, TextInput } from "@/components/forms";
@@ -23,6 +24,7 @@ function PasswordForm() {
   };
   return (
     <FormCard title="Change password" submitLabel="Change password" canSubmit={current !== "" && next.length >= MIN_PASSWORD_LENGTH} onCancel={close} onSubmit={() => void changeMyPassword(current, next).then((result) => result !== undefined && close())}>
+      <p className="text-sm text-neutral-600">This signs you out on your other devices.</p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <TextInput label="Current password" type="password" autoComplete="current-password" value={current} onChange={(event) => setCurrent(event.target.value)} />
         <TextInput label={`New password (at least ${MIN_PASSWORD_LENGTH} characters)`} type="password" autoComplete="new-password" value={next} onChange={(event) => setNext(event.target.value)} />
@@ -35,10 +37,13 @@ function PasswordForm() {
 function AuthenticatorSetup() {
   const [setup, setSetup] = useState<{ secret: string; otpauth_uri: string } | null>(null);
   const [code, setCode] = useState("");
-  if (!setup) return <Button variant="secondary" onClick={() => void startAuthenticatorSetup().then((result) => result && setSetup(result))}>Set up authenticator app</Button>;
+  // Once the app is set up, the same steps replace it (a new phone), so the button says so.
+  const isSetUp = hasAuthenticator();
+  const title = isSetUp ? "Replace authenticator app" : "Set up authenticator app";
+  if (!setup) return <Button variant="secondary" onClick={() => void startAuthenticatorSetup().then((result) => result && setSetup(result))}>{title}</Button>;
   return (
-    <FormCard title="Set up authenticator app" submitLabel="Turn on" canSubmit={code.length >= 6} onCancel={() => setSetup(null)} onSubmit={() => void confirmAuthenticator(code).then((result) => result !== undefined && setSetup(null))}>
-      <p className="text-sm text-neutral-600">Scan this QR code with Google Authenticator or Microsoft Authenticator, then type the 6-digit code it shows.</p>
+    <FormCard title={title} submitLabel="Turn on" canSubmit={code.length >= 6} onCancel={() => setSetup(null)} onSubmit={() => void confirmAuthenticator(code).then((result) => result !== undefined && setSetup(null))}>
+      <p className="text-sm text-neutral-600">Scan this QR code with Google Authenticator or Microsoft Authenticator, then type the 6-digit code it shows.{isSetUp && " The app you use now stops working once you turn this on."}</p>
       {/* CRM_API.md §3: otpauth_uri is shown as a QR code to scan (white margin so phone cameras read it). */}
       <div className="inline-block rounded-2xl bg-white p-3 ring-1 ring-black/5">
         <QRCodeSVG value={setup.otpauth_uri} size={176} marginSize={1} title="Authenticator QR code" />

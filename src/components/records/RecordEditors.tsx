@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { type Company, type CompanyInput, type Contact, type ContactEdit, createCompany, editCompany, editContact } from "@/lib/api/records";
+import { countryName, languageName } from "@/lib/format";
 import { can } from "@/config/roles";
 import { useSession } from "@/store/session";
 import { DeleteRecord } from "@/components/DeleteRecord";
@@ -28,6 +29,15 @@ const CUSTOMER_TYPES: { value: CustomerType | ""; label: string }[] = [
 ];
 
 const optional = (value: string) => value.trim() || null;
+
+/** The buyers' usual languages and time zones (UAE, GCC, India and nearby); a contact's other value stays in the list. */
+const LANGUAGES = ["en", "ar", "hi", "ur", "ta", "ml", "te", "bn", "fa", "fr", "ru", "zh"];
+const TIME_ZONES = ["Asia/Dubai", "Asia/Riyadh", "Asia/Qatar", "Asia/Kuwait", "Asia/Bahrain", "Asia/Muscat", "Asia/Kolkata", "Asia/Karachi", "Asia/Dhaka", "Africa/Cairo", "Europe/London", "UTC"];
+
+/** Options for a code list, keeping the current value even when it isn't one of the usual ones. */
+const optionsFor = (codes: string[], current: string, label: (code: string) => string) =>
+  [{ value: "", label: "Not set" }, ...[...new Set([...(current ? [current] : []), ...codes])].map((code) => ({ value: code, label: label(code) }))];
+const timeZoneLabel = (zone: string) => (zone.includes("/") ? `${zone.split("/")[1].replace(/_/g, " ")} (${zone})` : zone);
 
 /**
  * Name, designation, preferred channel, language, time zone. Phone and email change through the deal. The company
@@ -62,9 +72,14 @@ export function ContactEditor({ contact, onClose }: { contact: Contact; onClose:
           <TextInput label="Name" value={form.full_name} onChange={(event) => update({ full_name: event.target.value })} maxLength={200} />
           <TextInput label="Designation" value={form.designation} onChange={(event) => update({ designation: event.target.value })} maxLength={200} />
           <Select label="Contact via" value={form.preferred_channel} onChange={(event) => update({ preferred_channel: event.target.value })} options={CHANNELS} />
-          <TextInput label="Language" value={form.language} onChange={(event) => update({ language: event.target.value })} maxLength={16} />
-          <TextInput label="Time zone" value={form.timezone} onChange={(event) => update({ timezone: event.target.value })} maxLength={64} />
+          <Select label="Language" value={form.language ?? ""} onChange={(event) => update({ language: event.target.value })} options={optionsFor(LANGUAGES, form.language ?? "", languageName)} />
+          <Select label="Time zone" value={form.timezone ?? ""} onChange={(event) => update({ timezone: event.target.value })} options={optionsFor(TIME_ZONES, form.timezone ?? "", timeZoneLabel)} />
         </div>
+        {/* Phone and email are the buyer's identity on the deal, so they aren't edited here: say where they are. */}
+        <p className="text-sm text-neutral-600">
+          {[contact.phone_e164 ?? contact.whatsapp_e164, contact.email].filter(Boolean).join(" · ") || "No phone or email yet"}
+          <span className="text-neutral-500"> · phone and email are changed on the deal page</span>
+        </p>
       </FormCard>
       {/* 4 Dec (§1.4): manager / MD, soft; a contact with open deals is refused (409 has_deals). */}
       {can(role, "DELETE_RECORDS") && <DeleteRecord kind="contact" id={contact.id} label="Contact" warning="A contact with open deals can't be deleted: close or delete those deals first." onDeleted={onClose} />}
@@ -107,7 +122,7 @@ export function CompanyEditor({ company, onClose }: { company: Company | null; o
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <TextInput label="Name" autoFocus={!company} value={form.name} onChange={(event) => update({ name: event.target.value })} maxLength={300} />
           <Select label="Customer type" value={form.customer_type} onChange={(event) => update({ customer_type: event.target.value as CustomerType | "" })} options={CUSTOMER_TYPES} />
-          <TextInput label="Country (2 letters)" placeholder="AE" value={form.country_code} onChange={(event) => update({ country_code: event.target.value.toUpperCase() })} maxLength={2} />
+          <TextInput label={`Country code (e.g. AE)${/^[A-Z]{2}$/.test(form.country_code) ? ` · ${countryName(form.country_code)}` : ""}`} placeholder="AE" value={form.country_code} onChange={(event) => update({ country_code: event.target.value.toUpperCase() })} maxLength={2} />
           <TextInput label="City" value={form.city} onChange={(event) => update({ city: event.target.value })} maxLength={200} />
           <TextInput label="VAT / TRN" value={form.vat_trn} onChange={(event) => update({ vat_trn: event.target.value })} maxLength={64} />
           <TextInput label="Website" value={form.website} onChange={(event) => update({ website: event.target.value })} maxLength={500} />

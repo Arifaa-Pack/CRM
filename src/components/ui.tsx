@@ -142,9 +142,10 @@ export function DetailList({ items }: { items: [label: string, value: ReactNode]
       {items
         .filter(([, value]) => value !== undefined && value !== null && value !== false && value !== "")
         .map(([label, value]) => (
-          <div key={label} className="-mx-2 rounded-xl px-2 py-1 transition-colors hover:bg-black/[0.04]">
+          <div key={label} className="-mx-2 min-w-0 rounded-xl px-2 py-1 transition-colors hover:bg-black/[0.04]">
             <dt className="text-xs text-neutral-500">{label}</dt>
-            <dd className="mt-1 text-sm font-medium">{value}</dd>
+            {/* A long name or email with no spaces breaks onto the next line instead of running into the next column. */}
+            <dd className="mt-1 text-sm font-medium wrap-anywhere">{value}</dd>
           </div>
         ))}
     </dl>

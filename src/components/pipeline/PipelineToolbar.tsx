@@ -122,9 +122,9 @@ export function PipelineToolbar({ areFiltersOpen, onToggleFilters, filters, serv
           <input
             value={serverFilters.country}
             onChange={(event) => updateServer({ country: event.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2) })}
-            placeholder="Country"
-            aria-label="Country (2 letters)"
-            className={`${CONTROL} w-28 px-4 placeholder:text-neutral-400`}
+            placeholder="Country (e.g. AE)"
+            aria-label="Country code, 2 letters (e.g. AE)"
+            className={`${CONTROL} w-40 px-4 placeholder:text-neutral-400`}
           />
           {products.length > 0 && (
             <select value={serverFilters.productId} onChange={(event) => updateServer({ productId: event.target.value })} aria-label="Product" className={`${CONTROL} min-w-0 flex-1 px-4 sm:flex-none ${serverFilters.productId ? "font-medium" : "text-neutral-600"}`}>

@@ -61,13 +61,13 @@ export function DealRow({ href, title, detail, trailing, isUrgent = false, leadi
           <p className="line-clamp-2 text-sm font-medium sm:line-clamp-none sm:truncate">{title}</p>
           {detail && <p className="line-clamp-2 text-xs text-neutral-500 sm:line-clamp-none sm:truncate">{detail}</p>}
         </div>
-        {trailing && <span className={`shrink-0 text-xs tabular-nums transition-opacity ${isUrgent ? "font-semibold" : "text-neutral-500"} ${action ? "group-hover:opacity-0" : ""}`}>{trailing}</span>}
+        {trailing && <span className={`shrink-0 text-xs tabular-nums transition-opacity ${isUrgent ? "font-semibold" : "text-neutral-500"} ${action ? "group-hover:opacity-0 [@media(hover:none)]:invisible" : ""}`}>{trailing}</span>}
         <ArrowRight className="size-4 shrink-0 -translate-x-1 text-neutral-400 opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100" />
       </Link>
       {action && (
         <button
           onClick={action.onClick}
-          className="absolute top-1/2 right-11 -translate-y-1/2 press rounded-full bg-black px-3.5 py-1.5 text-xs font-semibold text-white opacity-0 shadow-sm transition-opacity group-hover:opacity-100 hover:bg-neutral-800 focus-visible:opacity-100"
+          className="absolute top-1/2 right-11 -translate-y-1/2 press rounded-full bg-black px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-opacity group-hover:opacity-100 hover:bg-neutral-800 focus-visible:opacity-100 [@media(hover:hover)]:opacity-0"
         >
           {action.label}
         </button>

@@ -6,7 +6,7 @@ import { can } from "@/config/roles";
 import { type StockItem, setStock, useProducts, useStock } from "@/lib/api/catalogue";
 import { formatCount, humanize } from "@/lib/format";
 import { useSession } from "@/store/session";
-import { type Column, DataTable } from "@/components/DataTable";
+import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { INPUT } from "@/components/forms";
 import { Button, ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
 
@@ -51,6 +51,7 @@ export function StockScreen() {
   const { data: products } = useProducts();
   const [kind, setKind] = useState<Kind>("all");
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [search, setSearch] = useState("");
   const canEdit = can(role, "SET_STOCK");
   const nameOf = (item: StockItem) => products?.find((product) => product.id === item.product_id)?.name ?? item.material_code ?? "—";
 
@@ -120,7 +121,8 @@ export function StockScreen() {
     </>
   );
 
-  const shown = stock?.filter((item) => kind === "all" || item.item_type === kind) ?? [];
+  const needle = search.trim().toLowerCase();
+  const shown = stock?.filter((item) => (kind === "all" || item.item_type === kind) && (!needle || `${nameOf(item)} ${item.material_code ?? ""}`.toLowerCase().includes(needle))) ?? [];
   const tabs = (Object.keys(KIND_LABEL) as Kind[]).map((id) => ({ id, label: `${KIND_LABEL[id]} (${stock?.filter((item) => id === "all" || item.item_type === id).length ?? 0})` }));
 
   return (
@@ -128,6 +130,10 @@ export function StockScreen() {
       <PageHeader title="Stock" subtitle={stock ? `${stock.length} items` : undefined}>
         {stock && <SegmentedControl options={tabs} value={kind} onChange={setKind} label="Kind" />}
       </PageHeader>
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <SearchBox value={search} onChange={setSearch} placeholder="Search item" />
+        {canEdit && <p className="text-xs text-neutral-500">Edit sets the new total on hand (what you count now), not the amount added.</p>}
+      </div>
       {error && !stock ? (
         <ErrorState message={error.message} />
       ) : stock ? (

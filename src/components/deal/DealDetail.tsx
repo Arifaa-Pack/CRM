@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CalendarDays, Clock, Package, UserRound } from "lucide-react";
+import { ArrowDown, ArrowLeft, CalendarDays, Clock, Package, UserRound } from "lucide-react";
 import Link from "next/link";
 import { lostReasonLabel } from "@/config/stages";
 import { useChangeRequests } from "@/lib/api/change-requests";
@@ -18,6 +18,18 @@ import { QuotePanel } from "@/components/deal/QuotePanel";
 import { RequestCard } from "@/components/requests/RequestCard";
 import { StageProgress } from "@/components/StageProgress";
 import { Avatar, DealFlag, DetailList, ErrorState, LoadingState, Section, StageTag, StatCard, enterDelay } from "@/components/ui";
+
+/** Requirement fields as people say them, for the "Missing:" line; any other code is humanized. */
+const MISSING_FIELD_LABEL: Record<string, string> = {
+  product_id: "Product",
+  product_text: "Product",
+  spec: "Product details",
+  quantity: "Quantity",
+  unit: "Unit",
+  delivery_country: "Delivery country",
+  delivery_city: "Delivery city",
+  needed_by: "Needed-by date",
+};
 
 /** The buyer's open change requests on this deal (§13), each with its own actions. */
 function DealRequests({ dealId }: { dealId: string }) {
@@ -61,16 +73,25 @@ export function DealDetail({ id }: { id: string }) {
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 md:space-y-5">
-      <Link href="/pipeline" className="group press glass inline-flex h-10 items-center gap-2 rounded-full pr-4 pl-3 text-sm font-medium shadow-sm transition-colors hover:bg-white">
-        <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-1" /> Pipeline
-      </Link>
+      <div className="flex items-center justify-between gap-2">
+        <Link href="/pipeline" className="group press glass inline-flex h-10 items-center gap-2 rounded-full pr-4 pl-3 text-sm font-medium shadow-sm transition-colors hover:bg-white">
+          <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-1" /> Pipeline
+        </Link>
+        {/* On a phone the chat sits at the bottom of the page: one tap jumps there. */}
+        <a href="#buyer-chat" className="press glass inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-medium shadow-sm hover:bg-white lg:hidden">
+          <ArrowDown className="size-4" /> Buyer chat
+        </a>
+      </div>
 
       <header className="animate-enter flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-center gap-4">
+        <div className="flex min-w-0 items-center gap-4">
           <Avatar name={title} size="lg" inverted />
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-4xl font-light tracking-tight md:text-5xl">{title}</h1>
+              {/* A long name with no spaces breaks onto the next line instead of running off the screen; at most 3 lines. */}
+              <h1 className="line-clamp-3 min-w-0 text-4xl font-light tracking-tight wrap-anywhere md:text-5xl" title={title}>
+                {title}
+              </h1>
               <StageTag stage={deal.stage} />
               <DealFlag deal={deal} />
               {/* #103: a basic deal (description and one channel) is priced by hand. */}
@@ -96,7 +117,7 @@ export function DealDetail({ id }: { id: string }) {
       <OpenRequestBanner deal={deal} />
       {deal.missing_fields.length > 0 && (
         <p className="animate-enter glass rounded-full px-5 py-3 text-sm shadow-sm" style={enterDelay(2)}>
-          <span className="font-semibold">Missing:</span> {deal.missing_fields.map(humanize).join(", ")}
+          <span className="font-semibold">Missing:</span> {deal.missing_fields.map((field) => MISSING_FIELD_LABEL[field] ?? humanize(field)).join(", ")}
         </p>
       )}
 
@@ -135,7 +156,9 @@ export function DealDetail({ id }: { id: string }) {
         <div className="space-y-4 md:space-y-5">
           <AiCard deal={deal} now={now} />
           <DealControlsCard deal={deal} now={now} />
-          <BuyerConversation deal={deal} />
+          <div id="buyer-chat" className="scroll-mt-20">
+            <BuyerConversation deal={deal} />
+          </div>
           <ActivityChat deal={deal} />
         </div>
       </div>

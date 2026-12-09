@@ -108,7 +108,7 @@ function CrmFields({ product, canEdit }: { product: Product; canEdit: boolean })
         <TextInput label="Carton qty" type="number" min="1" value={form.carton_qty} onChange={(event) => update({ carton_qty: event.target.value })} />
         <TextInput label="Unit" value={form.unit} onChange={(event) => update({ unit: event.target.value })} maxLength={16} />
         <TextInput label="Delivery days from" type="number" min="0" max="365" value={form.lead_min} onChange={(event) => update({ lead_min: event.target.value })} />
-        <TextInput label="to" type="number" min="0" max="365" value={form.lead_max} onChange={(event) => update({ lead_max: event.target.value })} />
+        <TextInput label="Delivery days to" type="number" min="0" max="365" value={form.lead_max} onChange={(event) => update({ lead_max: event.target.value })} />
       </div>
       <div className="flex flex-wrap items-center gap-5">
         {toggle("is_quotable", "Quotable")}

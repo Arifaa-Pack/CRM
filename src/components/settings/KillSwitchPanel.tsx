@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { type KillSwitchLevel, setKillSwitch, useKillSwitch } from "@/lib/api/admin";
-import { LoadingState } from "@/components/ui";
+import { Button, LoadingState } from "@/components/ui";
 
 /** D35: each level stops more, from nothing to holding every outgoing message. */
 const LEVELS: { id: KillSwitchLevel; label: string; stops: string }[] = [
@@ -15,7 +16,10 @@ const LEVELS: { id: KillSwitchLevel; label: string; stops: string }[] = [
 /** The kill switch: admin or MD (MFA) sets the level; every change is logged. */
 export function KillSwitchPanel({ canSet }: { canSet: boolean }) {
   const { data: state } = useKillSwitch();
+  // A level changes what buyers receive at once, so a click first asks to confirm.
+  const [asking, setAsking] = useState<KillSwitchLevel | null>(null);
   if (!state) return <LoadingState />;
+  const askingLevel = LEVELS.find((level) => level.id === asking);
   // What the backend says is stopped at this level.
   const stopped = [state.marketing_stopped && "marketing messages", state.calls_stopped && "AI calls", state.voice_stopped && "voice", state.all_held && "every outgoing message (held)"].filter(Boolean);
   return (
@@ -30,7 +34,7 @@ export function KillSwitchPanel({ canSet }: { canSet: boolean }) {
             <li key={level.id}>
               <button
                 disabled={!canSet || isCurrent}
-                onClick={() => void setKillSwitch(level.id)}
+                onClick={() => setAsking(level.id)}
                 aria-pressed={isCurrent}
                 className={`lift h-full w-full rounded-[1.75rem] p-5 text-left transition-colors disabled:cursor-default ${isCurrent ? "panel-dark" : "panel hover:bg-white"}`}
               >
@@ -41,6 +45,19 @@ export function KillSwitchPanel({ canSet }: { canSet: boolean }) {
           );
         })}
       </ul>
+      {askingLevel && (
+        <div className="animate-enter panel flex flex-wrap items-center gap-3 p-4">
+          <p className="text-sm">
+            <span className="font-semibold">Switch to {askingLevel.label}?</span> {askingLevel.stops}.
+          </p>
+          <div className="ml-auto flex gap-2">
+            <Button onClick={() => void setKillSwitch(askingLevel.id).then(() => setAsking(null))}>Yes, switch</Button>
+            <Button variant="secondary" onClick={() => setAsking(null)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

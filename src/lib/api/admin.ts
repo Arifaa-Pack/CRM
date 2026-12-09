@@ -1,7 +1,7 @@
 "use client";
 
 /** §21 dashboards, §20.11 settings (business settings, users, channels, prices, kill switch) and my account. */
-import { api, unwrap, type Schemas } from "./client";
+import { api, markAuthenticatorOn, unwrap, type Schemas } from "./client";
 import { runAction } from "./crm";
 import { useApi } from "./use-api";
 
@@ -150,7 +150,15 @@ export async function startAuthenticatorSetup() {
 }
 
 export function confirmAuthenticator(code: string) {
-  return runAction(async () => unwrap(await api.POST("/v1/auth/totp/confirm", { body: { code } })), "Authenticator on: log in again to use it", ["me"]);
+  return runAction(
+    async () => {
+      const result = unwrap(await api.POST("/v1/auth/totp/confirm", { body: { code } }));
+      markAuthenticatorOn();
+      return result;
+    },
+    "Authenticator on: log in again to use it",
+    ["me"],
+  );
 }
 
 export function changeMyPassword(currentPassword: string, newPassword: string) {

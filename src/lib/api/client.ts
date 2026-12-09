@@ -31,6 +31,8 @@ export class ApiError extends Error {
 let accessToken: string | null = null;
 /** Signed in with the authenticator app (`mfa` in the token answer); an email-code session can't approve. */
 let isMfaSession = false;
+/** The person has an authenticator app set up (`totp_enrolled` in the token answer). */
+let isTotpEnrolled = false;
 let renewal: Promise<boolean> | null = null;
 let renewTimer: ReturnType<typeof setTimeout> | undefined;
 let onSessionEnded: () => void = () => {};
@@ -42,9 +44,10 @@ const RENEW_EARLY_MS = 60_000;
  * Keeps the access token and schedules its renewal shortly before it expires (`expires_in`, seconds). When the
  * renewal is refused (the refresh cookie expired, the 12-hour session ended), the login screen opens.
  */
-export function setAccessToken(token: string | null, mfa = false, expiresIn?: number) {
+export function setAccessToken(token: string | null, mfa = false, expiresIn?: number, totpEnrolled = false) {
   accessToken = token;
   isMfaSession = token !== null && mfa;
+  isTotpEnrolled = token !== null && totpEnrolled;
   clearTimeout(renewTimer);
   if (token && expiresIn) {
     renewTimer = setTimeout(() => void renewSession().then((isRenewed) => isRenewed || onSessionEnded()), Math.max(expiresIn * 1000 - RENEW_EARLY_MS, 10_000));
@@ -53,6 +56,11 @@ export function setAccessToken(token: string | null, mfa = false, expiresIn?: nu
 
 export const hasAccessToken = () => accessToken !== null;
 export const hasMfaSession = () => isMfaSession;
+export const hasAuthenticator = () => isTotpEnrolled;
+/** After the first code switches the app on (the next token answer says so too). */
+export const markAuthenticatorOn = () => {
+  isTotpEnrolled = true;
+};
 
 /** Called when the session cannot be renewed (the login screen listens). */
 export function handleSessionEnded(callback: () => void) {
@@ -66,7 +74,7 @@ export function renewSession(): Promise<boolean> {
   renewal ??= api
     .POST("/v1/auth/refresh")
     .then(({ data }) => {
-      setAccessToken(data?.access_token ?? null, data?.mfa ?? false, data?.expires_in);
+      setAccessToken(data?.access_token ?? null, data?.mfa ?? false, data?.expires_in, data?.totp_enrolled ?? false);
       return Boolean(data);
     })
     .catch(() => false)

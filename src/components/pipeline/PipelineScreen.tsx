@@ -33,13 +33,26 @@ function toDealFilters(server: ServerFilters, ownerId: string): DealFilters {
   };
 }
 
+/** The last search, filters and view, so they are still set when the person comes back to the Pipeline (until a reload). */
+const remembered: { filters: PipelineFilters; server: ServerFilters; view: PipelineView } = { filters: EMPTY_FILTERS, server: EMPTY_SERVER_FILTERS, view: "BOARD" };
+
+/** useState that also keeps its value in `remembered`. */
+function useRemembered<K extends keyof typeof remembered>(key: K) {
+  const [value, setValue] = useState(remembered[key]);
+  const update = (next: (typeof remembered)[K]) => {
+    remembered[key] = next;
+    setValue(next);
+  };
+  return [value, update] as const;
+}
+
 export function PipelineScreen() {
   const { role } = useSession();
   const { nameOf, staff } = useStaffNames();
   const { data: products } = useProducts();
-  const [savedFilters, setFilters] = useState<PipelineFilters>(EMPTY_FILTERS);
-  const [serverFilters, setServerFilters] = useState<ServerFilters>(EMPTY_SERVER_FILTERS);
-  const [view, setView] = useState<PipelineView>("BOARD");
+  const [savedFilters, setFilters] = useRemembered("filters");
+  const [serverFilters, setServerFilters] = useRemembered("server");
+  const [view, setView] = useRemembered("view");
   // Kept here, not in the toolbar: a filter change reloads the deals, and the toolbar is re-created after that.
   const [areFiltersOpen, setFiltersOpen] = useState(false);
   const [isAddingDeal, setIsAddingDeal] = useState(false);

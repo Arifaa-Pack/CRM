@@ -1,17 +1,19 @@
 "use client";
 
-import { Bot } from "lucide-react";
-import { useState } from "react";
+import { Bot, Check, ChevronDown } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { can } from "@/config/roles";
 import { LOST_REASONS, type LostReason, isClosedStage, nextStageOf, stageLabel } from "@/config/stages";
 import { type DealDetail, isAcceptedQuote, moveDeal, reassignDeal, reopenDeal, setAiEnabled, useQuotes } from "@/lib/api/crm";
 import { setSpecialPrice, setTakeover, useQuoteVersion } from "@/lib/api/deal-work";
 import { formatRelative, humanize } from "@/lib/format";
+import { useDismiss } from "@/hooks/useDismiss";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
 import { DateInput, FormCard, TextArea, TextInput } from "@/components/forms";
 import { QuoteValues } from "@/components/deal/QuotePanel";
-import { Avatar, Button, enterDelay } from "@/components/ui";
+import { Button, enterDelay } from "@/components/ui";
 
 const FIELD = "glass h-10 rounded-full px-4 text-sm shadow-sm outline-none transition-shadow placeholder:text-neutral-400 focus:border-black focus:shadow-md";
 
@@ -210,6 +212,19 @@ export function StageActions({ deal }: { deal: DealDetail }) {
 
   return (
     <div className="flex flex-wrap gap-2">
+      {/* The next step comes first and is the only black button, so it stands out from the extra actions. */}
+      {canMove && (
+        <Button
+          onClick={() => {
+            if (needsForm) setMode(nextStage as "PAYMENT" | "WON");
+            // Moving to Quotation needs no reason: one click moves it.
+            else if (nextStage === "QUOTATION") void moveDeal(deal, nextStage);
+            else setMode("MOVE");
+          }}
+        >
+          Move to {stageLabel(nextStage)}
+        </Button>
+      )}
       {canTakeOver && (
         <Button variant="secondary" onClick={() => void setTakeover(deal, !deal.taken_over_by)}>
           {deal.taken_over_by ? "Hand back deal" : "Take over deal"}
@@ -225,18 +240,6 @@ export function StageActions({ deal }: { deal: DealDetail }) {
           Mark lost
         </Button>
       )}
-      {canMove && (
-        <Button
-          onClick={() => {
-            if (needsForm) setMode(nextStage as "PAYMENT" | "WON");
-            // Moving to Quotation needs no reason: one click moves it.
-            else if (nextStage === "QUOTATION") void moveDeal(deal, nextStage);
-            else setMode("MOVE");
-          }}
-        >
-          Move to {stageLabel(nextStage)}
-        </Button>
-      )}
     </div>
   );
 }
@@ -248,35 +251,94 @@ export function OwnerValue({ deal }: { deal: DealDetail }) {
   const owner = nameOf(deal.owner_user_id);
   const salespeople = staff?.filter((member) => member.role === "sales" && member.is_active) ?? [];
 
-  if (!can(role, "REASSIGN_DEALS") || salespeople.length === 0) {
-    return (
-      <span className="flex items-center gap-2">
-        <Avatar name={owner} /> {owner}
-      </span>
-    );
-  }
+  if (!can(role, "REASSIGN_DEALS") || salespeople.length === 0) return owner;
   return (
-    <span className="flex items-center gap-2">
-      <Avatar name={owner} />
-      <select
-        value={deal.owner_user_id ?? ""}
-        onChange={(event) => {
-          const member = salespeople.find((item) => item.id === event.target.value);
-          if (member) void reassignDeal(deal, member.id, member.full_name);
-        }}
-        aria-label="Reassign owner"
-        className="-ml-1 min-w-0 cursor-pointer rounded-full bg-transparent px-2 font-semibold outline-none transition-colors hover:bg-black/5"
-      >
-        {!deal.owner_user_id && <option value="">Unassigned</option>}
-        {salespeople.map((member) => (
-          <option key={member.id} value={member.id}>
-            {member.full_name}
-          </option>
-        ))}
-      </select>
-    </span>
+    <OwnerMenu
+      ownerName={deal.owner_user_id ? owner : "Unassigned"}
+      ownerId={deal.owner_user_id}
+      salespeople={salespeople}
+      onPick={(member) => void reassignDeal(deal, member.id, member.full_name)}
+    />
   );
 }
+
+type Salesperson = { id: string; full_name: string };
+
+/** The owner's name as a button; it opens a small list of salespeople. Drawn on the page body so the card never cuts it off. */
+function OwnerMenu({ ownerName, ownerId, salespeople, onPick }: { ownerName: string; ownerId: string | null | undefined; salespeople: Salesperson[]; onPick: (member: Salesperson) => void }) {
+  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLUListElement>(null);
+  const close = useCallback(() => setPosition(null), []);
+  useDismiss(buttonRef, position !== null, close, menuRef);
+
+  // The menu is fixed to the screen, so close it when the page scrolls or resizes instead of leaving it behind.
+  useEffect(() => {
+    if (!position) return;
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [position, close]);
+
+  const toggle = () => {
+    const rect = buttonRef.current?.getBoundingClientRect();
+    if (position || !rect) return close();
+    setPosition({ top: rect.bottom + 8, left: Math.max(16, Math.min(rect.left, window.innerWidth - MENU_WIDTH - 16)) });
+  };
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={toggle}
+        aria-haspopup="menu"
+        aria-expanded={position !== null}
+        aria-label={`Salesperson: ${ownerName}. Change`}
+        className={`press mt-1 -ml-2 inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 outline-none transition-colors hover:bg-black/5 focus-visible:bg-black/5 ${position ? "bg-black/5" : ""}`}
+      >
+        <span className="truncate">{ownerName}</span>
+        <ChevronDown className={`size-4 shrink-0 transition-transform ${position ? "rotate-180" : ""}`} />
+      </button>
+      {position &&
+        createPortal(
+          <ul
+            ref={menuRef}
+            role="menu"
+            style={{ top: position.top, left: position.left, width: MENU_WIDTH }}
+            className="animate-enter fixed z-50 max-h-72 overflow-y-auto rounded-3xl bg-white p-2 shadow-2xl ring-1 ring-black/5"
+          >
+            {salespeople.map((member) => {
+              const isOwner = member.id === ownerId;
+              return (
+                <li key={member.id}>
+                  <button
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={isOwner}
+                    onClick={() => {
+                      close();
+                      if (!isOwner) onPick(member);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-full px-3 py-2 text-left text-sm outline-none transition-colors hover:bg-neutral-100 focus-visible:bg-neutral-100"
+                  >
+                    <span className="min-w-0 flex-1 truncate">{member.full_name}</span>
+                    {isOwner && <Check className="size-4 shrink-0" />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>,
+          document.body,
+        )}
+    </>
+  );
+}
+
+const MENU_WIDTH = 240;
 
 /** Who is talking to the buyer, the AI's summary, and taking over (or handing back) every channel at once. */
 export function AiCard({ deal, now }: { deal: DealDetail; now: number | null }) {
@@ -311,7 +373,7 @@ export function AiCard({ deal, now }: { deal: DealDetail; now: number | null }) 
       </div>
       {deal.ai_summary && (
         <div className="border-t border-white/15 pt-4">
-          <p className="text-sm leading-relaxed text-neutral-200">{deal.ai_summary}</p>
+          <p className="text-sm leading-relaxed text-neutral-200 wrap-anywhere">{deal.ai_summary}</p>
           {deal.ai_summary_at && now !== null && <p className="mt-2 text-xs text-neutral-500">{formatRelative(deal.ai_summary_at, now)}</p>}
         </div>
       )}

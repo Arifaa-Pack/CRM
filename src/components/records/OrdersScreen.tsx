@@ -9,6 +9,7 @@ import type { Order } from "@/lib/api/deal-work";
 import { useOrders } from "@/lib/api/records";
 import { formatDate } from "@/lib/format";
 import { useSession } from "@/store/session";
+import { SearchBox } from "@/components/DataTable";
 import { ExportButtons } from "@/components/ExportButtons";
 import { OrderNextStep, OrderProgress, statusLine } from "@/components/orders/OrderFlow";
 import { ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
@@ -19,6 +20,7 @@ const FILTERS = [
   { id: "ready", label: "Ready" },
   { id: "shipped", label: "Shipped" },
   { id: "delivered", label: "Delivered" },
+  { id: "cancelled", label: "Cancelled" },
 ] as const;
 
 type Filter = (typeof FILTERS)[number]["id"];
@@ -54,12 +56,16 @@ function OrderCard({ order, dealNumber, canUpdate, canCancel }: { order: Order; 
 export function OrdersScreen() {
   const { role } = useSession();
   const [status, setStatus] = useState<Filter>("");
+  const [search, setSearch] = useState("");
   const { data: orders, error } = useOrders(status);
   // Every order once, for the counts on the tabs (the list itself is filtered by the backend).
   const { data: allOrders } = useOrders("");
   const { data: deals } = useDeals();
   const canUpdate = can(role, "UPDATE_ORDERS");
   const canCancel = can(role, "CANCEL_ORDERS");
+  const dealNumberOf = (order: Order) => deals?.find((deal) => deal.id === order.deal_id)?.number;
+  const needle = search.trim().toLowerCase();
+  const shown = orders?.filter((order) => !needle || `${order.number} ${dealNumberOf(order) ?? ""}`.toLowerCase().includes(needle)) ?? [];
 
   const tabs = FILTERS.map((filter) => {
     const count = allOrders?.filter((order) => !filter.id || order.status === filter.id).length;
@@ -72,13 +78,20 @@ export function OrdersScreen() {
       <PageHeader title="Orders">
         <ExportButtons entity="orders" />
       </PageHeader>
-      <div className="mb-4 overflow-x-auto">
-        <SegmentedControl options={tabs} value={status} onChange={setStatus} label="Status" />
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <SearchBox value={search} onChange={setSearch} placeholder="Search order or deal number" />
+        <div className="max-w-full overflow-x-auto">
+          <SegmentedControl options={tabs} value={status} onChange={setStatus} label="Status" />
+        </div>
       </div>
       {error && !orders ? (
         <ErrorState message={error.message} />
       ) : !orders ? (
         <LoadingState />
+      ) : orders.length > 0 && shown.length === 0 ? (
+        <div className="animate-enter panel py-14 text-center">
+          <p className="font-medium">No order matches your search</p>
+        </div>
       ) : orders.length === 0 ? (
         <div className="animate-enter panel py-14 text-center">
           <p className="font-medium">{status ? `No ${FILTERS.find((filter) => filter.id === status)?.label.toLowerCase()} orders` : "No orders yet"}</p>
@@ -86,8 +99,8 @@ export function OrdersScreen() {
         </div>
       ) : (
         <ul className="space-y-3">
-          {orders.map((order) => (
-            <OrderCard key={order.id} order={order} dealNumber={deals?.find((deal) => deal.id === order.deal_id)?.number} canUpdate={canUpdate} canCancel={canCancel} />
+          {shown.map((order) => (
+            <OrderCard key={order.id} order={order} dealNumber={dealNumberOf(order)} canUpdate={canUpdate} canCancel={canCancel} />
           ))}
         </ul>
       )}

@@ -124,6 +124,13 @@ function MdSection({ board }: { board: MdBoard }) {
   );
 }
 
+/** Quick periods, each ending today. */
+const QUICK_PERIODS = [
+  { days: 7, label: "7 days" },
+  { days: 30, label: "30 days" },
+  { days: 90, label: "90 days" },
+];
+
 /** §21 dashboards: everyone sees their own numbers; the manager adds the team, the MD the business. */
 function Dashboards({ today }: { today: number }) {
   const { role } = useSession();
@@ -135,7 +142,16 @@ function Dashboards({ today }: { today: number }) {
   return (
     <div className="space-y-4 md:space-y-5">
       <PageHeader title="Dashboards">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-end gap-2">
+          {QUICK_PERIODS.map(({ days, label }) => {
+            const quick = { from: isoDate(today - days * DAY), to: isoDate(today) };
+            const isOn = period.from === quick.from && period.to === quick.to;
+            return (
+              <button key={days} type="button" aria-pressed={isOn} onClick={() => setPeriod(quick)} className={`press h-10 rounded-full px-4 text-sm shadow-sm transition-colors ${isOn ? "bg-black font-medium text-white" : "glass text-neutral-600 hover:bg-white"}`}>
+                {label}
+              </button>
+            );
+          })}
           <DateInput label="From" value={period.from} max={period.to} onChange={(event) => setPeriod((current) => ({ ...current, from: event.target.value }))} />
           <DateInput label="To" value={period.to} min={period.from} onChange={(event) => setPeriod((current) => ({ ...current, to: event.target.value }))} />
         </div>

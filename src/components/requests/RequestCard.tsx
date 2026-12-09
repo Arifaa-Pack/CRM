@@ -156,6 +156,7 @@ export function RequestCard({ request, dealNumber, index = 0 }: { request: Chang
             Decline
           </Button>
           {canResolve && revision && <Button onClick={() => void resolveRequest(request, revision.id)}>Resolve with v{revision.version_no}</Button>}
+          {!request.quote_version_id && <p className="self-center text-xs text-neutral-500">No quote yet: answer the buyer from the deal page.</p>}
         </div>
       )}
 
