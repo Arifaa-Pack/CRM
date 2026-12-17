@@ -54,7 +54,7 @@ export function ErpImport({ onClose }: { onClose: () => void }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-medium tracking-tight">ERP import</h2>
-          <p className="text-xs text-neutral-500">The ERP stock list (CSV or Excel): Category, Item Description, Brand, Unit, OpnStk, In, Out, ClosStk. Prices are never changed.</p>
+          <p className="text-xs text-neutral-500">The ERP stock list (CSV or Excel): PartNo, Item Description, Brand, Unit, Quantity, Category, and CostPrice (seen by the manager and the MD only). Prices are never changed.</p>
         </div>
         <button onClick={onClose} className="press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover:bg-black/5 hover:text-black">
           Close
@@ -96,6 +96,30 @@ export function ErpImport({ onClose }: { onClose: () => void }) {
                 <li key={warning}>Link to check: {warning}</li>
               ))}
             </ul>
+          )}
+          {/* #173 (16 Dec): for-sale items with no website page go to the CMS as draft products */}
+          {result.cms_new_products > 0 && (
+            <p className="rounded-2xl bg-black px-4 py-3 text-sm text-white">
+              {result.cms_new_products} for-sale {result.cms_new_products === 1 ? "item has" : "items have"} no website page: {result.saved ? "sent" : "they go"} to the CMS as draft products for the manager to check and publish.
+            </p>
+          )}
+          {/* #173: the website and the ERP must match */}
+          {result.website_not_in_erp.length > 0 && (
+            <details className="rounded-2xl border border-black px-4 py-3 text-sm">
+              <summary className="cursor-pointer font-medium">{result.website_not_in_erp.length} published website products are not in the ERP list</summary>
+              <p className="mt-2 text-xs text-neutral-600">{result.website_not_in_erp.join(", ")}</p>
+            </details>
+          )}
+          {/* #287 (16 Dec): rows with an empty Category (the first 100 are named) */}
+          {result.no_category > 0 && (
+            <details className="rounded-2xl border border-neutral-300 px-4 py-3 text-sm">
+              <summary className="cursor-pointer font-medium">{result.no_category} rows have no Category</summary>
+              <ul className="mt-2 space-y-0.5 text-xs text-neutral-600">
+                {result.no_category_rows.map((row) => (
+                  <li key={row}>{row}</li>
+                ))}
+              </ul>
+            </details>
           )}
           {result.errors.length > 0 && (
             <ul className="space-y-1 rounded-2xl bg-black/[0.03] p-4 text-sm">

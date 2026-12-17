@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import type { QuoteVersion } from "@/lib/api/crm";
 import { formatCount, formatDate, formatMoney, humanize } from "@/lib/format";
+import { decisionText, sentText } from "@/components/quote/quoteStatus";
 
 /** The rows compared; a row whose two values differ is shown in bold. */
 function rowsOf(version: QuoteVersion): [label: string, value: string][] {
@@ -12,6 +13,9 @@ function rowsOf(version: QuoteVersion): [label: string, value: string][] {
     ["Incoterm", version.incoterm],
     ["Delivery", [version.delivery_time_text, version.delivery_place].filter(Boolean).join(" · ") || "—"],
     ["Valid until", version.valid_until ? formatDate(version.valid_until) : "—"],
+    // #218 (16 Dec): the approval result with the approver's name, and when and where it was sent
+    ["Approval", decisionText(version) ?? "—"],
+    ["Sent", sentText(version) ?? "Not sent"],
   ];
 }
 

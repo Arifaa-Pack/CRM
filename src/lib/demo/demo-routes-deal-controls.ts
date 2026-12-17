@@ -33,10 +33,10 @@ function createManualDeal(body: Record<string, unknown>) {
   const now = nowIso();
   const deal: DealDetail = {
     id, number: `D-${number}`, stage: "QUALIFIED", ai_enabled: true, ai_paused_reason: null, currency: "INR", concessions_used: 0, next_action_at: null, owner_user_id: ownerId,
-    taken_over_by: null, opted_out_at: null, version: 1, updated_at: now,
+    taken_over_by: null, opted_out_at: null, version: 1, updated_at: now, quotation_in_progress: false, buyer_confirmed: false, buyer_identified: true,
     contact: {
       id: demoId("contact", number), full_name: textOf(body.name), phone_e164: phone, whatsapp_e164: phone, email, preferred_channel: phone ? "whatsapp" : "email", language: "en",
-      timezone: "Asia/Kolkata", phone_status: "unknown", company_id: null, telegram_chat_id: null,
+      timezone: "Asia/Kolkata", phone_status: "unknown", company_id: null, telegram_chat_id: null, confirmed: false,
     },
     requirements: [{
       id: `${id}-r`, product_id: textOf(body.product_sku), product_text: productText, spec: {}, quantity: body.quantity ? String(body.quantity) : null, unit: "pcs",

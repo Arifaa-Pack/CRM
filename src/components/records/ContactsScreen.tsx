@@ -1,10 +1,11 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ROLE_LABEL, can, toRole } from "@/config/roles";
 import { type StaffMember, useStaff } from "@/lib/api/crm";
-import { type Company, type Contact, useCompanies, useContact, useContacts } from "@/lib/api/records";
+import { type Company, type Contact, useCompanies, useCompany, useContact, useContacts } from "@/lib/api/records";
 import { channelLabel, countryName, formatDate, humanize } from "@/lib/format";
 import { useDebounced } from "@/hooks/useDebounced";
 import { useSession } from "@/store/session";
@@ -65,14 +66,18 @@ function CompanyCard({ company }: { company: Company }) {
 export function ContactsScreen() {
   const { role } = useSession();
   const canSeeTeam = can(role, "LIST_STAFF");
-  const [tab, setTab] = useState<Tab>("contacts");
-  const [group, setGroup] = useState<Group>(canSeeTeam ? "team" : "client");
+  const linked = useSearchParams();
+  // /contacts?company=<id> opens that company (#211), like ?contact=<id> opens a contact
+  const [tab, setTab] = useState<Tab>(linked.get("company") ? "companies" : "contacts");
+  // A ?contact= link opens a client, so it starts on Client; otherwise the internal team first (bug 20).
+  const [group, setGroup] = useState<Group>(canSeeTeam && !linked.get("contact") ? "team" : "client");
   const showTeam = tab === "contacts" && group === "team" && canSeeTeam;
   const showClients = tab === "contacts" && !showTeam;
   const staff = useStaff(showTeam);
   const [search, setSearch] = useState("");
   const query = useDebounced(search.trim());
-  const [openId, setOpenId] = useState<string | null>(null);
+  // #182: /contacts?contact=<id> opens that contact (the link on a deal's "Probably ..." line)
+  const [openId, setOpenId] = useState<string | null>(linked.get("contact") ?? linked.get("company"));
   const [isAddingCompany, setIsAddingCompany] = useState(false);
   const editorRef = useRef<HTMLDivElement>(null);
   // The form opens above the list: bring it into view, or a tap low on a phone's list seems to do nothing.
@@ -123,7 +128,9 @@ export function ContactsScreen() {
   const active = showClients ? contacts : showTeam ? staff : companies;
   // An opened row is loaded on its own (GET /v1/contacts/{id}), so the form shows the contact as it is now.
   const openContact = useContact(showClients ? openId : null);
-  const openCompany = companyRows?.find((company) => company.id === openId);
+  // #211: the opened company as it is now (GET /v1/companies/{id}); the list's row until it arrives
+  const freshCompany = useCompany(tab === "companies" ? openId : null);
+  const openCompany = freshCompany.data?.id === openId ? freshCompany.data : companyRows?.find((company) => company.id === openId);
 
   return (
     <>

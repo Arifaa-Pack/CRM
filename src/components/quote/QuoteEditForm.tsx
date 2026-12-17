@@ -5,6 +5,7 @@ import type { QuotePrefill } from "@/lib/api/change-requests";
 import type { QuoteVersion } from "@/lib/api/crm";
 import { INCOTERMS, type QuoteEdits } from "@/lib/api/deal-work";
 import { formatCount, formatMoney } from "@/lib/format";
+import { isFreight } from "@/components/quote/quoteStatus";
 import { FormCard, INPUT, Select, TextArea, TextInput } from "@/components/forms";
 
 /** A box filled in from the buyer's request: marked so the salesperson sees what was taken from the request. */
@@ -37,9 +38,15 @@ export function QuoteEditForm({
   onSubmit: (edits: QuoteEdits) => Promise<unknown>;
   onCancel: () => void;
 }) {
-  const firstLineNo = version.lines[0]?.line_no;
+  // #322: the freight line changes through its own fields below, never as a product line
+  const productLines = version.lines.filter((line) => !isFreight(line));
+  const freightLine = version.lines.find(isFreight);
+  const freightBefore = freightLine ? String(Number(freightLine.line_total)) : "";
+  const [freight, setFreight] = useState(freightBefore);
+  const [freightDescription, setFreightDescription] = useState(freightLine?.description ?? "");
+  const firstLineNo = productLines[0]?.line_no;
   const [lines, setLines] = useState(() =>
-    version.lines.map((line) => {
+    productLines.map((line) => {
       const isFirst = line.line_no === firstLineNo;
       return { lineNo: line.line_no, description: line.description, unitPrice: (isFirst && prefill?.unitPrice) || line.unit_price, quantity: (isFirst && prefill?.quantity) || line.quantity };
     }),
@@ -60,7 +67,7 @@ export function QuoteEditForm({
   const buildEdits = (): QuoteEdits => {
     const changedLines = lines
       .map((line, index) => {
-        const original = version.lines[index];
+        const original = productLines[index];
         const priceChanged = Number(line.unitPrice) !== Number(original.unit_price);
         const quantityChanged = Number(line.quantity) !== Number(original.quantity);
         return priceChanged || quantityChanged ? { line_no: line.lineNo, unit_price: priceChanged ? line.unitPrice : null, quantity: quantityChanged ? line.quantity : null } : null;
@@ -73,14 +80,20 @@ export function QuoteEditForm({
     if (coverNote !== (version.cover_note ?? "")) edits.cover_note = coverNote.trim() || null;
     if (note.trim()) edits.note = note.trim();
     if (buyerNote.trim()) edits.buyer_note = buyerNote.trim();
+    // #322: an amount in the quote's currency (0 removes the line); left out when nothing changed
+    if (freight.trim() !== freightBefore || freightDescription.trim() !== (freightLine?.description ?? "")) {
+      edits.freight = freight.trim() === "" ? 0 : freight.trim();
+      if (freightDescription.trim()) edits.freight_description = freightDescription.trim();
+    }
     return edits;
   };
 
   const edits = buildEdits();
   const hasChanges = (edits.lines?.length ?? 0) > 0 || Object.keys(edits).length > 1;
-  const linesValid = lines.every((line) => Number(line.unitPrice) > 0 && Number(line.quantity) > 0) && /^[A-Z]{3}$/.test(currency);
+  const freightValid = freight.trim() === "" || Number(freight) >= 0;
+  const linesValid = lines.every((line) => Number(line.unitPrice) > 0 && Number(line.quantity) > 0) && /^[A-Z]{3}$/.test(currency) && freightValid;
   // Live totals as the salesperson types (the backend prices the final version; VAT at the quote's rate).
-  const subtotal = lines.reduce((sum, line) => sum + Number(line.unitPrice) * Number(line.quantity), 0);
+  const subtotal = lines.reduce((sum, line) => sum + Number(line.unitPrice) * Number(line.quantity), 0) + (Number(freight) || 0);
   const total = subtotal * (1 + Number(version.vat_rate) / 100);
   const isFirstPrefilled = (key: "quantity" | "unitPrice") => Boolean(prefill?.[key]);
 
@@ -96,7 +109,7 @@ export function QuoteEditForm({
       {prefill && (prefill.quantity || prefill.unitPrice || prefill.delivery) && <p className="text-xs text-neutral-500">Filled in from the buyer&apos;s request (marked). Change them if needed.</p>}
       <div className="space-y-3">
         {lines.map((line, index) => {
-          const original = version.lines[index];
+          const original = productLines[index];
           const isFirst = line.lineNo === firstLineNo;
           return (
             <div key={line.lineNo} className="space-y-1">
@@ -122,7 +135,13 @@ export function QuoteEditForm({
           <span className="text-neutral-500">New total with VAT ({Number(version.vat_rate)}%)</span>
           <span className="font-semibold tabular-nums">{formatMoney(total, version.currency)}</span>
         </p>
-        {!linesValid && <p className="px-1 text-sm font-medium">Quantity and unit price must be more than 0.</p>}
+        {!linesValid && <p className="px-1 text-sm font-medium">Quantity and unit price must be more than 0{freightValid ? "" : ", and freight 0 or more"}.</p>}
+      </div>
+
+      {/* #322 (16 Dec): the transport line; with delivery, pick the Incoterm too (for example DAP) */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[10rem_1fr]">
+        <TextInput label={`Freight (${version.currency}, 0 removes it)`} type="number" min="0" step="any" value={freight} onChange={(event) => setFreight(event.target.value)} />
+        <TextInput label="Freight description (optional)" value={freightDescription} onChange={(event) => setFreightDescription(event.target.value)} maxLength={200} placeholder="e.g. Delivery to Jumeirah, Dubai" />
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

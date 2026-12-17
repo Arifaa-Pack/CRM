@@ -2,7 +2,7 @@
 
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
-import { changeMyPassword, confirmAuthenticator, setAvailability, startAuthenticatorSetup, useStaffAccounts } from "@/lib/api/admin";
+import { changeMyPassword, confirmAuthenticator, setAvailability, startAuthenticatorSetup, telegramAlertLink, useStaffAccounts } from "@/lib/api/admin";
 import { MIN_PASSWORD_LENGTH } from "@/lib/api/auth";
 import { hasAuthenticator } from "@/lib/api/client";
 import { useSession } from "@/store/session";
@@ -33,7 +33,10 @@ function PasswordForm() {
   );
 }
 
-/** D26: a new authenticator key; it switches on with the first code. Approvals need it (an email-code session can't approve). */
+/**
+ * D26: a new authenticator key; it switches on with the first code. Since 17 Dec (#333) the emailed code signs in with
+ * the same rights, but only an authenticator sign-in can replace a working authenticator.
+ */
 function AuthenticatorSetup() {
   const [setup, setSetup] = useState<{ secret: string; otpauth_uri: string } | null>(null);
   const [code, setCode] = useState("");
@@ -78,7 +81,40 @@ function Availability({ userId, isAway }: { userId: string; isAway: boolean }) {
   );
 }
 
-/** The signed-in person's own account: password, authenticator, away. */
+/** #149 (16 Dec): staff alerts on Telegram, from the company bot. The link opens Telegram; Start links the account. */
+function TelegramAlerts({ isLinked }: { isLinked: boolean }) {
+  const [link, setLink] = useState<string | null>(null);
+  return (
+    <div className="space-y-2">
+      <p className="text-sm text-neutral-600">
+        {isLinked ? "Your alerts also come on Telegram." : "Get your alerts on Telegram too: open the link and press Start in Telegram."}
+      </p>
+      <Button
+        variant="secondary"
+        onClick={() =>
+          void telegramAlertLink().then((result) => {
+            if (!result) return;
+            setLink(result.url);
+            window.open(result.url, "_blank", "noopener");
+          })
+        }
+      >
+        {isLinked ? "Link Telegram again" : "Get alerts on Telegram"}
+      </Button>
+      {link && (
+        <p className="text-xs text-neutral-500">
+          Telegram did not open?{" "}
+          <a href={link} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-black">
+            Open the link
+          </a>{" "}
+          (it works for 24 hours).
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The signed-in person's own account: password, authenticator, away, alerts. */
 export function AccountScreen() {
   const { user, role } = useSession();
   if (!user) return <LoadingState />;
@@ -96,6 +132,9 @@ export function AccountScreen() {
       </Section>
       <Section title="Alerts on this device" index={3}>
         <PushAlerts />
+      </Section>
+      <Section title="Alerts on Telegram" index={4}>
+        <TelegramAlerts isLinked={user.telegram_linked} />
       </Section>
     </div>
   );

@@ -7,12 +7,13 @@ import { isClosedStage } from "@/config/stages";
 import type { DealStage } from "@/lib/api/client";
 import { useProducts } from "@/lib/api/catalogue";
 import { useRequestsByDeal } from "@/lib/api/change-requests";
-import { type Deal, type DealFilters, hasAcceptedQuote, moveDeal, useFilteredDeals } from "@/lib/api/crm";
-import { EMPTY_FILTERS, type PipelineFilters, applyFilters, moveBlockedReason } from "@/lib/pipeline-cards";
+import { type Deal, type DealFilters, hasAcceptedQuote, moveDeal, useBuyers, useFilteredDeals } from "@/lib/api/crm";
+import { EMPTY_FILTERS, type PipelineFilters, applyFilters, filterBuyerCards, moveBlockedReason } from "@/lib/pipeline-cards";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
 import { showToast } from "@/components/Toaster";
 import { ExportButtons } from "@/components/ExportButtons";
+import { BuyerBoard } from "@/components/pipeline/BuyerBoard";
 import { KanbanBoard } from "@/components/pipeline/KanbanBoard";
 import { NewDealForm } from "@/components/pipeline/NewDealForm";
 import { PipelineTable } from "@/components/pipeline/PipelineTable";
@@ -34,7 +35,8 @@ function toDealFilters(server: ServerFilters, ownerId: string): DealFilters {
 }
 
 /** The last search, filters and view, so they are still set when the person comes back to the Pipeline (until a reload). */
-const remembered: { filters: PipelineFilters; server: ServerFilters; view: PipelineView } = { filters: EMPTY_FILTERS, server: EMPTY_SERVER_FILTERS, view: "BOARD" };
+// #180 (16 Dec): the pipeline shows the buyer first
+const remembered: { filters: PipelineFilters; server: ServerFilters; view: PipelineView } = { filters: EMPTY_FILTERS, server: EMPTY_SERVER_FILTERS, view: "BUYERS" };
 
 /** useState that also keeps its value in `remembered`. */
 function useRemembered<K extends keyof typeof remembered>(key: K) {
@@ -60,7 +62,9 @@ export function PipelineScreen() {
   // A sales person only sees their own deals, so the owner filter is for the roles that see everyone's.
   const canFilterByOwner = can(role, "SEE_ALL_DEALS");
   const filters = canFilterByOwner ? savedFilters : { ...savedFilters, ownerId: "" };
-  const { data: deals, error } = useFilteredDeals(toDealFilters(serverFilters, filters.ownerId));
+  const dealFilters = toDealFilters(serverFilters, filters.ownerId);
+  const { data: deals, error } = useFilteredDeals(dealFilters);
+  const { data: buyers, error: buyersError } = useBuyers(view === "BUYERS" ? dealFilters : null);
   const requestsByDeal = useRequestsByDeal();
 
   if (error && !deals) return <ErrorState message={error.message} />;
@@ -73,6 +77,29 @@ export function PipelineScreen() {
     setFilters({ ...EMPTY_FILTERS, sort: filters.sort });
     setServerFilters(EMPTY_SERVER_FILTERS);
   };
+
+  const emptyState = (
+    <div className="animate-enter lift panel flex flex-col items-center py-16 text-center">
+      <SearchX className="size-6 text-neutral-400" />
+      <p className="mt-3 font-medium">No deals</p>
+      {deals.length > 0 && (
+        <Button variant="secondary" className="mt-5" onClick={clearFilters}>
+          Clear filters
+        </Button>
+      )}
+    </div>
+  );
+  const visibleCards = buyers ? filterBuyerCards(buyers, filters, nameOf) : null;
+  const buyersBody =
+    buyersError && !buyers ? (
+      <ErrorState message={buyersError.message} />
+    ) : !visibleCards ? (
+      <LoadingState />
+    ) : visibleCards.length === 0 ? (
+      emptyState
+    ) : (
+      <BuyerBoard cards={visibleCards} ownerName={nameOf} />
+    );
 
   const handleMove = async (deal: Deal, targetStage: DealStage) => {
     // Leaving Quotation depends on the quote: once the customer accepted it, Negotiation is skipped.
@@ -110,16 +137,10 @@ export function PipelineScreen() {
         canSeeTeamFlags={canFilterByOwner}
       />
 
-      {visibleDeals.length === 0 ? (
-        <div className="animate-enter lift panel flex flex-col items-center py-16 text-center">
-          <SearchX className="size-6 text-neutral-400" />
-          <p className="mt-3 font-medium">No deals</p>
-          {deals.length > 0 && (
-            <Button variant="secondary" className="mt-5" onClick={clearFilters}>
-              Clear filters
-            </Button>
-          )}
-        </div>
+      {view === "BUYERS" ? (
+        buyersBody
+      ) : visibleDeals.length === 0 ? (
+        emptyState
       ) : view === "BOARD" ? (
         <KanbanBoard deals={visibleDeals} ownerName={nameOf} requestsByDeal={requestsByDeal} onMove={handleMove} />
       ) : (

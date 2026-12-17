@@ -32,7 +32,7 @@ import {
 } from "./demo-store";
 
 const HOUR = 3_600_000;
-const STAGE_FLOW: DealStage[] = ["NEW", "QUALIFIED", "QUOTATION", "NEGOTIATION", "READY_TO_CLOSE", "PAYMENT", "WON"];
+const STAGE_FLOW: DealStage[] = ["NEW", "QUALIFIED", "QUOTATION", "NEGOTIATION", "READY_TO_CLOSE", "WON"]; // no PAYMENT (#321)
 
 export type Handler = (params: string[], body: Body, query: URLSearchParams) => Response;
 
@@ -129,6 +129,19 @@ const DEAL_ROUTES: [string, RegExp, Handler][] = [
     return json({ items: wantsDecided ? items.sort((a, b) => (b.decided_at ?? "").localeCompare(a.decided_at ?? "")) : items, next_cursor: null });
   }],
   ["GET", /^\/v1\/deals$/, (_, __, query) => json({ items: getState().deals.filter(canSee).filter((deal) => matchesDealQuery(deal, query)).map(summaryOf), next_cursor: null })],
+  // #180: the board by buyer: the sample's deals grouped by their buyer, newest activity first (before /deals/{id})
+  ["GET", /^\/v1\/deals\/buyers$/, (_, __, query) => {
+    const byBuyer = new Map<string, DealDetail[]>();
+    for (const deal of getState().deals.filter(canSee).filter((item) => matchesDealQuery(item, query))) byBuyer.set(deal.contact.id, [...(byBuyer.get(deal.contact.id) ?? []), deal]);
+    const items = [...byBuyer.values()].map((deals) => {
+      const { contact } = deals[0];
+      return {
+        contact_id: contact.id, name: contact.full_name, company: contact.company ?? null, phone: contact.phone_e164 ?? contact.whatsapp_e164 ?? null, email: contact.email ?? null,
+        confirmed: Boolean(contact.confirmed), identified: deals[0].buyer_identified, last_activity_at: deals.map((deal) => deal.updated_at).sort().at(-1) ?? nowIso(), deals: deals.map(summaryOf),
+      };
+    });
+    return json({ items: items.sort((a, b) => b.last_activity_at.localeCompare(a.last_activity_at)), next_cursor: null });
+  }],
   // next_stages is worked out fresh, so it follows stage moves and accepted quotes (WP-E28).
   ["GET", /^\/v1\/deals\/([^/]+)$/, withDeal((deal) => json({ ...deal, next_stages: sampleNextStages(deal.stage, getState().quotes[deal.id][0]?.status === "accepted") }))],
   ["GET", /^\/v1\/deals\/([^/]+)\/timeline$/, withDeal((deal) => json({ items: getState().timeline[deal.id], next_cursor: null }))],
@@ -153,12 +166,18 @@ const DEAL_ROUTES: [string, RegExp, Handler][] = [
     return json(deal);
   })],
   ["POST", /^\/v1\/deals\/([^/]+)\/payments$/, withDeal((deal, body) => {
+    // #193 (16 Dec): a payment is recorded on a Ready to close or Won deal and never moves the stage.
+    if (deal.stage !== "READY_TO_CLOSE" && deal.stage !== "WON") return problem(422, "A payment is recorded once the deal is ready to close");
     const amount = body.amount ? ` · ${body.currency} ${body.amount}` : "";
-    changeDeal(deal, { stage: "PAYMENT" }, `Advance payment confirmed${amount}`);
+    changeDeal(deal, {}, `Payment recorded${amount}`);
     return json({ id: `${deal.id}-p${nextReference++}`, deal_id: deal.id, amount: body.amount ?? null, currency: body.currency ?? null, method: body.method ?? null, reference: body.reference ?? null, paid_on: body.paid_on ?? null }, 201);
   })],
   ["POST", /^\/v1\/deals\/([^/]+)\/won$/, withDeal((deal, body) => {
-    changeDeal(deal, { stage: "WON", ai_enabled: false, ai_paused_reason: null, next_action_at: null }, "Marked won");
+    // #321: WON straight from Ready to close; the advance, if any, comes in the same call.
+    if (deal.stage !== "READY_TO_CLOSE") return problem(422, "A deal is won from Ready to close");
+    const advance = body.advance as { amount?: string | null; currency?: string | null } | null | undefined;
+    const paid = advance?.amount ? ` · advance ${advance.currency} ${advance.amount}` : "";
+    changeDeal(deal, { stage: "WON", ai_enabled: false, ai_paused_reason: null, next_action_at: null }, `Marked won${paid}`);
     const order = {
       id: demoId("deal", dealNumberOf(deal), 9), number: `O-${dealNumberOf(deal)}`, deal_id: deal.id, status: "in_production", production_started_on: nowIso().slice(0, 10),
       ready_on: null, shipped_on: null, delivered_on: null, tracking_ref: null, created_at: nowIso(),
@@ -193,11 +212,15 @@ const DEAL_ROUTES: [string, RegExp, Handler][] = [
     changeDeal(deal, { personal_contact_shared_at: nowIso() }, "Shared a personal contact with the buyer");
     return json(deal);
   })],
+  // #168 (16 Dec): the manager or the MD takes a deal over; the one who took it, or the MD, hands it back
   ["POST", /^\/v1\/deals\/([^/]+)\/takeover$/, withDeal((deal) => {
+    if (!["manager", "md"].includes(currentUser()?.role ?? "")) return problem(403, "Only the manager or the MD takes a deal over");
     changeDeal(deal, { taken_over_by: currentUser()?.id ?? null }, "Took the deal over");
     return json(deal);
   })],
   ["POST", /^\/v1\/deals\/([^/]+)\/handback$/, withDeal((deal) => {
+    const me = currentUser();
+    if (deal.taken_over_by && me?.role !== "md" && deal.taken_over_by !== me?.id) return problem(403, "The person who took the deal over, or the MD, hands it back");
     changeDeal(deal, { taken_over_by: null }, "Handed the deal back");
     return json(deal);
   })],
@@ -254,8 +277,14 @@ const QUOTE_ROUTES: [string, RegExp, Handler][] = [
     const deal = dealOfApproval(approval);
     const version = findVersion(approval.quote_version_id)!;
     const decision = body.decision as "approve" | "reject" | "correct";
-    Object.assign(approval, { status: { approve: "approved", reject: "rejected", correct: "corrected" }[decision], decided_by: currentUser()?.id ?? null, decided_at: nowIso(), decision_note: (body.note as string) ?? null });
+    // like the backend: a correction or a rejection needs a note for the team
+    if (decision !== "approve" && !String(body.note ?? "").trim()) return problem(422, "a reject or correction needs a note for the team");
+    const me = currentUser();
+    Object.assign(approval, { status: { approve: "approved", reject: "rejected", correct: "corrected" }[decision], decided_by: me?.id ?? null, decided_by_name: me?.full_name ?? null, decided_at: nowIso(), decision_note: (body.note as string) ?? null });
     version.status = { approve: "sent", reject: "rejected", correct: "correction_requested" }[decision];
+    // #218: the version carries its approval (with the approver's name) and, once approved, when and where it went
+    version.approval = { kind: approval.kind, status: approval.status, decided_by: approval.decided_by, decided_by_name: me?.full_name ?? null, decided_at: approval.decided_at, decision_note: approval.decision_note };
+    if (decision === "approve") Object.assign(version, { sent_at: nowIso(), sent_channels: [deal.contact.preferred_channel === "email" ? "email" : "whatsapp", ...(deal.contact.email && deal.contact.preferred_channel !== "email" ? ["email"] : [])] });
     if (decision === "approve") version.pdf_s3_key = `quotes/${deal.number}-v${version.version_no}.pdf`;
     changeDeal(deal, {}, `${{ approve: "Approved", reject: "Rejected", correct: "Asked for a correction on" }[decision]} quote v${version.version_no}${body.note ? `: ${body.note}` : ""}`);
     if (decision === "approve") changeDeal(deal, { next_action_at: new Date(Date.now() + 48 * HOUR).toISOString() }, `Sent quote v${version.version_no} to the buyer`, "ai");

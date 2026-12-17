@@ -16,9 +16,20 @@ import { DealControlsCard, OpenRequestBanner } from "@/components/deal/DealContr
 import { DealLines } from "@/components/deal/DealLines";
 import { DealOrder } from "@/components/deal/DealOrder";
 import { QuotePanel } from "@/components/deal/QuotePanel";
+import { WinbackPanel } from "@/components/deal/WinbackPanel";
 import { RequestCard } from "@/components/requests/RequestCard";
 import { StageProgress } from "@/components/StageProgress";
 import { Avatar, DealFlag, DetailList, ErrorState, LoadingState, Section, StageTag, StatCard, enterDelay } from "@/components/ui";
+
+/** 2.14 (17 Dec): "14:05, Asia/Riyadh": the buyer's own clock, which follow-ups and messages keep to. */
+function localTimeOf(zone: string, now: number | null): string {
+  if (now === null) return zone;
+  try {
+    return `${new Date(now).toLocaleTimeString("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit" })}, ${zone}`;
+  } catch {
+    return zone; // a zone this browser doesn't know
+  }
+}
 
 /** Requirement fields as people say them, for the "Missing:" line; any other code is humanized. */
 const MISSING_FIELD_LABEL: Record<string, string> = {
@@ -102,6 +113,8 @@ export function DealDetail({ id }: { id: string }) {
               <DealFlag deal={deal} />
               {/* #103: a basic deal (description and one channel) is priced by hand. */}
               {deal.qualification === "basic" && !["WON", "LOST"].includes(deal.stage) && <span className="rounded-full border border-black px-2.5 py-1 text-[10px] font-semibold">Pricing needed</span>}
+              {/* #320 (16 Dec): a drafted quote waits for Approval 1; the stage moves only when it is sent. */}
+              {deal.quotation_in_progress && <span className="rounded-full border border-black px-2.5 py-1 text-[10px] font-semibold">Quotation in progress</span>}
               {deal.taken_over_by && <span className="rounded-full bg-black px-2.5 py-1 text-[10px] font-semibold text-white">Taken over by {nameOf(deal.taken_over_by)}</span>}
             </div>
             <p className="mt-1 text-sm text-neutral-500">{[deal.number, productLabel].filter(Boolean).join(" · ")}</p>
@@ -137,6 +150,7 @@ export function DealDetail({ id }: { id: string }) {
       <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-3">
         <div className="space-y-4 md:space-y-5 lg:col-span-2">
           <DealRequests dealId={deal.id} />
+          <WinbackPanel deal={deal} />
           <QuotePanel deal={deal} />
           <DealOrder deal={deal} />
           <DealLines deal={deal} />
@@ -144,6 +158,8 @@ export function DealDetail({ id }: { id: string }) {
             <DetailList
               items={[
                 ["Name", contact.full_name],
+                // #179 (16 Dec): the buyer confirmed their details in the chat (✓✓); the AI never sees them.
+                ["Details", deal.buyer_confirmed ? "✓✓ Confirmed by the buyer" : deal.buyer_identified ? "Not confirmed yet" : "Website visitor (not identified)"],
                 ["Company", contact.company?.name],
                 ["Phone", contact.phone_e164],
                 // Only a problem with the number is worth a line ("valid" and "unknown" are not).
@@ -155,8 +171,14 @@ export function DealDetail({ id }: { id: string }) {
                 ["Telegram", contact.telegram_chat_id && "Connected"],
                 ["Contact via", contact.preferred_channel && channelLabel(contact.preferred_channel)],
                 ["Language", contact.language && languageName(contact.language)],
+                // 17 Dec (step 14): from the phone's country or the delivery country; follow-ups keep to it.
+                ["Buyer's local time", contact.timezone && localTimeOf(contact.timezone, now)],
               ]}
             />
+            {/* #216 / #297: a wrong or changed phone, email or Telegram id is corrected on the contact */}
+            <Link href={`/contacts?contact=${contact.id}`} className="mt-4 inline-block text-sm font-medium underline underline-offset-4">
+              Correct the phone, email or Telegram
+            </Link>
           </Section>
         </div>
         <div className="space-y-4 md:space-y-5">

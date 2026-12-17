@@ -30,6 +30,8 @@ function LineForm({ deal, line, products, onClose }: { deal: DealDetail; line?: 
     country: line?.delivery_country ?? deal.requirements[0]?.delivery_country ?? "",
     city: line?.delivery_city ?? "",
     neededBy: line?.needed_by ?? "",
+    // #284: the salesperson's carton plan (units per shipping carton); saving it recounts the cartons and confirms it
+    unitsPerCarton: line?.spec?.carton_units ? String(line.spec.carton_units) : "",
   };
   const [draft, setDraft] = useState(start);
   const update = (patch: Partial<typeof start>) => setDraft((current) => ({ ...current, ...patch }));
@@ -48,7 +50,9 @@ function LineForm({ deal, line, products, onClose }: { deal: DealDetail; line?: 
     };
     if (!line) return void addDealLine(deal, full).then((result) => result && onClose());
     const changes: Partial<Record<keyof typeof start, keyof DealLineInput>> = { sku: "product_sku", text: "product_text", quantity: "quantity", unit: "unit", country: "delivery_country", city: "delivery_city", neededBy: "needed_by" };
-    const patch = Object.fromEntries(Object.entries(changes).filter(([key]) => draft[key as keyof typeof start] !== start[key as keyof typeof start]).map(([, field]) => [field, full[field]]));
+    const patch: DealLineInput = Object.fromEntries(Object.entries(changes).filter(([key]) => draft[key as keyof typeof start] !== start[key as keyof typeof start]).map(([, field]) => [field, full[field]]));
+    const perCarton = Number(draft.unitsPerCarton);
+    if (draft.unitsPerCarton !== start.unitsPerCarton && Number.isInteger(perCarton) && perCarton >= 1) patch.units_per_carton = perCarton;
     if (Object.keys(patch).length === 0) return onClose();
     void editDealLine(deal, line.id, patch).then((result) => result && onClose());
   };
@@ -63,6 +67,18 @@ function LineForm({ deal, line, products, onClose }: { deal: DealDetail; line?: 
         <TextInput label="Country (2 letters)" value={draft.country} onChange={(event) => update({ country: event.target.value })} maxLength={2} />
         <TextInput label="City" value={draft.city} onChange={(event) => update({ city: event.target.value })} />
         <DateInput label="Needed by" className="col-span-2" value={draft.neededBy} onChange={(event) => update({ neededBy: event.target.value })} />
+        {line && (
+          <TextInput
+            label="Units per shipping carton"
+            className="col-span-2"
+            type="number"
+            min="1"
+            step="1"
+            value={draft.unitsPerCarton}
+            onChange={(event) => update({ unitsPerCarton: event.target.value })}
+            placeholder="e.g. 20 (the cartons are recounted and the plan confirmed)"
+          />
+        )}
       </div>
     </FormCard>
   );
@@ -103,7 +119,7 @@ export function DealLines({ deal }: { deal: DealDetail }) {
     <Section title={lines.length > 1 ? `Products (${lines.length})` : "Product"} index={5}>
       <ul className="-mt-2 divide-y divide-dashed divide-neutral-200">
         {lines.map((line, index) => {
-          const { units, cartons } = lineExtras(line);
+          const { units, cartons, printing } = lineExtras(line);
           const requested = requestedFor(line, index);
           const item = products?.find((product) => product.id === line.product_id);
           return (
@@ -123,6 +139,8 @@ export function DealLines({ deal }: { deal: DealDetail }) {
                       ),
                     ],
                     ["Shipping cartons", cartons],
+                    // 17 Dec (§23 scenario 5): printing asked before the first quote: the quote is a Pricing needed task
+                    ["Printing", printing],
                     ["Deliver to", [line.delivery_city, line.delivery_country && countryName(line.delivery_country)].filter(Boolean).join(", ")],
                     ["Needed by", line.needed_by && formatDate(line.needed_by)],
                   ]}

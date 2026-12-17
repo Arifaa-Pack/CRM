@@ -1,10 +1,11 @@
 "use client";
 
-import { Columns3, List, Search, SlidersHorizontal, X } from "lucide-react";
+import { Columns3, List, Search, SlidersHorizontal, UsersRound, X } from "lucide-react";
 import { type PipelineFilters, type PipelineSort, hasActiveFilters } from "@/lib/pipeline-cards";
 import { SegmentedControl } from "@/components/ui";
 
-export type PipelineView = "BOARD" | "TABLE";
+/** #180: by buyer (the default), the stage board, or the table. */
+export type PipelineView = "BUYERS" | "BOARD" | "TABLE";
 
 const SORT_LABEL: Record<PipelineSort, string> = {
   DEFAULT: "Sort: Default",
@@ -13,6 +14,7 @@ const SORT_LABEL: Record<PipelineSort, string> = {
 };
 
 const VIEWS = [
+  { id: "BUYERS", label: "By buyer", icon: UsersRound },
   { id: "BOARD", label: "Board", icon: Columns3 },
   { id: "TABLE", label: "Table", icon: List },
 ] as const;

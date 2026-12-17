@@ -97,7 +97,7 @@ function ManagerSection({ board }: { board: ManagerBoard }) {
         {summary && <BarList title="Deals by stage (team)" entries={byStage(summary.deals_by_stage)} />}
         <BarList title="Change requests" entries={sortedEntries(board.change_requests_by_type)} />
         <BarList title="Why buyers opted out" entries={sortedEntries(board.opt_out_reasons)} />
-        {summary && <BarList title="Material rates (days old)" entries={summary.materials.map((material) => [`${material.material_code}${material.level === "ok" ? "" : ` · ${RATE_AGE[material.level] ?? humanize(material.level)}`}`, material.days_since_approval ?? 0])} format={(days) => `${days} d`} />}
+        {summary?.materials && <BarList title="Material rates (days old)" entries={summary.materials.map((material) => [`${material.material_code}${material.level === "ok" ? "" : ` · ${RATE_AGE[material.level] ?? humanize(material.level)}`}`, material.days_since_approval ?? 0])} format={(days) => `${days} d`} />}
       </div>
     </>
   );
@@ -157,8 +157,9 @@ function Dashboards({ today }: { today: number }) {
         </div>
       </PageHeader>
       {sales.error && !sales.data ? <ErrorState message={sales.error.message} /> : sales.data ? <SalesSection board={sales.data} /> : <LoadingState />}
-      {manager.data && <ManagerSection board={manager.data} />}
-      {md.data && <MdSection board={md.data} />}
+      {/* #257 (16 Dec): a refused board says why (e.g. 422 unknown_parameter names the parameter), never stays blank */}
+      {manager.error && !manager.data ? <ErrorState message={manager.error.message} /> : manager.data && <ManagerSection board={manager.data} />}
+      {md.error && !md.data ? <ErrorState message={md.error.message} /> : md.data && <MdSection board={md.data} />}
     </div>
   );
 }

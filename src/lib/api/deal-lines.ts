@@ -51,9 +51,16 @@ export function lineProblemOf(error: ApiError | null): LineProblem | null {
 }
 
 /** What a line's spec says about the item's units and shipping cartons (the AI's own record, §1.1). */
-export function lineExtras(line: DealLine): { units: string | null; cartons: string | null } {
+/**
+ * #282 / #284 (16 Dec): a unit is the item's ERP pack ("1 unit = 1,000 pcs"); a carton is only the shipping carton,
+ * holding N units. What the line's spec says about both, and (17 Dec) a printing request saved before the first
+ * quote (`spec.printing`, the buyer's own words: the quote is then a Pricing needed task).
+ */
+export function lineExtras(line: DealLine): { units: string | null; cartons: string | null; printing: string | null } {
   const spec = line.spec ?? {};
   const units = spec.erp_units ? `${spec.erp_units} units of the item's packing` : null;
-  const cartons = spec.cartons ? `${spec.cartons} cartons${spec.carton_pcs ? ` of ${spec.carton_pcs}` : ""}${spec.carton_plan ? ` (${spec.carton_plan})` : ""}` : null;
-  return { units, cartons };
+  const perCarton = spec.carton_units ? `${spec.carton_units} units${spec.carton_pcs ? ` (${Number(spec.carton_pcs).toLocaleString("en-AE")} pcs)` : ""}` : spec.carton_pcs ? `${spec.carton_pcs} pcs` : null;
+  const cartons = spec.cartons ? `${spec.cartons} shipping cartons${perCarton ? ` of ${perCarton}` : ""}${spec.carton_plan ? ` · ${spec.carton_plan}` : ""}` : null;
+  const printing = typeof spec.printing === "string" && spec.printing.trim() ? spec.printing.trim() : null;
+  return { units, cartons, printing };
 }

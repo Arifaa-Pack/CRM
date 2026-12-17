@@ -69,7 +69,10 @@ export const findVersion = (id: string) => Object.values(getState().quotes).flat
 
 export function summaryOf(deal: DealDetail) {
   const { id, number, stage, ai_enabled, ai_paused_reason, currency, concessions_used, next_action_at, owner_user_id, taken_over_by, opted_out_at, version, updated_at } = deal;
-  return { id, number, stage, ai_enabled, ai_paused_reason, currency, concessions_used, next_action_at, owner_user_id, taken_over_by, opted_out_at, version, updated_at };
+  // #320 / #180: the badge, the buyer first, and what the deal is for (each line's product, in order)
+  const buyer = { contact_id: deal.contact.id, buyer_name: deal.contact.full_name, buyer_confirmed: deal.buyer_confirmed, buyer_identified: deal.buyer_identified };
+  const products = deal.requirements.map((line) => line.product_text ?? "").filter(Boolean);
+  return { id, number, stage, ai_enabled, ai_paused_reason, currency, concessions_used, next_action_at, owner_user_id, taken_over_by, opted_out_at, version, updated_at, quotation_in_progress: deal.quotation_in_progress, ...buyer, products };
 }
 
 /** Applies a change to a deal: bumps its version and logs the event on its timeline (a message when on a channel). */

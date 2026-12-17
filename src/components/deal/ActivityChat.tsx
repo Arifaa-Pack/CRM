@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { type DealDetail, type TimelineEvent, useTimeline } from "@/lib/api/crm";
 import { channelLabel, humanize } from "@/lib/format";
@@ -73,13 +74,27 @@ export function ActivityChat({ deal }: { deal: DealDetail }) {
                         {senderOf(event)}
                         {event.channel && <span className="font-normal"> · {channelLabel(event.channel)}</span>}
                       </p>
-                      <p className="mt-0.5 leading-snug">{event.summary}</p>
+                      <p className="mt-0.5 leading-snug whitespace-pre-line wrap-anywhere">{event.summary}</p>
+                      {/* #323 (16 Dec): a line not in English gets its English translation (null for an English line, or
+                          for a few seconds while the AI writes it): both are shown, the English marked. */}
+                      {event.summary_en && (
+                        <p className={`mt-1.5 border-t pt-1.5 leading-snug whitespace-pre-line wrap-anywhere ${fromBuyer ? "border-neutral-200 text-neutral-600" : "border-white/20 text-neutral-300"}`}>
+                          <span className="mr-1 text-[10px] font-semibold tracking-wide uppercase">Translated</span>
+                          {event.summary_en}
+                        </p>
+                      )}
                       <p className={`mt-1 text-right text-[10px] ${fromBuyer ? "text-neutral-500" : "text-neutral-400"}`}>{timeOf(event.at)}</p>
                     </div>
                   </div>
                 ) : (
                   <p className="mx-auto w-fit max-w-[90%] rounded-2xl bg-white/70 px-3 py-1.5 text-center text-[11px] text-neutral-600">
                     <span className="font-semibold text-black">{senderOf(event)}</span> {event.summary.charAt(0).toLowerCase() + event.summary.slice(1)} · {timeOf(event.at)}
+                    {/* #182: "Probably Fatima ...": the saved buyer it points to, one click away */}
+                    {event.ref_type === "contact" && event.ref_id && (
+                      <Link href={`/contacts?contact=${event.ref_id}`} className="ml-1 font-semibold text-black underline underline-offset-2">
+                        Open the saved buyer
+                      </Link>
+                    )}
                   </p>
                 )}
               </div>

@@ -92,7 +92,8 @@ export function InboxRow({ item, now, showKind = true, footer }: { item: InboxIt
   return (
     <DealRow
       href={`/deals/${item.deal_id}`}
-      title={item.title}
+      // #323 (16 Dec): a buyer message in another language also shows its English translation.
+      title={item.title_en ? `${item.title} (English: ${item.title_en})` : item.title}
       detail={[item.deal_number, showKind ? inboxKindLabel(item.kind) : null, dueText(item, now)].filter(Boolean).join(" · ")}
       isUrgent={item.overdue}
       footer={footer}

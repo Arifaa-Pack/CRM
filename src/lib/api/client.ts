@@ -29,7 +29,7 @@ export class ApiError extends Error {
 
 // The access token lives in memory only; the refresh token is an HttpOnly cookie the browser sends itself.
 let accessToken: string | null = null;
-/** Signed in with the authenticator app (`mfa` in the token answer); an email-code session can't approve. */
+/** The two-step sign-in (`mfa` in the token answer): the authenticator app or, since 17 Dec (#333), the emailed code. */
 let isMfaSession = false;
 /** The person has an authenticator app set up (`totp_enrolled` in the token answer). */
 let isTotpEnrolled = false;

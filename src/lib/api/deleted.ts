@@ -10,6 +10,8 @@ import { useApi } from "./use-api";
 
 export type DeletedItem = Schemas["DeletedOut"];
 export type DeletedHistory = Schemas["HistoryOut"];
+/** #317 (16 Dec): the deleted record in full (every field) and every change to it, oldest first. */
+export type DeletedDetail = Schemas["DeletedDetailOut"];
 export type DeletedKind = "deal" | "requirement" | "contact" | "company" | "product" | "task" | "user";
 
 export const KIND_LABEL: Record<DeletedKind, string> = {
@@ -59,6 +61,12 @@ export function deleteRecord(kind: Exclude<DeletedKind, "requirement">, id: stri
 /** Manager / MD only (null skips the call); kind narrows the list. */
 export const useDeletedItems = (kind: DeletedKind | null, canSee: boolean) =>
   useApi(canSee ? `${DELETED}:${kind ?? "all"}` : null, async () => unwrap(await api.GET("/v1/deleted", { params: { query: { kind: kind ?? undefined, limit: 200 } } })));
+
+/** #317: the whole record and its history, loaded when its details open (manager / MD). */
+export const useDeletedDetail = (item: DeletedItem | null) =>
+  useApi(item ? `${DELETED}:detail:${item.kind}:${item.id}` : null, async () =>
+    unwrap(await api.GET("/v1/deleted/{kind}/{row_id}", { params: { path: { kind: item!.kind, row_id: item!.id } } })),
+  );
 
 /** Every delete and restore of one item (the audit trail), loaded when its details open. */
 export const useDeletedHistory = (item: DeletedItem | null) =>

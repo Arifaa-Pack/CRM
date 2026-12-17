@@ -41,7 +41,9 @@ export function ProductDrawer({ children, onClose }: { children: ReactNode; onCl
 function CrmFields({ product, canEdit }: { product: Product; canEdit: boolean }) {
   const initial = {
     moq: product.moq?.toString() ?? "",
-    carton_qty: product.carton_qty?.toString() ?? "",
+    // #282 / #284 (16 Dec): a unit is the ERP pack; a carton is only the shipping carton (N units)
+    pieces_per_unit: (product.pieces_per_unit ?? product.carton_qty)?.toString() ?? "",
+    units_per_carton: product.units_per_carton?.toString() ?? "",
     unit: product.unit,
     lead_min: product.default_lead_days_min?.toString() ?? "",
     lead_max: product.default_lead_days_max?.toString() ?? "",
@@ -59,7 +61,8 @@ function CrmFields({ product, canEdit }: { product: Product; canEdit: boolean })
         <DetailList
           items={[
             ["MOQ", product.moq?.toLocaleString()],
-            ["Carton", product.carton_qty && `${product.carton_qty} ${product.unit}`],
+            ["Pieces per unit", form.pieces_per_unit && `1 unit = ${Number(form.pieces_per_unit).toLocaleString("en-AE")} ${product.unit}`],
+            ["Units per shipping carton", form.units_per_carton && `${form.units_per_carton} units`],
             ["Delivery", product.default_lead_days_min !== null && `${product.default_lead_days_min}–${product.default_lead_days_max} days`],
             ["Quotable", product.is_quotable ? "Yes" : "No"],
             ["Active", product.is_active ? "Yes" : "No"],
@@ -77,7 +80,8 @@ function CrmFields({ product, canEdit }: { product: Product; canEdit: boolean })
   const save = async () => {
     const edit: ProductEdit = {
       moq: toNumber(form.moq),
-      carton_qty: toNumber(form.carton_qty),
+      pieces_per_unit: toNumber(form.pieces_per_unit),
+      units_per_carton: toNumber(form.units_per_carton),
       unit: form.unit.trim() || null,
       default_lead_days_min: toNumber(form.lead_min),
       default_lead_days_max: toNumber(form.lead_max),
@@ -104,7 +108,8 @@ function CrmFields({ product, canEdit }: { product: Product; canEdit: boolean })
     >
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <TextInput label="MOQ" type="number" min="1" value={form.moq} onChange={(event) => update({ moq: event.target.value })} />
-        <TextInput label="Carton qty" type="number" min="1" value={form.carton_qty} onChange={(event) => update({ carton_qty: event.target.value })} />
+        <TextInput label="Pieces per unit" type="number" min="1" value={form.pieces_per_unit} onChange={(event) => update({ pieces_per_unit: event.target.value })} />
+        <TextInput label="Units per shipping carton" type="number" min="1" value={form.units_per_carton} onChange={(event) => update({ units_per_carton: event.target.value })} />
         <TextInput label="Unit" value={form.unit} onChange={(event) => update({ unit: event.target.value })} maxLength={16} />
         <TextInput label="Delivery days from" type="number" min="0" max="365" value={form.lead_min} onChange={(event) => update({ lead_min: event.target.value })} />
         <TextInput label="Delivery days to" type="number" min="0" max="365" value={form.lead_max} onChange={(event) => update({ lead_max: event.target.value })} />

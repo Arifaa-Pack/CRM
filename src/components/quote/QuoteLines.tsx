@@ -1,18 +1,24 @@
 import type { QuoteVersion } from "@/lib/api/crm";
 import { formatCount, formatMoney } from "@/lib/format";
+import { isFreight } from "@/components/quote/quoteStatus";
 
 type Line = QuoteVersion["lines"][number];
 
 /**
- * CRM-03 (#114): pieces with cartons and the carton price, worded like the PDF ("= 6 units of 1000", "per unit of
- * 1000"). Nothing extra when the line has no carton size.
+ * CRM-03 (#114) and #282 (16 Dec): pieces with the item's units and the price per unit, worded like the PDF ("= 40
+ * units of 500 pcs", "AED 56.35 per unit of 500 pcs"). A unit is the ERP pack, never the shipping carton. The newer
+ * pieces_per_unit / units / unit_pack_price fields first, the older carton_* ones as before. Nothing extra without a
+ * pack size, or on the freight line.
  */
 function cartonNotes(line: Line, currency: string) {
-  if (!line.carton_qty) return { quantity: null, price: null };
-  const size = formatCount(String(line.carton_qty));
+  const size = line.pieces_per_unit ?? line.carton_qty;
+  if (!size || isFreight(line)) return { quantity: null, price: null };
+  const pieces = `${formatCount(String(size))} pcs`;
+  const units = line.units ?? line.cartons;
+  const perUnit = line.unit_pack_price ?? line.carton_price;
   return {
-    quantity: line.cartons ? `= ${formatCount(line.cartons)} units of ${size}` : null,
-    price: line.carton_price ? `${formatMoney(line.carton_price, currency)} per unit of ${size}` : null,
+    quantity: units ? `= ${formatCount(units)} units of ${pieces}` : null,
+    price: perUnit ? `${formatMoney(perUnit, currency)} per unit of ${pieces}` : null,
   };
 }
 
@@ -29,7 +35,7 @@ export function QuoteLines({ quote }: { quote: QuoteVersion }) {
           return (
             <li key={line.line_no} className="py-2.5 text-sm">
               <p>{line.description}</p>
-              <Grey text={line.brand} />
+              <Grey text={isFreight(line) ? "Freight" : line.brand} />
               <p className="mt-0.5 flex justify-between gap-3 text-neutral-500 tabular-nums">
                 <span>
                   {formatCount(line.quantity)} {line.unit} × {formatMoney(line.unit_price, quote.currency)}
@@ -57,7 +63,7 @@ export function QuoteLines({ quote }: { quote: QuoteVersion }) {
               <tr key={line.line_no} className="align-top">
                 <td className="py-2.5 pr-3">
                   {line.description}
-                  <Grey text={line.brand} />
+                  <Grey text={isFreight(line) ? "Freight" : line.brand} />
                 </td>
                 <td className="py-2.5 pr-3 text-right tabular-nums">
                   {formatCount(line.quantity)} {line.unit}

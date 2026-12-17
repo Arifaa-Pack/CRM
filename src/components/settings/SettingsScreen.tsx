@@ -27,7 +27,7 @@ const TABS = [
 type Tab = (typeof TABS)[number]["id"];
 
 /**
- * Tabs that need more than opening Settings. Everything on Prices (proposed and approved material rates, FX) is
+ * Tabs that need more than opening Settings. Everything on Prices (the currency rates; the v2 material rates are gone) is
  * manager / MD only in CRM_API.md, so Admin doesn't get the tab (it would only call endpoints that answer 403).
  */
 // Deleted items (4 Dec, §1.4): the manager and the MD only.
@@ -68,7 +68,7 @@ export function SettingsScreen() {
       </PageHeader>
       {tab === "business" && <BusinessSettings canEdit={can(role, "OPEN_SETTINGS")} />}
       {tab === "users" && <UsersSettings canManage={can(role, "MANAGE_USERS")} />}
-      {tab === "prices" && can(role, "DECIDE_MATERIAL_PRICES") && <PricesSettings canDecide={can(role, "DECIDE_MATERIAL_PRICES")} canSeeFx={can(role, "SEE_FX")} />}
+      {tab === "prices" && can(role, "DECIDE_MATERIAL_PRICES") && <PricesSettings canSeeFx={can(role, "SEE_FX")} />}
       {tab === "channels" && <ChannelsSettings canEditNumbers={can(role, "EDIT_CHANNELS")} canEditTemplates={can(role, "EDIT_TEMPLATES")} />}
       {tab === "texts" && <MessageTexts canEdit={can(role, "EDIT_TEXTS")} />}
       {tab === "company" && <CompanySettings canEdit={can(role, "EDIT_COMPANY")} />}

@@ -18,6 +18,7 @@ import { lineProblemOf } from "@/lib/api/deal-lines";
 import { QuoteCompare } from "@/components/quote/QuoteCompare";
 import { QuoteEditForm } from "@/components/quote/QuoteEditForm";
 import { FinalQuoteForm } from "@/components/quote/FinalQuoteForm";
+import { decisionText, sentText } from "@/components/quote/quoteStatus";
 import { QuoteLines } from "@/components/quote/QuoteLines";
 import { Button, DetailList, Section } from "@/components/ui";
 
@@ -44,13 +45,13 @@ function ApprovalActions({ approval, dealId, hasDelivery }: { approval: { id: st
       <input
         value={note}
         onChange={(event) => setNote(event.target.value)}
-        placeholder="Note (optional)"
+        placeholder="Note (needed to ask for a correction or to reject)"
         className="h-10 w-full rounded-full border border-neutral-200 bg-white px-4 text-sm transition-[border-color,box-shadow] outline-none hover:border-neutral-400 focus:shadow-md placeholder:text-neutral-400 focus:border-black"
       />
       {!hasDelivery && <p className="text-sm font-medium">Select a delivery date to approve this quotation.</p>}
       {!hasMfa && (
         <p className="text-sm font-medium">
-          Sign in with your authenticator app to approve.{" "}
+          This sign-in can&apos;t approve: sign in again with the authenticator app.{" "}
           <Link href="/account" className="underline underline-offset-4 hover:no-underline">
             Account
           </Link>
@@ -60,10 +61,11 @@ function ApprovalActions({ approval, dealId, hasDelivery }: { approval: { id: st
         <Button disabled={!hasDelivery || !hasMfa} onClick={() => decide("approve")}>
           Approve
         </Button>
-        <Button variant="secondary" disabled={!hasMfa} onClick={() => decide("correct")}>
+        {/* the backend refuses a correction or a rejection without a note for the team */}
+        <Button variant="secondary" disabled={!hasMfa || !note.trim()} title={note.trim() ? undefined : "Write a note for the team first"} onClick={() => decide("correct")}>
           Ask for correction
         </Button>
-        <Button variant="secondary" disabled={!hasMfa} onClick={() => decide("reject")}>
+        <Button variant="secondary" disabled={!hasMfa || !note.trim()} title={note.trim() ? undefined : "Write a note for the team first"} onClick={() => decide("reject")}>
           Reject
         </Button>
       </div>
@@ -75,28 +77,41 @@ function ApprovalActions({ approval, dealId, hasDelivery }: { approval: { id: st
  * Who the approval waits for and since when (open), or who decided, when and why (decided). The approvals lists are
  * for the manager and MD; a salesperson sees their own open approval through the inbox.
  */
-function ApprovalStatus({ versionId, canList, approvals }: { versionId: string; canList: boolean; approvals: Approval[] | undefined }) {
+function ApprovalStatus({ version, canList, approvals }: { version: QuoteVersion; canList: boolean; approvals: Approval[] | undefined }) {
   const { data: decided } = useDecidedApprovals(canList);
   const { nameOf } = useStaffNames();
-  const open = approvals?.find((approval) => approval.quote_version_id === versionId);
-  const last = decided?.find((approval) => approval.quote_version_id === versionId);
-  if (!open && !last) return null;
+  const open = approvals?.find((approval) => approval.quote_version_id === version.id);
+  const last = decided?.find((approval) => approval.quote_version_id === version.id);
+  // #218 / #214 (16 Dec): the version carries its own approval with the approver's name, for every role
+  const decision = decisionText(version);
+  const sent = sentText(version);
+  const waitingFor = (approval: Approval) => {
+    const role = ROLE_LABEL[approval.required_role as Role] ?? humanize(approval.required_role);
+    const person = approval.assigned_user_name ?? (approval.assigned_user_id ? nameOf(approval.assigned_user_id) : null);
+    return person ? `${person} (${role})` : role;
+  };
+  if (!open && !last && !decision && !sent) return null;
   return (
     <div className="mt-4 space-y-1 text-xs text-neutral-500">
       {open && (
         <p>
-          Waiting for {open.assigned_user_id ? `${nameOf(open.assigned_user_id)} (${ROLE_LABEL[open.required_role as Role] ?? humanize(open.required_role)})` : ROLE_LABEL[open.required_role as Role] ?? humanize(open.required_role)}
+          Waiting for {waitingFor(open)}
           {" · sent "}
           {formatDateTime(open.submitted_at)} · {humanize(open.kind)}
         </p>
       )}
-      {last && (
-        <p>
-          {humanize(last.status)} by {nameOf(last.decided_by ?? last.approver_user_id ?? null)}
-          {last.decided_at && ` · ${formatDateTime(last.decided_at)}`}
-          {last.decision_note && ` · “${last.decision_note}”`}
-        </p>
+      {decision ? (
+        <p>{decision}</p>
+      ) : (
+        last && (
+          <p>
+            {humanize(last.status)} by {last.decided_by_name ?? nameOf(last.decided_by ?? last.approver_user_id ?? null)}
+            {last.decided_at && ` · ${formatDateTime(last.decided_at)}`}
+            {last.decision_note && ` · “${last.decision_note}”`}
+          </p>
+        )
       )}
+      {sent && <p>{sent}</p>}
     </div>
   );
 }
@@ -123,7 +138,7 @@ export function QuoteValues({ quote }: { quote: QuoteVersion }) {
  * Why "Request quote" was refused, kept on screen: the backend's message (CRM_API.md §6: "show detail"), its reason
  * code, and the deal's missing fields when there are any (the usual cause: the requirement isn't complete yet).
  */
-function QuoteRequestError({ error, missingFields, onClose }: { error: ApiError; missingFields: string[]; onClose: () => void }) {
+function QuoteRequestError({ error, missingFields, onClose, onManual }: { error: ApiError; missingFields: string[]; onClose: () => void; onManual: () => void }) {
   return (
     <div role="alert" className="animate-enter mt-4 space-y-2 rounded-2xl border border-black p-4 text-sm">
       <div className="flex items-start justify-between gap-3">
@@ -138,6 +153,12 @@ function QuoteRequestError({ error, missingFields, onClose }: { error: ApiError;
         {error.status ? `Error ${error.status}` : "No answer from the server"}
         {error.reason && ` · ${error.reason}`}
       </p>
+      {/* #206 (16 Dec): a quote the backend cannot build is made by hand (POST /quotes/manual) */}
+      {error.status === 422 && (
+        <Button variant="secondary" onClick={onManual}>
+          Quote by hand
+        </Button>
+      )}
     </div>
   );
 }
@@ -221,7 +242,7 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
               <LineFixer deal={deal} problem={lineProblem} onFixed={() => void askForQuote()} onClose={() => setQuoteError(null)} />
             </div>
           ) : (
-            <QuoteRequestError error={quoteError} missingFields={deal.missing_fields} onClose={() => setQuoteError(null)} />
+            <QuoteRequestError error={quoteError} missingFields={deal.missing_fields} onClose={() => setQuoteError(null)} onManual={() => { setQuoteError(null); setMode("MANUAL"); }} />
           ))}
       </Section>
     );
@@ -285,7 +306,7 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
       {(currentQuote.approver_summary || currentQuote.change_summary) && (
         <p className="mt-4 text-sm text-neutral-600">{currentQuote.change_summary ?? currentQuote.approver_summary}</p>
       )}
-      <ApprovalStatus versionId={currentQuote.id} canList={can(role, "LIST_APPROVALS")} approvals={approvals} />
+      <ApprovalStatus version={currentQuote} canList={can(role, "LIST_APPROVALS")} approvals={approvals} />
 
       {openApproval && mode === "VIEW" && <ApprovalActions approval={openApproval} dealId={deal.id} hasDelivery={Boolean(currentQuote.delivery_time_text?.trim())} />}
 
@@ -337,10 +358,12 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
                 aria-pressed={compareId === quote.id}
                 className={`flex min-w-0 flex-1 justify-between rounded-full px-2 py-1 text-left transition-colors hover:bg-black/[0.04] hover:text-black ${compareId === quote.id ? "bg-black/[0.06] text-black" : ""}`}
               >
-                <span>
+                <span className="min-w-0">
                   v{quote.version_no} · {formatMoney(quote.total, quote.currency)}
+                  {/* #218: who decided and when it went out, without opening the version */}
+                  {(decisionText(quote) || sentText(quote)) && <span className="block truncate text-[11px]">{[decisionText(quote), sentText(quote)].filter(Boolean).join(" · ")}</span>}
                 </span>
-                <span>{humanize(quote.status)}</span>
+                <span className="shrink-0">{humanize(quote.status)}</span>
               </button>
               {quote.pdf_s3_key && (
                 <button type="button" onClick={() => void openQuotePdf(quote.id)} aria-label={`Open the PDF of version ${quote.version_no}`} className="press shrink-0 rounded-full px-2 py-1 font-medium text-black hover:bg-black/[0.04]">

@@ -9,7 +9,7 @@ type S = Schemas;
 let nextId = 1;
 const newId = () => `00000000-0000-4000-9000-${String(nextId++).padStart(12, "0")}`;
 const countBy = <T,>(items: T[], key: (item: T) => string) => items.reduce<Record<string, number>>((counts, item) => ({ ...counts, [key(item)]: (counts[key(item)] ?? 0) + 1 }), {});
-const OPEN_STAGES = ["NEW", "QUALIFIED", "QUOTATION", "NEGOTIATION", "READY_TO_CLOSE", "PAYMENT"];
+const OPEN_STAGES = ["NEW", "QUALIFIED", "QUOTATION", "NEGOTIATION", "READY_TO_CLOSE"];
 
 const latestQuoteAed = (dealId: string) => Number(getState().quotes[dealId]?.[0]?.total_aed ?? 0);
 const isOpen = (stage: string) => OPEN_STAGES.includes(stage);
@@ -44,17 +44,20 @@ function summary(): S["DashboardSummary"] {
     approvals_overdue: openApprovals.filter((approval) => new Date(approval.deadline_at).getTime() < Date.now()).length,
     open_tasks: inboxItems().length,
     ai_paused_deals: deals.filter((deal) => isOpen(deal.stage) && !deal.ai_enabled).length,
-    materials: getRecords().freshness,
+    materials: null, // v1 (price-list mode): no material rates
   };
 }
 
 const KILL_LEVELS = ["off", "marketing", "calls", "text_only", "hold"];
 
 /** D35: what each level stops, from nothing to holding every outgoing message. */
+/** #278: each channel switched off on its own (true = off), whatever the level. */
+const channelsOff: Record<string, boolean> = { whatsapp: false, email: false, telegram: false, phone: false, web_chat: false, voice: false };
+
 function killSwitchState() {
   const level = getRecords().killSwitch;
   const order = KILL_LEVELS.indexOf(level);
-  return { level, marketing_stopped: order >= 1, calls_stopped: order >= 2, voice_stopped: order >= 3, all_held: order === 4 };
+  return { level, marketing_stopped: order >= 1, calls_stopped: order >= 2, voice_stopped: order >= 3, all_held: order === 4, channels: { ...channelsOff } };
 }
 
 // ---------- Template versions (§5.2) ----------
@@ -157,7 +160,7 @@ export const ADMIN_ROUTES: [string, RegExp, Handler][] = [
   }],
   // The sample keeps each switch as a "features.<key>" setting; the list answers with its key, state and time.
   ["GET", /^\/v1\/feature-flags$/, () =>
-    json(getRecords().settings.filter((item) => item.key.startsWith("features.")).map((item) => ({ key: item.key.slice("features.".length), enabled: Boolean(item.value), updated_at: item.updated_at })))],
+    json(getRecords().settings.filter((item) => item.key.startsWith("features.")).map((item) => ({ key: item.key.slice("features.".length), enabled: Boolean(item.value), updated_at: item.updated_at, purpose: item.description ?? "", default: false })))],
   ["PUT", /^\/v1\/feature-flags\/([^/]+)$/, ([key], body) => {
     const setting = getRecords().settings.find((item) => item.key === `features.${key}`);
     if (setting) Object.assign(setting, { value: Boolean(body.enabled), updated_at: nowIso() });
@@ -176,7 +179,7 @@ export const ADMIN_ROUTES: [string, RegExp, Handler][] = [
     if (getRecords().staff.some((member) => member.email === body.email)) return problem(409, "A user with this email already exists");
     const member: S["UserAdminOut"] = {
       id: newId(), email: String(body.email), full_name: String(body.full_name), role: String(body.role), phone_e164: (body.phone_e164 as string) ?? null, is_active: true, is_away: false,
-      languages: ["en"], countries: [], category_codes: [], alert_channels: ["in_app"], backup_user_id: null, totp_enrolled: false, locked: false,
+      languages: ["en"], countries: [], category_codes: [], alert_channels: ["in_app"], backup_user_id: null, totp_enrolled: false, locked: false, telegram_linked: false,
     };
     getRecords().staff.push(member);
     return json({ user: member, temporary_password: `Arifa-${Math.random().toString(36).slice(2, 8)}-${Math.random().toString(36).slice(2, 8)}` }, 201);
@@ -229,18 +232,13 @@ export const ADMIN_ROUTES: [string, RegExp, Handler][] = [
     return json(template);
   }],
 
-  // ---------- Material prices and the kill switch ----------
-  ["GET", /^\/v1\/price-proposals$/, (_, __, query) => json({ items: getRecords().rates.filter((rate) => rate.status === (query.get("status") ?? "proposed")), next_cursor: null })],
-  ["POST", /^\/v1\/price-proposals\/([^/]+)\/(approve|reject)$/, ([id, decision], body) => {
-    const rate = getRecords().rates.find((item) => item.id === id);
-    if (!rate) return problem(404, "Proposal not found");
-    Object.assign(rate, { status: decision === "approve" ? "approved" : "rejected", decided_at: nowIso(), note: (body.note as string) ?? null }, decision === "approve" && body.rate_per_unit ? { rate_per_unit: String(body.rate_per_unit) } : {});
-    const freshness = getRecords().freshness.find((item) => item.material_code === rate.material_code);
-    if (decision === "approve" && freshness) Object.assign(freshness, { days_since_approval: 0, level: "ok" });
-    return json(rate);
-  }],
-  ["GET", /^\/v1\/materials\/freshness$/, () => json(getRecords().freshness)],
+  // ---------- The kill switch ----------
   ["GET", /^\/v1\/admin\/kill-switch$/, () => json(killSwitchState())],
+  ["PUT", /^\/v1\/admin\/kill-switch\/channels\/([^/]+)$/, ([channel], body) => {
+    if (!(channel in channelsOff)) return problem(422, "Unknown channel");
+    channelsOff[channel] = Boolean(body.off);
+    return json(killSwitchState());
+  }],
   ["PUT", /^\/v1\/admin\/kill-switch$/, (_, body) => {
     getRecords().killSwitch = body.level as S["KillSwitchIn"]["level"];
     return json(killSwitchState());

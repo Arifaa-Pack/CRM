@@ -196,10 +196,8 @@ export function LoginScreen() {
                 {isBusy ? "Sending…" : "Send code to my email"}
               </button>
             )}
-            {/* Email sign-in gives mfa false (CRM_API.md §3): approvals need the app. */}
-            <p className="text-center text-sm font-medium text-black">
-              {step.challenge.methods.includes("totp") ? "An emailed code can’t approve quotes" : "Set up the authenticator app after signing in to approve quotes"}
-            </p>
+            {/* #333 (17 Dec): the emailed code and the app are both the two-step sign-in, with the same rights. */}
+            <p className="text-center text-sm text-neutral-500">Either code signs you in with every right your role has.</p>
             {message && <p className="text-sm font-medium">{message}</p>}
             <button type="button" onClick={() => goTo({ name: "SIGN_IN" })} className={`${LINK} mx-auto block`}>
               Back
