@@ -60,7 +60,7 @@ export function ProfileMenu() {
         <span className="hidden md:block">
           <Avatar name={name} size="lg" inverted />
         </span>
-        <span className="hidden min-w-0 text-center md:block">
+        <span className="hidden w-full min-w-0 text-center md:block">
           <span className="block truncate text-sm font-semibold">{name || " "}</span>
           <span className="flex items-center justify-center gap-1 text-xs text-neutral-500">
             {user ? ROLE_LABEL[role] : " "} <ChevronsUpDown className="size-3" />

@@ -25,10 +25,12 @@ interface DataTableProps<Row> {
   mobileCard?: (row: Row) => ReactNode;
   /** The card has its own buttons (e.g. Restore), so it is a plain box, not one big button. */
   cardHasButtons?: boolean;
+  /** Column headers in capitals (team request: Inventory and Catalog pages). */
+  capsHeaders?: boolean;
 }
 
 /** The list layout every records screen shares: fixed columns, a main line and a grey line per cell. */
-export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, minWidth = 720, emptyText = "Nothing here", mobileCard, cardHasButtons = false }: DataTableProps<Row>) {
+export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, minWidth = 720, emptyText = "Nothing here", mobileCard, cardHasButtons = false, capsHeaders = false }: DataTableProps<Row>) {
   if (rows.length === 0) {
     return (
       <div className="animate-enter panel flex flex-col items-center py-16 text-center">
@@ -46,7 +48,7 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
           ))}
         </colgroup>
         <thead>
-          <tr className="text-left text-xs text-neutral-500">
+          <tr className={`text-left text-xs text-neutral-500 ${capsHeaders ? "uppercase tracking-wide" : ""}`}>
             {columns.map((column) => (
               <th key={column.label} scope="col" className={`px-4 py-3 font-medium ${column.alignRight ? "text-right" : ""}`}>
                 {column.label}

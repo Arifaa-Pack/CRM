@@ -17,7 +17,7 @@ export function DeleteRecord({ kind, id, label, warning, onDeleted }: { kind: Ex
   if (!isOpen) {
     return (
       <button type="button" onClick={() => setIsOpen(true)} className="press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover:bg-black/5 hover:text-black">
-        Delete {label.toLowerCase()}…
+        Delete {label.toLowerCase()}
       </button>
     );
   }

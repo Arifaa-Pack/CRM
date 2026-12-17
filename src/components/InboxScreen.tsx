@@ -4,9 +4,8 @@ import { Search } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { useState } from "react";
 import { useInbox } from "@/lib/api/crm";
-import { humanize } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
-import { TASK_LABEL, isClosableTask } from "@/lib/api/tasks";
+import { inboxKindLabel, inboxTabLabel, inboxTabOf, isClosableTask } from "@/lib/api/tasks";
 import { EmptyRow, InboxRow } from "@/components/lists";
 import { TaskActions } from "@/components/TaskActions";
 import { ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
@@ -26,17 +25,15 @@ export function InboxScreen() {
   if (error && !inbox) return <ErrorState message={error.message} />;
   if (!inbox || now === null) return <LoadingState />;
 
-  const kinds = [...new Set(inbox.map((item) => item.kind))];
+  const kinds = [...new Set(inbox.map((item) => inboxTabOf(item.kind)))];
   const kind = kinds.includes(selectedKind) ? selectedKind : ALL;
   // Each tab says how many items it holds: "All (4)", "Approvals (2)".
-  const countOf = (id: string) => inbox.filter((item) => item.kind === id).length;
-  const plural = (text: string) => (text.endsWith("s") ? text : `${text}s`);
-  const tabs = [{ id: ALL, label: `All (${inbox.length})` }, ...kinds.map((id) => ({ id, label: `${TASK_LABEL[id] ?? plural(humanize(id))} (${countOf(id)})` }))];
-  const kindLabel = (id: string) => TASK_LABEL[id] ?? humanize(id);
+  const countOf = (id: string) => inbox.filter((item) => inboxTabOf(item.kind) === id).length;
+  const tabs = [{ id: ALL, label: `All (${inbox.length})` }, ...kinds.map((id) => ({ id, label: `${inboxTabLabel(id)} (${countOf(id)})` }))];
   const query = search.trim().toLowerCase();
   const items = inbox
-    .filter((item) => kind === ALL || item.kind === kind)
-    .filter((item) => !query || `${item.title} ${item.deal_number} ${kindLabel(item.kind)}`.toLowerCase().includes(query))
+    .filter((item) => kind === ALL || inboxTabOf(item.kind) === kind)
+    .filter((item) => !query || `${item.title} ${item.deal_number} ${inboxKindLabel(item.kind)}`.toLowerCase().includes(query))
     .sort((a, b) => Number(b.overdue) - Number(a.overdue) || (a.due_at ?? "~").localeCompare(b.due_at ?? "~"));
   const overdueCount = inbox.filter((item) => item.overdue).length;
 
@@ -60,7 +57,7 @@ export function InboxScreen() {
         <ul key={kind} className="space-y-2">
           <AnimatePresence initial={false}>
             {items.map((item) => (
-              <InboxRow key={`${item.kind}-${item.ref_id}`} item={item} now={now} showKind={kind === ALL} footer={isClosableTask(item.kind) ? <TaskActions taskId={item.ref_id} /> : <DonePageHint />} />
+              <InboxRow key={`${item.kind}-${item.ref_id}`} item={item} now={now} showKind={kind === ALL || kind === inboxTabOf("final_quote_needed")} footer={isClosableTask(item.kind) ? <TaskActions taskId={item.ref_id} /> : <DonePageHint />} />
             ))}
           </AnimatePresence>
         </ul>

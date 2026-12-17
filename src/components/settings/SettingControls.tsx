@@ -72,7 +72,7 @@ export function PillList({ values, unit, isNumber, label, disabled, onChange }: 
 /** A small group of named values (business hours): a time picker for "09:00" values, a box for the rest. */
 export function FieldGroup({ value, disabled, onChange }: { value: Record<string, string | number>; disabled: boolean; onChange: (value: Record<string, string | number>) => void }) {
   return (
-    <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-4">
+    <div className="grid w-full grid-cols-2 gap-2 xl:grid-cols-4">
       {Object.entries(value).map(([key, item]) => (
         <label key={key} className="block min-w-0">
           <span className="mb-1 block px-1 text-[11px] text-neutral-400">{humanize(key)}</span>

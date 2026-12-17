@@ -1,65 +1,66 @@
 "use client";
 
-import { AlarmClock, BotOff, CalendarClock } from "lucide-react";
+import { AlarmClock, CalendarClock, Inbox, UserRound } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import Link from "next/link";
-import type { LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { STAGES, isClosedStage } from "@/config/stages";
-import { type Deal, type InboxItem, moveDeal, useDeals, useInbox } from "@/lib/api/crm";
-import { formatRelative } from "@/lib/format";
+import { useSalespersonBoard } from "@/lib/api/admin";
+import { type Deal, type InboxItem, useDeals, useInbox } from "@/lib/api/crm";
+import { inboxTabLabel, inboxTabOf } from "@/lib/api/tasks";
 import { useNow } from "@/hooks/useNow";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
-import { AnimatedNumber } from "@/components/AnimatedNumber";
-import { StageChart } from "@/components/charts/StageChart";
+import { type ChartPoint, ColumnChart, DonutChart, LineChart } from "@/components/charts/OverviewCharts";
 import { FollowUpsPanel, groupFollowUps } from "@/components/FollowUpsPanel";
-import { DealRow, EmptyRow, InboxRow, Panel } from "@/components/lists";
-import { ErrorState, LoadingState, enterDelay } from "@/components/ui";
+import { EmptyRow, InboxRow, Panel } from "@/components/lists";
+import { ErrorState, LoadingState, StatCard, enterDelay } from "@/components/ui";
 
 const LIST_LIMIT = 6;
+const DAY = 24 * 60 * 60 * 1000;
+/** The backend's default period (no dates sent), the same numbers as "My numbers" on the Dashboards page. */
+const DEFAULT_PERIOD = { from: "", to: "" };
+
+const minutes = (value: number | null | undefined) => (value == null ? "—" : value < 60 ? `${Math.round(value)} min` : `${(value / 60).toFixed(1)} h`);
 
 function greetingFor(now: number): string {
   const hour = new Date(now).getHours();
   return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 }
 
-/** The three numbers worth a glance, in one compact strip (each one is shown nowhere else on the page). */
-function SummaryStrip({ stats }: { stats: { icon: LucideIcon; label: string; value: number; href?: string }[] }) {
+function SectionTitle({ children }: { children: string }) {
+  return <h2 className="animate-enter pt-1 text-lg font-medium tracking-tight">{children}</h2>;
+}
+
+function ChartCard({ title, index, children }: { title: string; index: number; children: ReactNode }) {
   return (
-    <section className="animate-enter panel grid grid-cols-3 divide-x divide-dashed divide-neutral-200 px-2 py-3 sm:px-4" style={enterDelay(1)}>
-      {stats.map(({ icon: Icon, label, value, href }) => {
-        const content = (
-          <>
-            <Icon className="hidden size-4 shrink-0 text-neutral-500 sm:block" />
-            <div className="min-w-0">
-              <p className="text-xs leading-tight text-neutral-500">{label}</p>
-              <p className="text-xl font-semibold tracking-tight tabular-nums">
-                <AnimatedNumber value={value} />
-              </p>
-            </div>
-          </>
-        );
-        const className = "flex min-w-0 items-end gap-3 px-3 sm:px-5";
-        return href ? (
-          <Link key={label} href={href} className={`${className} press rounded-2xl py-1 hover:bg-black/5`}>
-            {content}
-          </Link>
-        ) : (
-          <div key={label} className={className}>
-            {content}
-          </div>
-        );
-      })}
+    // One fixed height for every chart card, so the four cards of Statistics and Analytics match.
+    <section className="animate-enter lift panel flex h-64 flex-col p-5" style={enterDelay(index)}>
+      <h3 className="mb-3 text-sm font-medium text-neutral-600">{title}</h3>
+      <div className="flex min-h-0 flex-1 flex-col justify-center">{children}</div>
     </section>
   );
 }
 
-/** Approvals, change requests, below-minimum alerts and buyer messages waiting for this person (§20.2). */
+/** Deals touched on each of the last seven days (by their last update), oldest first. */
+function activityByDay(deals: Deal[], now: number): ChartPoint[] {
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  return Array.from({ length: 7 }, (_, index) => {
+    const start = today.getTime() - (6 - index) * DAY;
+    const value = deals.filter((deal) => {
+      const at = new Date(deal.updated_at).getTime();
+      return at >= start && at < start + DAY;
+    }).length;
+    return { label: index === 6 ? "Today" : new Date(start).toLocaleDateString("en-GB", { weekday: "short" }), value };
+  });
+}
+
+/** What is waiting for this person, most urgent first (the same order as the Inbox page). */
 function InboxPanel({ items: unsorted, now }: { items: InboxItem[]; now: number }) {
-  // The same order as the Inbox page: overdue first, then by due time, so the first six are the most urgent.
   const items = [...unsorted].sort((a, b) => Number(b.overdue) - Number(a.overdue) || (a.due_at ?? "~").localeCompare(b.due_at ?? "~"));
   return (
-    <Panel title="Waiting for you" count={items.length} index={4}>
+    <Panel title="Waiting for you" count={items.length} index={10}>
       <ul className="space-y-2 px-4 pb-4">
         <AnimatePresence initial={false}>
           {items.slice(0, LIST_LIMIT).map((item) => (
@@ -77,32 +78,11 @@ function InboxPanel({ items: unsorted, now }: { items: InboxItem[]; now: number 
   );
 }
 
-function NewDealsPanel({ deals, now }: { deals: Deal[]; now: number }) {
-  return (
-    <Panel title="New deals" count={deals.length} index={6}>
-      <ul className="space-y-2 px-4 pb-4">
-        <AnimatePresence initial={false}>
-          {deals.slice(0, LIST_LIMIT).map((deal) => (
-            <DealRow
-              key={deal.id}
-              href={`/deals/${deal.id}`}
-              title={deal.number}
-              // Only the exception is worth a line: most new deals have the AI talking to the buyer.
-              detail={deal.ai_enabled ? undefined : "AI paused"}
-              trailing={formatRelative(deal.updated_at, now)}
-              action={{ label: "Qualify", onClick: () => void moveDeal(deal, "QUALIFIED") }}
-            />
-          ))}
-        </AnimatePresence>
-      </ul>
-      {deals.length === 0 && <EmptyRow text="No new deals" />}
-    </Panel>
-  );
-}
-
+/** Overview (bugs 17, 19, 23): four key numbers, then statistics, analytics and graphs as charts, then the two lists that need action. */
 export function TodayDashboard() {
   const { data: deals, error } = useDeals();
   const { data: inbox } = useInbox();
+  const { data: board } = useSalespersonBoard(DEFAULT_PERIOD);
   const { user } = useSession();
   const { nameOf } = useStaffNames();
   const now = useNow();
@@ -111,10 +91,14 @@ export function TodayDashboard() {
   if (!deals || !inbox || now === null) return <LoadingState />;
 
   const openDeals = deals.filter((deal) => !isClosedStage(deal.stage));
-  const newDeals = deals.filter((deal) => deal.stage === "NEW").sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   const followUps = groupFollowUps(deals, now);
   const firstName = user?.full_name.split(" ")[0];
-  const stageCounts = STAGES.filter((stage) => !isClosedStage(stage.id)).map((stage) => ({ label: stage.label, count: openDeals.filter((deal) => deal.stage === stage.id).length }));
+  const won = deals.filter((deal) => deal.stage === "WON").length;
+  const lost = deals.filter((deal) => deal.stage === "LOST").length;
+  const winRate = won + lost > 0 ? `${Math.round((won / (won + lost)) * 100)}%` : "—";
+  const byStage = STAGES.filter((stage) => !isClosedStage(stage.id)).map((stage) => ({ label: stage.label, value: openDeals.filter((deal) => deal.stage === stage.id).length }));
+  const inboxTabs = [...new Set(inbox.map((item) => inboxTabOf(item.kind)))];
+  const byInboxType = inboxTabs.map((tab) => ({ label: inboxTabLabel(tab), value: inbox.filter((item) => inboxTabOf(item.kind) === tab).length })).sort((a, b) => b.value - a.value);
 
   return (
     <div className="space-y-4 md:space-y-5">
@@ -123,34 +107,58 @@ export function TodayDashboard() {
         {firstName ? `, ${firstName}` : ""}
       </h1>
 
-      <SummaryStrip
-        stats={[
-          // Named by where they come from: the Inbox's overdue items, and today's follow-ups listed below.
-          { icon: AlarmClock, label: "Overdue in inbox", value: inbox.filter((item) => item.overdue).length, href: "/inbox" },
-          { icon: CalendarClock, label: "Follow-ups today", value: followUps.today.length },
-          { icon: BotOff, label: "AI paused", value: openDeals.filter((deal) => !deal.ai_enabled).length },
-        ]}
-      />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard index={1} icon={Inbox} label="Waiting for you" value={inbox.length} />
+        <StatCard index={2} icon={AlarmClock} label="Overdue" value={inbox.filter((item) => item.overdue).length} />
+        <StatCard index={3} icon={CalendarClock} label="Follow-ups today" value={followUps.today.length} />
+        <StatCard index={4} icon={UserRound} label="Human takeover" value={openDeals.filter((deal) => !deal.ai_enabled).length} />
+      </div>
 
-      {/* Two independent columns on a laptop, so a short panel never leaves a gap under it. On a phone the
-          columns dissolve ("contents") and the order puts what needs action first. */}
-      <div className="flex flex-col gap-4 md:gap-5 lg:grid lg:grid-cols-3 lg:items-start">
-        <div className="contents lg:col-span-2 lg:flex lg:flex-col lg:gap-5">
-          <div className="order-1 lg:order-none">
-            <FollowUpsPanel deals={deals} now={now} ownerName={nameOf} index={3} />
-          </div>
-          <div className="order-3 lg:order-none">
-            <NewDealsPanel deals={newDeals} now={now} />
-          </div>
-        </div>
-        <div className="contents lg:flex lg:flex-col lg:gap-5">
-          <div className="order-2 lg:order-none">
-            <InboxPanel items={inbox} now={now} />
-          </div>
-          <section className="animate-enter lift panel-dark order-4 p-6 lg:order-none" style={enterDelay(7)}>
-            <StageChart stages={stageCounts} />
-          </section>
-        </div>
+      <SectionTitle>Statistics</SectionTitle>
+      <div className="grid gap-4 md:gap-5 lg:grid-cols-2">
+        <ChartCard title="Open deals by stage" index={5}>
+          <ColumnChart points={byStage} label="Open deals by stage" />
+        </ChartCard>
+        <ChartCard title="Inbox by type" index={6}>
+          {byInboxType.length > 0 ? <DonutChart points={byInboxType} centerLabel="waiting" /> : <p className="text-sm text-neutral-500">Nothing waiting</p>}
+        </ChartCard>
+      </div>
+
+      <SectionTitle>Analytics</SectionTitle>
+      <div className="grid gap-4 md:gap-5 lg:grid-cols-2">
+        <ChartCard title="Deal results" index={7}>
+          <DonutChart
+            points={[
+              { label: "Won", value: won },
+              { label: "Lost", value: lost },
+              { label: "Open", value: openDeals.length },
+            ]}
+            centerValue={winRate}
+            centerLabel="win rate"
+          />
+        </ChartCard>
+        <ChartCard title="Quotes and wins" index={8}>
+          <ColumnChart
+            points={[
+              { label: "Quotes sent", value: board?.quotes_sent ?? 0 },
+              { label: "Deals won", value: board?.deals_won ?? 0 },
+            ]}
+            label="Quotes sent and deals won"
+          />
+          <p className="mt-2 text-sm text-neutral-500">
+            Average response <span className="font-semibold text-black">{minutes(board?.avg_response_minutes)}</span>
+          </p>
+        </ChartCard>
+      </div>
+
+      <SectionTitle>Graphs</SectionTitle>
+      <ChartCard title="Deal activity, last 7 days" index={9}>
+        <LineChart points={activityByDay(deals, now)} label="Deals updated on each of the last 7 days" />
+      </ChartCard>
+
+      <div className="grid gap-4 md:gap-5 lg:grid-cols-2 lg:items-start">
+        <InboxPanel items={inbox} now={now} />
+        <FollowUpsPanel deals={deals} now={now} ownerName={nameOf} index={11} />
       </div>
     </div>
   );

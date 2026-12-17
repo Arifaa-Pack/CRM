@@ -6,10 +6,11 @@ import Link from "next/link";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { hasMfaSession } from "@/lib/api/client";
 import { useInbox } from "@/lib/api/crm";
+import { inboxKindLabel } from "@/lib/api/tasks";
 import { useNotifications } from "@/lib/api/notifications";
 import { useSession } from "@/store/session";
 import { isDemoMode, subscribeDemoMode } from "@/lib/demo/demo-api";
-import { formatRelative, formatToday, humanize } from "@/lib/format";
+import { formatRelative, formatToday } from "@/lib/format";
 import { useDismiss } from "@/hooks/useDismiss";
 import { useNow } from "@/hooks/useNow";
 import { openCommandPalette } from "@/components/CommandPalette";
@@ -86,7 +87,7 @@ function AttentionBell() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{item.title}</span>
                     <span className="block truncate text-xs text-neutral-500">
-                      {item.deal_number} · {item.overdue ? "Overdue" : humanize(item.kind)}
+                      {item.deal_number} · {item.overdue ? "Overdue" : inboxKindLabel(item.kind)}
                     </span>
                   </span>
                   {now !== null && item.due_at && <span className="shrink-0 pr-2 text-[11px] text-neutral-400">{formatRelative(item.due_at, now)}</span>}
@@ -144,13 +145,13 @@ export function TopBar() {
       <div className="flex flex-1 items-center justify-end gap-2">
         <button
           onClick={openCommandPalette}
-          aria-label="Search deals"
+          aria-label="Search Deals"
           className="group press glass flex h-11 flex-1 items-center gap-3 rounded-full py-1.5 pr-4 pl-1.5 text-sm text-neutral-400 shadow-sm hover:bg-white hover:text-black lg:w-80 lg:flex-none"
         >
           <span className="grid size-8 place-items-center rounded-full bg-black text-white transition-transform duration-500 group-hover:rotate-90">
             <Search className="size-3.5" />
           </span>
-          <span className="min-w-0 flex-1 truncate text-left">Search deals…</span>
+          <span className="min-w-0 flex-1 truncate text-left">Search Deals</span>
         </button>
         <AttentionBell />
       </div>

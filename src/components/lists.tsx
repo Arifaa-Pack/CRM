@@ -7,8 +7,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { LAYOUT_SPRING } from "@/config/motion";
 import type { InboxItem } from "@/lib/api/crm";
-import { TASK_LABEL } from "@/lib/api/tasks";
-import { formatRelative, humanize } from "@/lib/format";
+import { inboxKindLabel } from "@/lib/api/tasks";
+import { formatRelative } from "@/lib/format";
 import { ApprovalTimerRing } from "@/components/charts/ApprovalTimerRing";
 import { enterDelay } from "@/components/ui";
 
@@ -93,7 +93,7 @@ export function InboxRow({ item, now, showKind = true, footer }: { item: InboxIt
     <DealRow
       href={`/deals/${item.deal_id}`}
       title={item.title}
-      detail={[item.deal_number, showKind ? (TASK_LABEL[item.kind] ?? humanize(item.kind)) : null, dueText(item, now)].filter(Boolean).join(" · ")}
+      detail={[item.deal_number, showKind ? inboxKindLabel(item.kind) : null, dueText(item, now)].filter(Boolean).join(" · ")}
       isUrgent={item.overdue}
       footer={footer}
       leading={

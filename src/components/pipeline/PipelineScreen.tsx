@@ -84,7 +84,7 @@ export function PipelineScreen() {
 
   return (
     <>
-      <PageHeader title="Pipeline" subtitle={`${openCount} open · ${wonCount} won`}>
+      <PageHeader title="Leads" subtitle={`${openCount} open · ${wonCount} won`}>
         <div className="flex flex-wrap items-center gap-2">
           <ExportButtons entity="deals" />
           <ViewToggle view={view} onViewChange={setView} />

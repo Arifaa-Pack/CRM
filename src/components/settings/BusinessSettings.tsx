@@ -56,7 +56,8 @@ function SettingRow({ setting, canEdit }: { setting: Setting; canEdit: boolean }
     );
 
   return (
-    <li className="group grid grid-cols-1 gap-3 py-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:items-center">
+    // A group of boxes (business hours) needs more room: its label sits above it until the screen is wide.
+    <li className={`group grid grid-cols-1 gap-3 py-5 ${isGroup(draft) ? "xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] xl:items-center" : "sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:items-center"}`}>
       <div className="min-w-0" title={`Changed ${formatDateTime(setting.updated_at)}`}>
         <p className="text-sm font-medium transition-transform duration-500 ease-(--ease-smooth) group-hover:translate-x-1">{label}</p>
         {/* "(v2)" is an internal version name: people read "(coming later)". */}

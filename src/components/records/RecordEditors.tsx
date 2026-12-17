@@ -40,14 +40,13 @@ const optionsFor = (codes: string[], current: string, label: (code: string) => s
 const timeZoneLabel = (zone: string) => (zone.includes("/") ? `${zone.split("/")[1].replace(/_/g, " ")} (${zone})` : zone);
 
 /**
- * Name, designation, preferred channel, language, time zone. Phone and email change through the deal. The company
+ * Name, preferred channel, language, time zone (no designation for a client, bug 22). Phone and email change through the deal. The company
  * isn't edited here (team decision), and company_id is left out of the save so the contact keeps its company.
  */
 export function ContactEditor({ contact, onClose }: { contact: Contact; onClose: () => void }) {
   const { role } = useSession();
   const [form, setForm] = useState({
     full_name: contact.full_name ?? "",
-    designation: contact.designation ?? "",
     preferred_channel: contact.preferred_channel ?? "",
     language: contact.language,
     timezone: contact.timezone,
@@ -57,7 +56,6 @@ export function ContactEditor({ contact, onClose }: { contact: Contact; onClose:
   const save = () => {
     const edit: ContactEdit = {
       full_name: optional(form.full_name),
-      designation: optional(form.designation),
       preferred_channel: (form.preferred_channel || null) as ContactEdit["preferred_channel"],
       language: optional(form.language),
       timezone: optional(form.timezone),
@@ -70,7 +68,6 @@ export function ContactEditor({ contact, onClose }: { contact: Contact; onClose:
       <FormCard title={contact.full_name ?? "Contact"} submitLabel="Save" onSubmit={save} onCancel={onClose}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <TextInput label="Name" value={form.full_name} onChange={(event) => update({ full_name: event.target.value })} maxLength={200} />
-          <TextInput label="Designation" value={form.designation} onChange={(event) => update({ designation: event.target.value })} maxLength={200} />
           <Select label="Contact via" value={form.preferred_channel} onChange={(event) => update({ preferred_channel: event.target.value })} options={CHANNELS} />
           <Select label="Language" value={form.language ?? ""} onChange={(event) => update({ language: event.target.value })} options={optionsFor(LANGUAGES, form.language ?? "", languageName)} />
           <Select label="Time zone" value={form.timezone ?? ""} onChange={(event) => update({ timezone: event.target.value })} options={optionsFor(TIME_ZONES, form.timezone ?? "", timeZoneLabel)} />

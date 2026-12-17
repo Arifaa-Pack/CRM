@@ -2,9 +2,12 @@
 
 import { Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { ROLE_LABEL, can, toRole } from "@/config/roles";
+import { type StaffMember, useStaff } from "@/lib/api/crm";
 import { type Company, type Contact, useCompanies, useContact, useContacts } from "@/lib/api/records";
-import { channelLabel, countryName, formatDate, humanize, languageName } from "@/lib/format";
+import { channelLabel, countryName, formatDate, humanize } from "@/lib/format";
 import { useDebounced } from "@/hooks/useDebounced";
+import { useSession } from "@/store/session";
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { ExportButtons } from "@/components/ExportButtons";
 import { CompanyEditor, ContactEditor } from "@/components/records/RecordEditors";
@@ -16,6 +19,16 @@ const TABS = [
 ] as const;
 
 type Tab = (typeof TABS)[number]["id"];
+
+// Bug 20: inside Contacts, the internal team first, then the clients (buyers). Only manager, MD and admin may list staff (GET /v1/users).
+const GROUPS = [
+  { id: "team", label: "Internal team" },
+  { id: "client", label: "Client" },
+] as const;
+
+type Group = (typeof GROUPS)[number]["id"];
+
+const staffStatus = (member: StaffMember) => (!member.is_active ? "Inactive" : member.is_away ? "Away" : "Active");
 
 const phoneOf = (contact: Contact) => contact.phone_e164 ?? contact.whatsapp_e164 ?? "—";
 // phone_status is the backend's check of the number: only a problem is worth showing ("valid" and "unknown" are not).
@@ -31,10 +44,10 @@ function ContactCard({ contact }: { contact: Contact }) {
       <p className="truncate font-medium" title={contact.full_name ?? undefined}>
         {contact.full_name ?? "—"}
       </p>
-      {(contact.designation || contact.company) && <p className="text-xs text-neutral-500">{[contact.designation, contact.company?.name].filter(Boolean).join(" · ")}</p>}
+      {contact.company && <p className="text-xs text-neutral-500">{contact.company.name}</p>}
       <p className="mt-2 text-sm">{[phoneOf(contact), phoneProblem(contact)].filter(Boolean).join(" · ")}</p>
       {contact.email && <p className="truncate text-sm text-neutral-600">{contact.email}</p>}
-      {contact.preferred_channel && <p className="mt-1 text-xs text-neutral-500">Contact via {[channelLabel(contact.preferred_channel), contact.language && languageName(contact.language)].filter(Boolean).join(" · ")}</p>}
+      {contact.preferred_channel && <p className="mt-1 text-xs text-neutral-500">Contact via {channelLabel(contact.preferred_channel)}</p>}
     </>
   );
 }
@@ -50,7 +63,13 @@ function CompanyCard({ company }: { company: Company }) {
 
 /** §20.6 contacts and companies: search, open one to edit it, add a company. */
 export function ContactsScreen() {
+  const { role } = useSession();
+  const canSeeTeam = can(role, "LIST_STAFF");
   const [tab, setTab] = useState<Tab>("contacts");
+  const [group, setGroup] = useState<Group>(canSeeTeam ? "team" : "client");
+  const showTeam = tab === "contacts" && group === "team" && canSeeTeam;
+  const showClients = tab === "contacts" && !showTeam;
+  const staff = useStaff(showTeam);
   const [search, setSearch] = useState("");
   const query = useDebounced(search.trim());
   const [openId, setOpenId] = useState<string | null>(null);
@@ -60,7 +79,7 @@ export function ContactsScreen() {
   useEffect(() => {
     if (openId || isAddingCompany) editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [openId, isAddingCompany]);
-  const contacts = useContacts(tab === "contacts" ? query : null);
+  const contacts = useContacts(showClients ? query : null);
   const companies = useCompanies(tab === "companies" ? query : null);
   // The backend searches company names only, so a city or country is matched here, in the full list.
   const allCompanies = useCompanies(tab === "companies" && query ? "" : null);
@@ -75,13 +94,24 @@ export function ContactsScreen() {
     setOpenId(null);
     setIsAddingCompany(false);
   };
+  const switchGroup = (next: Group) => {
+    setGroup(next);
+    setSearch("");
+    setOpenId(null);
+  };
 
   const contactColumns: Column<Contact>[] = [
-    { label: "Name", cell: (contact) => contact.full_name ?? "—", sub: (contact) => [contact.designation, contact.company?.name].filter(Boolean).join(" · "), width: "30%" },
+    { label: "Name", cell: (contact) => contact.full_name ?? "—", sub: (contact) => contact.company?.name, width: "30%" },
     { label: "Phone", cell: phoneOf, sub: (contact) => [phoneProblem(contact), contact.email].filter(Boolean).join(" · "), width: "34%" },
-    { label: "Contact via", cell: (contact) => (contact.preferred_channel ? channelLabel(contact.preferred_channel) : "—"), sub: (contact) => contact.language && languageName(contact.language), width: "18%" },
+    { label: "Contact via", cell: (contact) => (contact.preferred_channel ? channelLabel(contact.preferred_channel) : "—"), width: "18%" },
     { label: "Added", cell: (contact) => formatDate(contact.created_at), sub: (contact) => contact.source && humanize(contact.source), width: "18%" },
   ];
+  const teamColumns: Column<StaffMember>[] = [
+    { label: "Name", cell: (member) => member.full_name, sub: (member) => member.email, width: "40%" },
+    { label: "Role", cell: (member) => ROLE_LABEL[toRole(member.role)], width: "30%" },
+    { label: "Status", cell: staffStatus, width: "30%" },
+  ];
+  const teamRows = staff.data?.filter((member) => !query || member.full_name.toLowerCase().includes(query.toLowerCase()));
   const companyColumns: Column<Company>[] = [
     { label: "Company", cell: (company) => company.name, sub: (company) => company.customer_type && humanize(company.customer_type), width: "30%" },
     { label: "Location", cell: (company) => locationOf(company) || "—", width: "20%" },
@@ -90,19 +120,25 @@ export function ContactsScreen() {
     { label: "Added", cell: (company) => formatDate(company.created_at), width: "14%" },
   ];
 
-  const active = tab === "contacts" ? contacts : companies;
+  const active = showClients ? contacts : showTeam ? staff : companies;
   // An opened row is loaded on its own (GET /v1/contacts/{id}), so the form shows the contact as it is now.
-  const openContact = useContact(tab === "contacts" ? openId : null);
+  const openContact = useContact(showClients ? openId : null);
   const openCompany = companyRows?.find((company) => company.id === openId);
 
   return (
     <>
-      <PageHeader title="Contacts" subtitle={tab === "contacts" ? "A contact is added with its first deal" : undefined}>
+      <PageHeader title="Contacts" subtitle={showClients ? "A contact is added with its first deal" : undefined}>
         <SegmentedControl options={TABS} value={tab} onChange={switchTab} label="Records" />
       </PageHeader>
 
+      {tab === "contacts" && canSeeTeam && (
+        <div className="mb-4">
+          <SegmentedControl options={GROUPS} value={group} onChange={switchGroup} label="Who" />
+        </div>
+      )}
+
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <SearchBox value={search} onChange={setSearch} placeholder={tab === "contacts" ? "Search name, email or phone" : "Search company, city or country"} />
+        <SearchBox value={search} onChange={setSearch} placeholder={showClients ? "Search name, email or phone" : showTeam ? "Search Name" : "Search company, city or country"} />
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {tab === "companies" && (
             <Button
@@ -114,12 +150,12 @@ export function ContactsScreen() {
               <Plus className="size-4" /> Company
             </Button>
           )}
-          <ExportButtons entity={tab} />
+          {!showTeam && <ExportButtons entity={tab} />}
         </div>
       </div>
 
       <div ref={editorRef} className="mb-4 scroll-mt-4 empty:hidden">
-        {tab === "contacts" &&
+        {showClients &&
           openId &&
           (openContact.data?.id === openId ? (
             <ContactEditor key={openId} contact={openContact.data} onClose={() => setOpenId(null)} />
@@ -142,9 +178,26 @@ export function ContactsScreen() {
 
       {active.error && !active.data ? (
         <ErrorState message={active.error.message} />
-      ) : tab === "contacts" ? (
+      ) : showClients ? (
         contacts.data ? (
           <DataTable rows={contacts.data} columns={contactColumns} rowKey={(contact) => contact.id} activeKey={openId} onRowClick={(contact) => setOpenId(contact.id)} emptyText="No contacts found" mobileCard={(contact) => <ContactCard contact={contact} />} />
+        ) : (
+          <LoadingState />
+        )
+      ) : showTeam ? (
+        teamRows ? (
+          <DataTable
+            rows={teamRows}
+            columns={teamColumns}
+            rowKey={(member) => member.id}
+            emptyText="No staff found"
+            mobileCard={(member) => (
+              <>
+                <p className="font-medium">{member.full_name}</p>
+                <p className="text-xs text-neutral-500">{[ROLE_LABEL[toRole(member.role)], staffStatus(member)].join(" · ")}</p>
+              </>
+            )}
+          />
         ) : (
           <LoadingState />
         )

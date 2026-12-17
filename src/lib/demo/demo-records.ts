@@ -75,6 +75,7 @@ export function createRecordsState(now: number): RecordsState {
     });
   });
 
+  const DEMO_PACK_UNITS = ["1*500 PCS", "4*50 PCS", "2*250 PCS"];
   PRODUCTS.forEach(([name, sku, category, capacity, material], index) => {
     const productId = id("p", index + 1);
     const price = unitPriceOf(name);
@@ -102,7 +103,9 @@ export function createRecordsState(now: number): RecordsState {
         { id: id("t", 8), product_id: productId, min_qty: "5000", max_qty: null, list_price: (price * 1.04).toFixed(2), min_price: (price * 0.97).toFixed(2), currency: "INR", valid_from: toIso(now + 7 * DAY), status: "scheduled" },
       );
     }
-    records.stock.push({ id: id("s", index + 1), item_type: "product", product_id: productId, material_code: null, quantity: String(40000 + index * 12500), reserved_quantity: String(index % 3 === 0 ? 20000 : 0), unit: "pcs" });
+    // Units as the real ERP writes them: packs × pieces ("1*500 PCS"); the quantity counts packs.
+    const packUnit = category === "sauce_cups" ? "1*2000 PCS" : DEMO_PACK_UNITS[index % DEMO_PACK_UNITS.length];
+    records.stock.push({ id: id("s", index + 1), item_type: "product", product_id: productId, material_code: null, quantity: String(30 + index * 12), reserved_quantity: String(index % 3 === 0 ? 10 : 0), unit: packUnit });
   });
 
   const managerId = DEMO_STAFF.find((member) => member.role === "manager")!.id;

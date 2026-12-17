@@ -73,13 +73,13 @@ export function SegmentedControl<T extends string>({
   label: string;
 }) {
   return (
-    <div className="flex rounded-full bg-black/5 p-1" role="group" aria-label={label}>
+    <div className="scroll-thin flex max-w-full overflow-x-auto rounded-full bg-black/5 p-1" role="group" aria-label={label}>
       {options.map((option) => (
         <button
           key={option.id}
           onClick={() => onChange(option.id)}
           aria-pressed={value === option.id}
-          className={`press flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium whitespace-nowrap ${value === option.id ? "bg-white text-black shadow-sm" : "text-neutral-500 hover:text-black"}`}
+          className={`press flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium whitespace-nowrap ${value === option.id ? "bg-white text-black shadow-sm" : "text-neutral-600 hover:text-black"}`}
         >
           {option.icon && <option.icon className="size-3.5" />} {option.label}
         </button>
@@ -143,7 +143,7 @@ export function DetailList({ items }: { items: [label: string, value: ReactNode]
         .filter(([, value]) => value !== undefined && value !== null && value !== false && value !== "")
         .map(([label, value]) => (
           <div key={label} className="-mx-2 min-w-0 rounded-xl px-2 py-1 transition-colors hover:bg-black/[0.04]">
-            <dt className="text-xs text-neutral-500">{label}</dt>
+            <dt className="text-xs text-neutral-600">{label}</dt>
             {/* A long name or email with no spaces breaks onto the next line instead of running into the next column. */}
             <dd className="mt-1 text-sm font-medium wrap-anywhere">{value}</dd>
           </div>

@@ -90,7 +90,6 @@ export function StockScreen() {
     // Its own column (team request), so the numbers are plain counts in this unit.
     { label: "Unit", cell: (item) => item.unit, width: "15%" },
     { label: "On hand", cell: onHand, width: "15%" },
-    { label: "Reserved", cell: (item) => formatCount(item.reserved_quantity), width: "15%" },
     { label: "Available", cell: (item) => <span className="font-semibold">{formatCount(availableOf(item))}</span>, width: "15%" },
     { label: "", cell: actions, width: "6rem" },
   ];
@@ -116,7 +115,7 @@ export function StockScreen() {
         </p>
       )}
       <p className="mt-0.5 text-xs text-neutral-500">
-        Reserved {formatCount(item.reserved_quantity)} · <span className="font-semibold text-black">Available {formatCount(availableOf(item))}</span>
+        <span className="font-semibold text-black">Available {formatCount(availableOf(item))}</span>
       </p>
     </>
   );
@@ -127,17 +126,16 @@ export function StockScreen() {
 
   return (
     <>
-      <PageHeader title="Stock" subtitle={stock ? `${stock.length} items` : undefined}>
+      <PageHeader title="Inventory">
         {stock && <SegmentedControl options={tabs} value={kind} onChange={setKind} label="Kind" />}
       </PageHeader>
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <SearchBox value={search} onChange={setSearch} placeholder="Search item" />
-        {canEdit && <p className="text-xs text-neutral-500">Edit sets the new total on hand (what you count now), not the amount added.</p>}
+        <SearchBox value={search} onChange={setSearch} placeholder="Search Item" />
       </div>
       {error && !stock ? (
         <ErrorState message={error.message} />
       ) : stock ? (
-        <DataTable rows={shown} columns={columns} rowKey={(item) => item.id} minWidth={900} emptyText="No stock yet" mobileCard={card} />
+        <DataTable rows={shown} columns={columns} rowKey={(item) => item.id} minWidth={900} emptyText="No stock yet" mobileCard={card} capsHeaders />
       ) : (
         <LoadingState />
       )}

@@ -74,7 +74,7 @@ export function PipelineToolbar({ areFiltersOpen, onToggleFilters, filters, serv
           type="search"
           value={filters.search}
           onChange={(event) => update({ search: event.target.value })}
-          placeholder="Search deals"
+          placeholder="Search Deals"
           className={`${CONTROL} w-full pr-4 pl-10 placeholder:text-neutral-400`}
         />
       </label>

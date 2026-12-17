@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, Boxes, FilePen, Inbox, LayoutDashboard, Package, Settings, SquareKanban, Truck, Users } from "lucide-react";
+import { BarChart3, Boxes, FilePen, History, Inbox, LayoutDashboard, Package, Settings, SquareKanban, Truck, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
@@ -10,15 +10,16 @@ import { BrandMark } from "@/components/BrandMark";
 import { ProfileMenu } from "@/components/ProfileMenu";
 
 const NAV_ITEMS: { href: string; label: string; icon: typeof Inbox; matches: string[]; permission?: Permission }[] = [
-  { href: "/", label: "Today", icon: LayoutDashboard, matches: [] },
+  { href: "/", label: "Overview", icon: LayoutDashboard, matches: [] },
   { href: "/inbox", label: "Inbox", icon: Inbox, matches: ["/inbox"] },
-  { href: "/pipeline", label: "Pipeline", icon: SquareKanban, matches: ["/pipeline", "/deals"] },
+  { href: "/pipeline", label: "Leads", icon: SquareKanban, matches: ["/pipeline", "/deals"] },
   { href: "/requests", label: "Requests", icon: FilePen, matches: ["/requests"] },
   { href: "/contacts", label: "Contacts", icon: Users, matches: ["/contacts"] },
   { href: "/orders", label: "Orders", icon: Truck, matches: ["/orders"] },
-  { href: "/products", label: "Products", icon: Package, matches: ["/products"] },
-  { href: "/stock", label: "Stock", icon: Boxes, matches: ["/stock"] },
-  { href: "/dashboards", label: "Dashboards", icon: BarChart3, matches: ["/dashboards"] },
+  { href: "/order-history", label: "Order history", icon: History, matches: ["/order-history"] },
+  { href: "/products", label: "Catalog", icon: Package, matches: ["/products"] },
+  { href: "/stock", label: "Inventory", icon: Boxes, matches: ["/stock"] },
+  { href: "/dashboards", label: "Personal Information", icon: BarChart3, matches: ["/dashboards"] },
   { href: "/settings", label: "Settings", icon: Settings, matches: ["/settings"], permission: "OPEN_SETTINGS" },
 ];
 

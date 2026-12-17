@@ -228,8 +228,9 @@ export function createDemoState(now: number): DemoState {
   state.tasks = createTasks(state, now);
   state.orders = [
     {
-      id: demoId("deal", 1009, 9), number: "O-1009", deal_id: demoId("deal", 1009), status: "in_production", production_started_on: toDate(now - 3 * DAY),
-      ready_on: null, shipped_on: null, delivered_on: null, tracking_ref: null, created_at: toIso(now - 4 * DAY),
+      // Delivered, so its flow is complete and it shows on Order history (bug 16).
+      id: demoId("deal", 1009, 9), number: "O-1009", deal_id: demoId("deal", 1009), status: "delivered", production_started_on: toDate(now - 9 * DAY),
+      ready_on: toDate(now - 6 * DAY), shipped_on: toDate(now - 4 * DAY), delivered_on: toDate(now - 1 * DAY), tracking_ref: "DXB-448120", created_at: toIso(now - 10 * DAY),
     },
   ];
   return state;
@@ -277,7 +278,7 @@ function createChangeRequests(state: DemoState, now: number): ChangeRequest[] {
   ];
 }
 
-/** WP-E8 / #138: a buyer the AI couldn't reach on the phone, and a buyer message after a sent quote to check. */
+/** The same inbox types the real backend sends (team screenshot, 17 Dec): pricing needed, AI review, final quote needed, buyer message. */
 function createTasks(state: DemoState, now: number): Task[] {
   const task = (dealNumber: number, kind: string, dueInHours: number): Task => {
     const dealId = demoId("deal", dealNumber);
@@ -286,5 +287,14 @@ function createTasks(state: DemoState, now: number): Task[] {
       due_at: toIso(now + dueInHours * HOUR), created_at: toIso(now - 2 * HOUR), done_at: null, done_by: null,
     };
   };
-  return [task(1004, "phone_unreached", -1), task(1005, "final_quote_needed", 4)];
+  return [
+    task(1001, "pricing_needed", -3),
+    task(1002, "pricing_needed", 2),
+    task(1003, "ai_review", -1),
+    task(1005, "final_quote_needed", 4),
+    task(1045, "buyer_message", -2),
+    task(1007, "buyer_message", 6),
+    // On the delivered order's deal: moves from the Inbox to Order history.
+    task(1009, "pricing_needed", -24),
+  ];
 }

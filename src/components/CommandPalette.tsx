@@ -94,29 +94,41 @@ function PaletteDialog() {
               setActiveIndex(0);
             }}
             onKeyDown={handleKeyDown}
+            role="combobox"
+            aria-label="Search deals"
+            aria-controls="command-results"
+            aria-expanded={results.length > 0}
+            aria-activedescendant={results.length > 0 ? `command-result-${selectedIndex}` : undefined}
             placeholder="Search deals by number, e.g. D-1004"
             // The popup is only this field, so the site-wide keyboard ring would just box the text; the caret shows focus.
             className="h-14 flex-1 bg-transparent text-[15px] outline-none! placeholder:text-neutral-400"
           />
         </label>
 
-        <ul className="max-h-[50vh] overflow-y-auto p-2" role="listbox">
+        {/* Search-box pattern: the field above moves through these results (arrows, Enter); a click opens one too. */}
+        <ul id="command-results" className="max-h-[50vh] overflow-y-auto p-2" role="listbox" aria-label="Deals found">
           {results.map((result, index) => (
-            <li key={result.key} role="option" aria-selected={index === selectedIndex}>
-              <button
-                onMouseEnter={() => setActiveIndex(index)}
-                onClick={() => openResult(result)}
-                className={`flex w-full items-center gap-3 rounded-2xl px-4 py-2.5 text-left transition-colors ${index === selectedIndex ? "bg-neutral-100" : ""}`}
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{result.title}</p>
-                  <p className="truncate text-xs text-neutral-500">{result.subtitle}</p>
-                </div>
-                {index === selectedIndex ? <CornerDownLeft className="size-4 text-neutral-400" /> : <ArrowRight className="size-4 text-neutral-300" />}
-              </button>
+            <li
+              key={result.key}
+              id={`command-result-${index}`}
+              role="option"
+              aria-selected={index === selectedIndex}
+              onMouseEnter={() => setActiveIndex(index)}
+              onClick={() => openResult(result)}
+              className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl px-4 py-2.5 text-left transition-colors ${index === selectedIndex ? "bg-neutral-100" : ""}`}
+            >
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{result.title}</p>
+                <p className="truncate text-xs text-neutral-600">{result.subtitle}</p>
+              </div>
+              {index === selectedIndex ? <CornerDownLeft className="size-4 text-neutral-400" /> : <ArrowRight className="size-4 text-neutral-300" />}
             </li>
           ))}
-          {results.length === 0 && <li className="px-3 py-8 text-center text-sm text-neutral-400">No results for “{query}”</li>}
+          {results.length === 0 && (
+            <li role="option" aria-selected={false} aria-disabled="true" className="px-3 py-8 text-center text-sm text-neutral-500">
+              No results for “{query}”
+            </li>
+          )}
         </ul>
       </motion.div>
     </motion.div>

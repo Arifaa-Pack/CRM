@@ -314,7 +314,7 @@ function OwnerMenu({ ownerName, ownerId, salespeople, onPick }: { ownerName: str
             {salespeople.map((member) => {
               const isOwner = member.id === ownerId;
               return (
-                <li key={member.id}>
+                <li key={member.id} role="none">
                   <button
                     type="button"
                     role="menuitemradio"

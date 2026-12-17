@@ -2,6 +2,7 @@
 
 import { ArrowDown, ArrowLeft, CalendarDays, Clock, Package, UserRound } from "lucide-react";
 import Link from "next/link";
+import { useEffect } from "react";
 import { lostReasonLabel } from "@/config/stages";
 import { useChangeRequests } from "@/lib/api/change-requests";
 import { useDeal } from "@/lib/api/crm";
@@ -48,13 +49,18 @@ export function DealDetail({ id }: { id: string }) {
   const { data: deal, error } = useDeal(id);
   const { nameOf } = useStaffNames();
   const now = useNow();
+  const isLoaded = Boolean(deal);
+  // Bug 21: "View channel" on Contacts opens /deals/{id}#activity; the chat appears only once the deal has loaded.
+  useEffect(() => {
+    if (isLoaded && window.location.hash === "#activity") document.getElementById("activity")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [isLoaded]);
 
   if (error && !deal) {
     return error.status === 404 || error.status === 403 ? (
       <div className="py-20 text-center">
         <p className="text-sm text-neutral-500">This deal doesn&apos;t exist or isn&apos;t assigned to you.</p>
         <Link href="/pipeline" className="mt-3 inline-block text-sm font-medium underline">
-          Back to pipeline
+          Back to leads
         </Link>
       </div>
     ) : (
@@ -75,7 +81,7 @@ export function DealDetail({ id }: { id: string }) {
     <div className="mx-auto max-w-6xl space-y-4 md:space-y-5">
       <div className="flex items-center justify-between gap-2">
         <Link href="/pipeline" className="group press glass inline-flex h-10 items-center gap-2 rounded-full pr-4 pl-3 text-sm font-medium shadow-sm transition-colors hover:bg-white">
-          <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-1" /> Pipeline
+          <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-1" /> Leads
         </Link>
         {/* On a phone the chat sits at the bottom of the page: one tap jumps there. */}
         <a href="#buyer-chat" className="press glass inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-medium shadow-sm hover:bg-white lg:hidden">
@@ -159,7 +165,9 @@ export function DealDetail({ id }: { id: string }) {
           <div id="buyer-chat" className="scroll-mt-20">
             <BuyerConversation deal={deal} />
           </div>
-          <ActivityChat deal={deal} />
+          <div id="activity" className="scroll-mt-20">
+            <ActivityChat deal={deal} />
+          </div>
         </div>
       </div>
     </div>

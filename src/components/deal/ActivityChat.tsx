@@ -74,7 +74,7 @@ export function ActivityChat({ deal }: { deal: DealDetail }) {
                         {event.channel && <span className="font-normal"> · {channelLabel(event.channel)}</span>}
                       </p>
                       <p className="mt-0.5 leading-snug">{event.summary}</p>
-                      <p className={`mt-1 text-right text-[10px] ${fromBuyer ? "text-neutral-400" : "text-neutral-500"}`}>{timeOf(event.at)}</p>
+                      <p className={`mt-1 text-right text-[10px] ${fromBuyer ? "text-neutral-500" : "text-neutral-400"}`}>{timeOf(event.at)}</p>
                     </div>
                   </div>
                 ) : (

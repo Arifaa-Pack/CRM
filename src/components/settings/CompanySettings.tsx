@@ -49,7 +49,7 @@ function PrintedPreview({ printed, hasLogo }: { printed: CompanyFields; hasLogo:
           <p className="text-lg font-semibold tracking-tight">{printed.name || "—"}</p>
           <p className="whitespace-pre-line text-neutral-500">{printed.address}</p>
         </div>
-        <span className={`grid size-14 shrink-0 place-items-center rounded-2xl text-[10px] ${hasLogo ? "bg-black text-white" : "border border-dashed border-neutral-300 text-neutral-400"}`}>{hasLogo ? "Logo" : "No logo"}</span>
+        <span className={`grid size-14 shrink-0 place-items-center rounded-2xl text-[10px] ${hasLogo ? "bg-black text-white" : "border border-dashed border-neutral-300 text-neutral-500"}`}>{hasLogo ? "Logo" : "No logo"}</span>
       </div>
       <p className="text-neutral-600">
         {printed.trn && <>TRN {printed.trn} · </>}

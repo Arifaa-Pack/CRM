@@ -20,22 +20,29 @@ import { ErpCosts } from "@/components/products/ErpCosts";
 import { ErpItems } from "@/components/products/ErpItems";
 import { Button, ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
 
-/** What can still be promised: on hand minus reserved, in the item's unit. */
-type Availability = { available: number; unit: string };
+/** Bug 6: the Inventory page's On hand, in the item's unit. */
+type StockOnHand = { onHand: number; unit: string };
 
-const columnsFor = (stockOf: (productId: string) => Availability | undefined): Column<Product>[] => [
-  { label: "Product", cell: (product) => product.name, sub: productNotes, width: "30%" },
+/** Team rule: the MOQ is the first number of the Inventory unit ("1*500 PCS" → 1); the product's own MOQ when the unit has none. */
+const moqOf = (product: Product, stock: StockOnHand | undefined) => {
+  const firstNumber = stock?.unit.match(/^\s*(\d+)\s*\*/)?.[1];
+  return firstNumber ? Number(firstNumber) : product.moq;
+};
+
+const columnsFor = (stockOf: (productId: string) => StockOnHand | undefined): Column<Product>[] => [
+  { label: "Catalog", cell: (product) => product.name, sub: productNotes, width: "30%" },
   { label: "Category", cell: (product) => humanize(product.category_code), width: "16%" },
-  { label: "MOQ", cell: (product) => product.moq?.toLocaleString() ?? "—", sub: (product) => product.carton_qty && `Carton ${product.carton_qty}`, width: "13%" },
+  { label: "MOQ", cell: (product) => moqOf(product, stockOf(product.id))?.toLocaleString() ?? "—", sub: (product) => product.carton_qty && `Carton ${product.carton_qty}`, width: "13%" },
   { label: "Delivery", cell: deliveryText, width: "13%" },
-  { label: "In stock", cell: (product) => stockText(stockOf(product.id)), sub: (product) => (stockOf(product.id) ? "available" : undefined), width: "14%" },
-  { label: "Quoting", cell: (product) => (product.is_quotable ? "Quotable" : "Not quotable"), sub: (product) => (product.is_active ? undefined : "Inactive"), width: "14%" },
+  { label: "In stock", cell: (product) => stockText(stockOf(product.id)), width: "14%" },
+  { label: "Price", cell: (product) => (product.is_quotable ? "Quotable" : "Not quotable"), sub: (product) => (product.is_active ? undefined : "Inactive"), width: "14%" },
 ];
 
 /** SKU, custom printing, and the website state only when it needs attention (hidden). */
 const productNotes = (product: Product) => [product.sku, product.custom_printing && "custom printing", !product.cms_published && "hidden on website"].filter(Boolean).join(" · ");
 const deliveryText = (product: Product) => (product.default_lead_days_min !== null ? `${product.default_lead_days_min}–${product.default_lead_days_max} days` : "—");
-const stockText = (stock: Availability | undefined) => (stock ? `${formatCount(String(stock.available))} ${stock.unit}` : "—");
+/** Only the on-hand count (team request): no unit, no label. */
+const stockText = (stock: StockOnHand | undefined) => (stock ? formatCount(String(stock.onHand)) : "—");
 
 /**
  * §5 / §10 the price list as Excel, like the product workbook: download it, change prices, upload it. Every row is
@@ -120,7 +127,7 @@ export function ProductsScreen() {
   // WP-D12 / #112: the ERP items (manager, admin, MD) and their costs (manager, MD) beside the catalogue.
   const [view, setView] = useState<"PRODUCTS" | "ERP_ITEMS" | "ERP_COSTS">("PRODUCTS");
   const views = [
-    { id: "PRODUCTS" as const, label: "Products" },
+    { id: "PRODUCTS" as const, label: "Catalog" },
     ...(can(role, "SEE_ERP_ITEMS") ? [{ id: "ERP_ITEMS" as const, label: "ERP items" }] : []),
     ...(can(role, "SEE_ERP_COSTS") ? [{ id: "ERP_COSTS" as const, label: "ERP costs" }] : []),
   ];
@@ -129,14 +136,14 @@ export function ProductsScreen() {
   const visible = products?.filter((product) => !needle || `${product.name} ${product.sku} ${product.category_code}`.toLowerCase().includes(needle)) ?? [];
   // An opened product is loaded on its own (GET /v1/products/{id}), so the panel shows it as it is now.
   const openProduct = useProduct(openId);
-  const stockOf = (productId: string): Availability | undefined => {
+  const stockOf = (productId: string): StockOnHand | undefined => {
     const item = stock?.find((entry) => entry.product_id === productId);
-    return item ? { available: Math.max(0, Number(item.quantity) - Number(item.reserved_quantity)), unit: item.unit } : undefined;
+    return item ? { onHand: Number(item.quantity), unit: item.unit } : undefined;
   };
 
   return (
     <>
-      <PageHeader title="Products" subtitle={products ? `${products.length} products` : undefined}>
+      <PageHeader title="Catalog" subtitle={products ? `${products.length} items` : undefined}>
         <div className="flex flex-wrap gap-2">
           <ProductToolsMenu canUseWorkbook={canUseWorkbook} onOpen={setTool} />
           <ExportButtons entity="products" />
@@ -208,12 +215,13 @@ export function ProductsScreen() {
               activeKey={openId}
               onRowClick={(product) => setOpenId(product.id)}
               emptyText="No products found"
+              capsHeaders
               mobileCard={(product) => (
                 <>
                   <p className="text-sm font-semibold">{product.name}</p>
                   <p className="text-xs text-neutral-500">{productNotes(product)}</p>
                   <p className="mt-2 text-xs text-neutral-600">
-                    {[humanize(product.category_code), product.moq && `MOQ ${product.moq.toLocaleString()}`, deliveryText(product), stockOf(product.id) && `${stockText(stockOf(product.id))} available`, !product.is_quotable && "Not quotable"].filter(Boolean).join(" · ")}
+                    {[humanize(product.category_code), moqOf(product, stockOf(product.id)) && `MOQ ${moqOf(product, stockOf(product.id))?.toLocaleString()}`, deliveryText(product), stockOf(product.id) && `In stock ${stockText(stockOf(product.id))}`, !product.is_quotable && "Not quotable"].filter(Boolean).join(" · ")}
                   </p>
                 </>
               )}

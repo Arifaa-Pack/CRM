@@ -58,7 +58,23 @@ export const useTimeline = (id: string) =>
 
 export const useQuotes = (id: string) => useApi(`${dealKey(id)}:quotes`, async () => unwrap(await api.GET("/v1/deals/{deal_id}/quotes", dealPath(id))));
 
-export const useInbox = () => useApi(INBOX, async () => unwrap(await api.GET("/v1/inbox")), POLL_MS);
+/** Bug 15: buyer messages are not shown in the CRM inbox (both spellings, as the backend's name is not in the API document). */
+const HIDDEN_INBOX_KINDS = new Set(["buyer_message", "buyer_messages"]);
+
+/**
+ * Bug 16: once a deal's order is delivered its flow is complete, so its inbox items move from the Inbox to Order history.
+ * Frontend only: the backend still keeps them open. If the orders cannot be loaded, nothing is moved.
+ */
+async function loadInbox(): Promise<{ open: InboxItem[]; moved: InboxItem[] }> {
+  const [inboxResult, deliveredResult] = await Promise.all([api.GET("/v1/inbox"), api.GET("/v1/orders", { params: { query: { status: "delivered", limit: PAGE_SIZE } } })]);
+  const items = unwrap(inboxResult).filter((item) => !HIDDEN_INBOX_KINDS.has(item.kind));
+  const deliveredDeals = new Set(deliveredResult.data?.items.map((order) => order.deal_id) ?? []);
+  return { open: items.filter((item) => !deliveredDeals.has(item.deal_id)), moved: items.filter((item) => deliveredDeals.has(item.deal_id)) };
+}
+
+export const useInbox = () => useApi(INBOX, async () => (await loadInbox()).open, POLL_MS);
+/** The inbox items of delivered orders, shown on the Order history page. */
+export const useMovedInbox = () => useApi(`${INBOX}:moved`, async () => (await loadInbox()).moved);
 
 /** Staff names for owners and reassigning. Only manager, MD and admin may list them (null skips the call). */
 export const useStaff = (canList: boolean) => useApi(canList ? "staff" : null, async () => unwrap(await api.GET("/v1/users")));

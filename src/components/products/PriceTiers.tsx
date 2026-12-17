@@ -34,13 +34,13 @@ function TierInputs({ draft, isNew, onChange }: { draft: TierDraft; isNew: boole
   );
   return (
     <>
-      <td className="px-1 py-1.5">{field("minQty", "From qty")}</td>
-      <td className="px-1 py-1.5">{field("maxQty", "To qty")}</td>
-      <td className="px-1 py-1.5">{field("listPrice", "List price")}</td>
-      <td className="px-1 py-1.5">{field("minPrice", "Minimum")}</td>
+      <td className="px-1 py-1.5">{field("minQty", "From")}</td>
+      <td className="px-1 py-1.5">{field("maxQty", "To")}</td>
+      <td className="px-1 py-1.5">{field("listPrice", "Minimum")}</td>
+      <td className="px-1 py-1.5">{field("minPrice", "Maximum")}</td>
       {/* Only a new tier takes a start date (PriceTierIn.valid_from; empty = now); an edited tier keeps its own. */}
       <td className="px-1 py-1.5">
-        {isNew ? <DatePicker value={draft.validFrom} onChange={(event) => onChange({ ...draft, validFrom: event.target.value })} aria-label="Valid from (empty = now)" title="Valid from (empty = now)" /> : <span className="px-2 text-neutral-400">—</span>}
+        {isNew ? <DatePicker value={draft.validFrom} onChange={(event) => onChange({ ...draft, validFrom: event.target.value })} aria-label="Valid From (empty = now)" title="Valid From (empty = now)" /> : <span className="px-2 text-neutral-400">—</span>}
       </td>
     </>
   );
@@ -84,11 +84,11 @@ export function PriceTiers({ product, canEdit }: { product: Product; canEdit: bo
       <table className="w-full min-w-[560px] table-fixed text-sm">
         <thead>
           <tr className="text-left text-xs text-neutral-500">
-            <th className="px-2 py-2 font-medium">From qty</th>
-            <th className="px-2 py-2 font-medium">To qty</th>
-            <th className="px-2 py-2 font-medium">List price</th>
+            <th className="px-2 py-2 font-medium">From</th>
+            <th className="px-2 py-2 font-medium">To</th>
             <th className="px-2 py-2 font-medium">Minimum</th>
-            <th className="px-2 py-2 font-medium">Valid from</th>
+            <th className="px-2 py-2 font-medium">Maximum</th>
+            <th className="px-2 py-2 font-medium">Valid From</th>
             <th className="w-28 px-2 py-2" />
           </tr>
         </thead>

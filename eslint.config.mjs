@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The backend team's handoff files (docs and their build scripts) are not app code.
+    "docs/**",
   ]),
 ]);
 

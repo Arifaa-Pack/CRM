@@ -141,7 +141,7 @@ function Dashboards({ today }: { today: number }) {
 
   return (
     <div className="space-y-4 md:space-y-5">
-      <PageHeader title="Dashboards">
+      <PageHeader title="Personal Information">
         <div className="flex flex-wrap items-end gap-2">
           {QUICK_PERIODS.map(({ days, label }) => {
             const quick = { from: isoDate(today - days * DAY), to: isoDate(today) };

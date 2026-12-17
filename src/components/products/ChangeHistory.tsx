@@ -24,7 +24,7 @@ const WORKBOOK_COUNTS: [string, string, string][] = [
 
 /** Internal values staff don't need (ids, file fingerprints, where the change came from). */
 const HIDDEN_FIELDS = new Set(["id", "product_id", "entity_id", "sha256", "file_sha256", "source", "valid_from"]);
-const FIELD_LABEL: Record<string, string> = { min_qty: "From qty", max_qty: "To qty", list_price: "List price", min_price: "Min price", moq: "MOQ" };
+const FIELD_LABEL: Record<string, string> = { min_qty: "From", max_qty: "To", list_price: "Minimum", min_price: "Maximum", moq: "MOQ" };
 
 const isEmpty = (value: unknown) => value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0);
 const price = (value: unknown) => Number(value).toFixed(2);
@@ -82,12 +82,12 @@ export function ChangeHistory({ changes, nameOf, showProduct = true }: { changes
     { label: "Date", cell: (change) => formatDate(change.at), sub: (change) => timeOf(change.at), width: "14%" },
     { label: "Who", cell: (change) => (change.actor_type === "staff" || change.actor_type === "user" ? nameOf(change.actor_id) : humanize(change.actor_type)), width: "14%" },
     { label: "What", cell: (change) => ACTION_TITLE[change.action] ?? humanize(change.action.replace(".", " ")), width: "16%" },
-    { label: "Product", cell: (change) => productOf(change)?.name ?? "—", sub: (change) => productOf(change)?.sku, width: "22%" },
+    { label: "Catalog", cell: (change) => productOf(change)?.name ?? "—", sub: (change) => productOf(change)?.sku, width: "22%" },
     // Wraps onto a second line instead of being cut off ("1 product updated · 1 price list changed · …").
     { label: "Change", cell: (change) => <span className="block whitespace-normal">{changeText(change)}</span>, width: "34%" },
   ];
   // Inside one product's own history the Product column would repeat its name on every row.
-  const columns = showProduct ? allColumns : allColumns.filter((column) => column.label !== "Product");
+  const columns = showProduct ? allColumns : allColumns.filter((column) => column.label !== "Catalog");
 
   return (
     <div className="scroll-thin max-h-[36rem] overflow-y-auto">
