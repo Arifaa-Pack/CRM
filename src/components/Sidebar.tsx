@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, Boxes, FilePen, History, Inbox, LayoutDashboard, Package, Settings, SquareKanban, Truck, Users } from "lucide-react";
+import { BarChart3, Boxes, FilePen, Inbox, LayoutDashboard, Package, Settings, SquareKanban, Truck, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
@@ -16,7 +16,6 @@ const NAV_ITEMS: { href: string; label: string; icon: typeof Inbox; matches: str
   { href: "/requests", label: "Requests", icon: FilePen, matches: ["/requests"] },
   { href: "/contacts", label: "Contacts", icon: Users, matches: ["/contacts"] },
   { href: "/orders", label: "Orders", icon: Truck, matches: ["/orders"] },
-  { href: "/order-history", label: "Order history", icon: History, matches: ["/order-history"] },
   { href: "/products", label: "Catalog", icon: Package, matches: ["/products"] },
   { href: "/stock", label: "Inventory", icon: Boxes, matches: ["/stock"] },
   { href: "/dashboards", label: "Personal Information", icon: BarChart3, matches: ["/dashboards"] },

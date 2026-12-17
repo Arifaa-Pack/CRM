@@ -12,7 +12,7 @@ import { useNow } from "@/hooks/useNow";
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { ActivityChat } from "@/components/deal/ActivityChat";
 import { InboxRow } from "@/components/lists";
-import { ErrorState, LoadingState, PageHeader, Section } from "@/components/ui";
+import { ErrorState, LoadingState, Section } from "@/components/ui";
 
 /** One delivered order: its details, the inbox items that moved here, and every message of its deal. */
 function OrderHistoryPanel({ order, dealNumber, movedItems, onClose }: { order: Order; dealNumber: string | undefined; movedItems: InboxItem[]; onClose: () => void }) {
@@ -55,8 +55,8 @@ function OrderHistoryPanel({ order, dealNumber, movedItems, onClose }: { order: 
   );
 }
 
-/** Bug 16: orders whose flow is complete (delivered), each with its deal's full message history. */
-export function OrderHistoryScreen() {
+/** Bug 16: orders whose flow is complete (delivered), each with its deal's full message history. A tab of the Inbox page. */
+export function OrderHistoryList() {
   const { data: orders, error } = useOrders("delivered");
   const { data: deals } = useDeals();
   const { data: moved } = useMovedInbox();
@@ -81,7 +81,6 @@ export function OrderHistoryScreen() {
 
   return (
     <>
-      <PageHeader title="Order history" />
       <div className="mb-4">
         <SearchBox value={search} onChange={setSearch} placeholder="Search Order" />
       </div>

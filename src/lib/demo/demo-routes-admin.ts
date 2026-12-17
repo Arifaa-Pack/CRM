@@ -187,6 +187,16 @@ export const ADMIN_ROUTES: [string, RegExp, Handler][] = [
   ["PATCH", /^\/v1\/users\/([^/]+)$/, withStaff((member, body) => json(Object.assign(member, Object.fromEntries(Object.entries(body).filter(([, value]) => value !== null && value !== undefined)))))],
   ["POST", /^\/v1\/users\/([^/]+)\/reset-mfa$/, withStaff((member) => json(Object.assign(member, { totp_enrolled: false })))],
   ["POST", /^\/v1\/users\/([^/]+)\/unlock$/, withStaff((member) => json(Object.assign(member, { locked: false })))],
+  // 2.10: the locked PCs of a locked account (a sample PC), none once unlocked.
+  ["GET", /^\/v1\/users\/([^/]+)\/lockouts$/, withStaff((member) =>
+    json({ account_locked_until: null, pcs: member.locked ? [{ ip: "192.168.1.20", failures: 5, locked: true, seconds_left: 720 }] : [] }),
+  )],
+  // 2.10 (#334): a one-time password valid 24 hours, shown once; the user list then says it is waiting.
+  ["POST", /^\/v1\/users\/([^/]+)\/one-time-password$/, withStaff((member) => {
+    const expires_at = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    Object.assign(member, { temp_password_expires_at: expires_at });
+    return json({ temporary_password: `Arifa-${Math.random().toString(36).slice(2, 8)}`, expires_at });
+  })],
   ["PUT", /^\/v1\/users\/([^/]+)\/availability$/, withStaff((member, body) => {
     Object.assign(member, { is_away: Boolean(body.is_away), backup_user_id: body.is_away ? ((body.backup_user_id as string) ?? null) : null });
     const user = currentUser();

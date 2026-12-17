@@ -3,8 +3,9 @@
 import { Pencil, X } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { can } from "@/config/roles";
+import type { Schemas } from "@/lib/api/client";
 import { type Product, type ProductEdit, editProduct, useProductHistory } from "@/lib/api/catalogue";
-import { formatDateTime, humanize } from "@/lib/format";
+import { formatDateTime, humanize, tidyCategory } from "@/lib/format";
 import { useDismiss } from "@/hooks/useDismiss";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
@@ -21,6 +22,8 @@ const TABS = [
 ] as const;
 
 type Tab = (typeof TABS)[number]["id"];
+
+type PackingItem = Schemas["PackingItemOut"];
 
 const toNumber = (value: string) => (value.trim() === "" ? null : Number(value));
 
@@ -132,7 +135,8 @@ function CrmFields({ product, canEdit }: { product: Product; canEdit: boolean })
 }
 
 /** One product in tabs: quoting fields and specification, price tiers, its history. */
-export function ProductPanel({ product, onClose }: { product: Product; onClose: () => void }) {
+// The panel gets the product as GET /v1/products/{id} answers it, which adds the ERP file's category (#287).
+export function ProductPanel({ product, onClose }: { product: Product & { erp_category?: string | null; packing_items?: PackingItem[] }; onClose: () => void }) {
   const { role } = useSession();
   const { nameOf } = useStaffNames();
   const [tab, setTab] = useState<Tab>("quoting");
@@ -146,7 +150,7 @@ export function ProductPanel({ product, onClose }: { product: Product; onClose: 
         <div className="min-w-0">
           <h2 className="text-2xl font-light tracking-tight">{product.name}</h2>
           <p className="mt-1 text-sm text-neutral-500">
-            {product.sku} · {humanize(product.category_code)}
+            {product.sku} · {product.erp_category ? tidyCategory(product.erp_category) : humanize(product.category_code)}
             {product.custom_printing && " · custom printing available"}
           </p>
           {product.cms_synced_at && <p className="text-xs text-neutral-500">Details from the CMS, {formatDateTime(product.cms_synced_at)}</p>}
@@ -167,6 +171,20 @@ export function ProductPanel({ product, onClose }: { product: Product; onClose: 
             <div>
               <h3 className="mb-3 text-sm font-semibold">Specification</h3>
               <DetailList items={specEntries} />
+            </div>
+          )}
+          {/* 2.9 (#288): the ERP packing items that name this product's model (outer cartons, lids). */}
+          {(product.packing_items ?? []).length > 0 && (
+            <div>
+              <h3 className="mb-3 text-sm font-semibold">Packing items</h3>
+              <ul className="space-y-1.5 text-sm">
+                {product.packing_items!.map((item) => (
+                  <li key={item.sku}>
+                    {item.description}
+                    <span className="block text-xs text-neutral-500">{[item.sku, item.brand, item.packing, item.category && tidyCategory(item.category)].filter(Boolean).join(" · ")}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
         </div>

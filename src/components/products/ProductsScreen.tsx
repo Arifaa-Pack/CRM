@@ -5,7 +5,8 @@ import { useRef, useState } from "react";
 import { can } from "@/config/roles";
 import { type ImportResult, type Product, applyPriceList, exportPriceList, previewPriceList, useFilteredProducts, usePriceListHistory, useProduct, useProducts, useStock } from "@/lib/api/catalogue";
 import { ApiError } from "@/lib/api/client";
-import { formatCount, formatMoney, humanize } from "@/lib/format";
+import { useErpItems } from "@/lib/api/erp";
+import { formatCount, formatMoney, humanize, tidyCategory } from "@/lib/format";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
@@ -32,9 +33,9 @@ const moqOf = (product: Product, stock: StockOnHand | undefined) => {
   return firstNumber ? Number(firstNumber) : product.moq;
 };
 
-const columnsFor = (stockOf: (productId: string) => StockOnHand | undefined): Column<Product>[] => [
+const columnsFor = (stockOf: (productId: string) => StockOnHand | undefined, categoryOf: (product: Product) => string): Column<Product>[] => [
   { label: "Catalog", cell: (product) => product.name, sub: productNotes, width: "30%" },
-  { label: "Category", cell: (product) => humanize(product.category_code), width: "16%" },
+  { label: "Category", cell: categoryOf, width: "16%" },
   { label: "MOQ", cell: (product) => moqOf(product, stockOf(product.id))?.toLocaleString() ?? "—", sub: (product) => unitText(product), width: "13%" },
   { label: "Delivery", cell: deliveryText, width: "13%" },
   { label: "In stock", cell: (product) => stockText(stockOf(product.id)), width: "14%" },
@@ -218,6 +219,12 @@ function PriceListPanel({ canImport, onClose }: { canImport: boolean; onClose: (
 export function ProductsScreen() {
   const { role } = useSession();
   const { nameOf } = useStaffNames();
+  // Bug 4: the Arifaa category from the ERP file (#287), matched by SKU; the ERP list is open to the manager, MD and admin only.
+  const { data: erpItems } = useErpItems("all", can(role, "SEE_ERP_ITEMS"));
+  const categoryOf = (product: Product) => {
+    const erpCategory = erpItems?.find((item) => item.sku === product.sku)?.category;
+    return erpCategory ? tidyCategory(erpCategory) : humanize(product.category_code);
+  };
   // The full catalogue gives the category list; the table shows the backend's filtered list.
   const { data: allProducts } = useProducts();
   const [category, setCategory] = useState("");
@@ -332,7 +339,7 @@ export function ProductsScreen() {
           ) : products ? (
             <DataTable
               rows={visible}
-              columns={columnsFor(stockOf)}
+              columns={columnsFor(stockOf, categoryOf)}
               rowKey={(product) => product.id}
               activeKey={openId}
               onRowClick={(product) => setOpenId(product.id)}
@@ -343,7 +350,7 @@ export function ProductsScreen() {
                   <p className="text-sm font-semibold">{product.name}</p>
                   <p className="text-xs text-neutral-500">{productNotes(product)}</p>
                   <p className="mt-2 text-xs text-neutral-600">
-                    {[humanize(product.category_code), moqOf(product, stockOf(product.id)) && `MOQ ${moqOf(product, stockOf(product.id))?.toLocaleString()}`, deliveryText(product), stockOf(product.id) && `In stock ${stockText(stockOf(product.id))}`, !product.is_quotable && "Not quotable"].filter(Boolean).join(" · ")}
+                    {[categoryOf(product), moqOf(product, stockOf(product.id)) && `MOQ ${moqOf(product, stockOf(product.id))?.toLocaleString()}`, deliveryText(product), stockOf(product.id) && `In stock ${stockText(stockOf(product.id))}`, !product.is_quotable && "Not quotable"].filter(Boolean).join(" · ")}
                   </p>
                 </>
               )}

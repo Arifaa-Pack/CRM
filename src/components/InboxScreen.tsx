@@ -4,13 +4,17 @@ import { Search } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { useState } from "react";
 import { useInbox } from "@/lib/api/crm";
+import { useOrders } from "@/lib/api/records";
 import { useNow } from "@/hooks/useNow";
 import { inboxKindLabel, inboxTabLabel, inboxTabOf, isClosableTask } from "@/lib/api/tasks";
 import { EmptyRow, InboxRow } from "@/components/lists";
 import { TaskActions } from "@/components/TaskActions";
+import { OrderHistoryList } from "@/components/records/OrderHistoryScreen";
 import { ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
 
 const ALL = "all";
+/** Bug 16: delivered orders and their messages, as the last tab of the Inbox. */
+const ORDER_HISTORY = "order_history";
 
 /** Items without Mark done (approvals, buyer requests…) are finished on the deal page: say so. */
 const DonePageHint = () => <p className="text-xs text-neutral-500">Done on the deal page</p>;
@@ -18,6 +22,7 @@ const DonePageHint = () => <p className="text-xs text-neutral-500">Done on the d
 /** §20.2 My inbox: everything waiting for this person, overdue first, then by due time. */
 export function InboxScreen() {
   const { data: inbox, error } = useInbox();
+  const { data: delivered } = useOrders("delivered");
   const now = useNow();
   const [selectedKind, setKind] = useState(ALL);
   const [search, setSearch] = useState("");
@@ -26,7 +31,7 @@ export function InboxScreen() {
   if (!inbox || now === null) return <LoadingState />;
 
   const kinds = [...new Set(inbox.map((item) => inboxTabOf(item.kind)))];
-  const kind = kinds.includes(selectedKind) ? selectedKind : ALL;
+  const kind = kinds.includes(selectedKind) || selectedKind === ORDER_HISTORY ? selectedKind : ALL;
   // Each tab says how many items it holds: "All (4)", "Approvals (2)".
   const countOf = (id: string) => inbox.filter((item) => inboxTabOf(item.kind) === id).length;
   const tabs = [{ id: ALL, label: `All (${inbox.length})` }, ...kinds.map((id) => ({ id, label: `${inboxTabLabel(id)} (${countOf(id)})` }))];
@@ -40,8 +45,11 @@ export function InboxScreen() {
   return (
     <>
       <PageHeader title="Inbox" subtitle={overdueCount > 0 ? `${inbox.length} waiting · ${overdueCount} overdue` : `${inbox.length} waiting`}>
-        {kinds.length > 1 && <SegmentedControl options={tabs} value={kind} onChange={setKind} label="Type" />}
+        <SegmentedControl options={[...tabs, { id: ORDER_HISTORY, label: `Order history (${delivered?.length ?? 0})` }]} value={kind} onChange={setKind} label="Type" />
       </PageHeader>
+      {kind === ORDER_HISTORY ? (
+        <OrderHistoryList />
+      ) : (
       <section className="animate-enter panel p-4">
         <label className="relative mb-3 block sm:w-72">
           <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-neutral-400" />
@@ -63,6 +71,7 @@ export function InboxScreen() {
         </ul>
         {items.length === 0 && <EmptyRow text={query ? "Nothing matches your search" : "Nothing waiting"} />}
       </section>
+      )}
     </>
   );
 }

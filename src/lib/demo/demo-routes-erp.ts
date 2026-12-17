@@ -18,6 +18,9 @@ const NOT_FOR_SALE: [sku: string, description: string, unit: string, stock: stri
 const overrides = new Map<string, boolean>();
 const importedAt = nowIso();
 
+/** The ERP file's own Category, as it writes it (bug 4: shown on the Catalog page). */
+const ERP_CATEGORY: Record<string, string> = { foil_containers: "ALUMINIUM CONTAINER", plastic_containers: "PLASTIC CONTAINER", sauce_cups: "SAUCE CUP" };
+
 function erpItems(): ErpItem[] {
   const { products, stock } = getRecords();
   const fromProducts = products.map((product): ErpItem => ({
@@ -25,7 +28,7 @@ function erpItems(): ErpItem[] {
     for_sale: true, for_sale_override: null, cms_product_id: product.cms_product_id ?? null,
     // One link to confirm, as the import names it (#110).
     link_warning: product.sku === "AP-AL-660" ? "matches two website products: confirm the link" : null, link_manual: false,
-    stock: stock.find((item) => item.product_id === product.id)?.quantity ?? null, excel: {},
+    stock: stock.find((item) => item.product_id === product.id)?.quantity ?? null, category: ERP_CATEGORY[product.category_code] ?? null, excel: {},
   }));
   const unlinked: ErpItem = {
     sku: "AC-9001", part_no: "9001", description: "Aluminium container 9001", brand: "Arifa", packing: "Carton 500", unit: "pcs", for_sale: true, for_sale_override: null,

@@ -1,14 +1,15 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { ROLE_LABEL, can, toRole } from "@/config/roles";
 import { type StaffMember, useStaff } from "@/lib/api/crm";
-import { type Company, type Contact, useCompanies, useCompany, useContact, useContacts } from "@/lib/api/records";
+import { type Company, type Contact, latestDealIdOf, useCompanies, useCompany, useContact, useContacts } from "@/lib/api/records";
 import { channelLabel, countryName, formatDate, humanize } from "@/lib/format";
 import { useDebounced } from "@/hooks/useDebounced";
 import { useSession } from "@/store/session";
+import { showToast } from "@/components/Toaster";
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { ExportButtons } from "@/components/ExportButtons";
 import { CompanyEditor, ContactEditor } from "@/components/records/RecordEditors";
@@ -21,13 +22,18 @@ const TABS = [
 
 type Tab = (typeof TABS)[number]["id"];
 
-// Bug 20: inside Contacts, the internal team first, then the clients (buyers). Only manager, MD and admin may list staff (GET /v1/users).
+// Bug 20: Contacts lists everyone first (staff and clients); Internal team and Client filter it. Only manager, MD and
+// admin may list staff (GET /v1/users), so a salesperson sees the clients only, with no filter.
 const GROUPS = [
+  { id: "all", label: "All" },
   { id: "team", label: "Internal team" },
   { id: "client", label: "Client" },
 ] as const;
 
 type Group = (typeof GROUPS)[number]["id"];
+
+/** One row of the "All" list: a staff member or a client. */
+type Person = { kind: "staff"; member: StaffMember } | { kind: "client"; contact: Contact };
 
 const staffStatus = (member: StaffMember) => (!member.is_active ? "Inactive" : member.is_away ? "Away" : "Active");
 
@@ -37,6 +43,22 @@ const phoneProblem = (contact: Contact) => (contact.phone_status && !["valid", "
 const locationOf = (company: Company) => [company.city, company.country_code && countryName(company.country_code)].filter(Boolean).join(", ");
 // Typed text matches the city, the country name ("India") or the 2-letter code ("AE").
 const isInLocation = (company: Company, needle: string) => locationOf(company).toLowerCase().includes(needle) || company.country_code?.toLowerCase() === needle;
+
+/** Bug 21: opens the contact's latest deal at its Activity chat (the conversation on their channel). */
+function ViewChannelLink({ contactId }: { contactId: string }) {
+  const router = useRouter();
+  const open = async (event: MouseEvent) => {
+    event.stopPropagation(); // the row itself opens the contact's form
+    const dealId = await latestDealIdOf(contactId);
+    if (dealId) router.push(`/deals/${dealId}#activity`);
+    else showToast("No deal for this contact yet");
+  };
+  return (
+    <button type="button" onClick={(event) => void open(event)} className="press text-xs font-medium text-neutral-600 underline underline-offset-2 hover:text-black">
+      View channel
+    </button>
+  );
+}
 
 /** One contact as a card on a phone, instead of a table that scrolls sideways. */
 function ContactCard({ contact }: { contact: Contact }) {
@@ -49,6 +71,9 @@ function ContactCard({ contact }: { contact: Contact }) {
       <p className="mt-2 text-sm">{[phoneOf(contact), phoneProblem(contact)].filter(Boolean).join(" · ")}</p>
       {contact.email && <p className="truncate text-sm text-neutral-600">{contact.email}</p>}
       {contact.preferred_channel && <p className="mt-1 text-xs text-neutral-500">Contact via {channelLabel(contact.preferred_channel)}</p>}
+      <div className="mt-1">
+        <ViewChannelLink contactId={contact.id} />
+      </div>
     </>
   );
 }
@@ -69,11 +94,12 @@ export function ContactsScreen() {
   const linked = useSearchParams();
   // /contacts?company=<id> opens that company (#211), like ?contact=<id> opens a contact
   const [tab, setTab] = useState<Tab>(linked.get("company") ? "companies" : "contacts");
-  // A ?contact= link opens a client, so it starts on Client; otherwise the internal team first (bug 20).
-  const [group, setGroup] = useState<Group>(canSeeTeam && !linked.get("contact") ? "team" : "client");
+  const [group, setGroup] = useState<Group>("all");
+  const showAll = tab === "contacts" && group === "all" && canSeeTeam;
   const showTeam = tab === "contacts" && group === "team" && canSeeTeam;
-  const showClients = tab === "contacts" && !showTeam;
-  const staff = useStaff(showTeam);
+  // The clients are listed on Client, and on All with the staff.
+  const listsClients = tab === "contacts" && !showTeam;
+  const staff = useStaff(showAll || showTeam);
   const [search, setSearch] = useState("");
   const query = useDebounced(search.trim());
   // #182: /contacts?contact=<id> opens that contact (the link on a deal's "Probably ..." line)
@@ -84,7 +110,7 @@ export function ContactsScreen() {
   useEffect(() => {
     if (openId || isAddingCompany) editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [openId, isAddingCompany]);
-  const contacts = useContacts(showClients ? query : null);
+  const contacts = useContacts(listsClients ? query : null);
   const companies = useCompanies(tab === "companies" ? query : null);
   // The backend searches company names only, so a city or country is matched here, in the full list.
   const allCompanies = useCompanies(tab === "companies" && query ? "" : null);
@@ -108,7 +134,7 @@ export function ContactsScreen() {
   const contactColumns: Column<Contact>[] = [
     { label: "Name", cell: (contact) => contact.full_name ?? "—", sub: (contact) => contact.company?.name, width: "30%" },
     { label: "Phone", cell: phoneOf, sub: (contact) => [phoneProblem(contact), contact.email].filter(Boolean).join(" · "), width: "34%" },
-    { label: "Contact via", cell: (contact) => (contact.preferred_channel ? channelLabel(contact.preferred_channel) : "—"), width: "18%" },
+    { label: "Contact via", cell: (contact) => (contact.preferred_channel ? channelLabel(contact.preferred_channel) : "—"), sub: (contact) => <ViewChannelLink contactId={contact.id} />, width: "18%" },
     { label: "Added", cell: (contact) => formatDate(contact.created_at), sub: (contact) => contact.source && humanize(contact.source), width: "18%" },
   ];
   const teamColumns: Column<StaffMember>[] = [
@@ -117,6 +143,25 @@ export function ContactsScreen() {
     { label: "Status", cell: staffStatus, width: "30%" },
   ];
   const teamRows = staff.data?.filter((member) => !query || member.full_name.toLowerCase().includes(query.toLowerCase()));
+  const nameOf = (person: Person) => (person.kind === "staff" ? person.member.full_name : (person.contact.full_name ?? "—"));
+  const allColumns: Column<Person>[] = [
+    { label: "Name", cell: nameOf, sub: (person) => (person.kind === "staff" ? staffStatus(person.member) : person.contact.company?.name), width: "28%" },
+    { label: "Type", cell: (person) => (person.kind === "staff" ? "Internal team" : "Client"), sub: (person) => (person.kind === "staff" ? ROLE_LABEL[toRole(person.member.role)] : undefined), width: "18%" },
+    {
+      label: "Phone",
+      cell: (person) => (person.kind === "staff" ? (person.member.phone_e164 ?? "—") : phoneOf(person.contact)),
+      sub: (person) => (person.kind === "staff" ? person.member.email : [phoneProblem(person.contact), person.contact.email].filter(Boolean).join(" · ")),
+      width: "34%",
+    },
+    {
+      label: "Contact via",
+      cell: (person) => (person.kind === "client" && person.contact.preferred_channel ? channelLabel(person.contact.preferred_channel) : "—"),
+      sub: (person) => (person.kind === "client" ? <ViewChannelLink contactId={person.contact.id} /> : undefined),
+      width: "20%",
+    },
+  ];
+  const allRows: Person[] | undefined =
+    contacts.data && (teamRows || staff.error) ? [...(teamRows ?? []).map((member) => ({ kind: "staff" as const, member })), ...contacts.data.map((contact) => ({ kind: "client" as const, contact }))] : undefined;
   const companyColumns: Column<Company>[] = [
     { label: "Company", cell: (company) => company.name, sub: (company) => company.customer_type && humanize(company.customer_type), width: "30%" },
     { label: "Location", cell: (company) => locationOf(company) || "—", width: "20%" },
@@ -125,16 +170,16 @@ export function ContactsScreen() {
     { label: "Added", cell: (company) => formatDate(company.created_at), width: "14%" },
   ];
 
-  const active = showClients ? contacts : showTeam ? staff : companies;
+  const active = listsClients ? contacts : showTeam ? staff : companies;
   // An opened row is loaded on its own (GET /v1/contacts/{id}), so the form shows the contact as it is now.
-  const openContact = useContact(showClients ? openId : null);
+  const openContact = useContact(listsClients ? openId : null);
   // #211: the opened company as it is now (GET /v1/companies/{id}); the list's row until it arrives
   const freshCompany = useCompany(tab === "companies" ? openId : null);
   const openCompany = freshCompany.data?.id === openId ? freshCompany.data : companyRows?.find((company) => company.id === openId);
 
   return (
     <>
-      <PageHeader title="Contacts" subtitle={showClients ? "A contact is added with its first deal" : undefined}>
+      <PageHeader title="Contacts" subtitle={listsClients ? "A contact is added with its first deal" : undefined}>
         <SegmentedControl options={TABS} value={tab} onChange={switchTab} label="Records" />
       </PageHeader>
 
@@ -145,7 +190,7 @@ export function ContactsScreen() {
       )}
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <SearchBox value={search} onChange={setSearch} placeholder={showClients ? "Search name, email or phone" : showTeam ? "Search Name" : "Search company, city or country"} />
+        <SearchBox value={search} onChange={setSearch} placeholder={listsClients ? "Search name, email or phone" : showTeam ? "Search Name" : "Search company, city or country"} />
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {tab === "companies" && (
             <Button
@@ -162,7 +207,7 @@ export function ContactsScreen() {
       </div>
 
       <div ref={editorRef} className="mb-4 scroll-mt-4 empty:hidden">
-        {showClients &&
+        {listsClients &&
           openId &&
           (openContact.data?.id === openId ? (
             <ContactEditor key={openId} contact={openContact.data} onClose={() => setOpenId(null)} />
@@ -185,7 +230,31 @@ export function ContactsScreen() {
 
       {active.error && !active.data ? (
         <ErrorState message={active.error.message} />
-      ) : showClients ? (
+      ) : showAll ? (
+        allRows ? (
+          <DataTable
+            rows={allRows}
+            columns={allColumns}
+            rowKey={(person) => `${person.kind}-${person.kind === "staff" ? person.member.id : person.contact.id}`}
+            activeKey={openId ? `client-${openId}` : null}
+            // A client opens their form; a staff member has nothing to edit here.
+            onRowClick={(person) => person.kind === "client" && setOpenId(person.contact.id)}
+            emptyText="No contacts found"
+            mobileCard={(person) =>
+              person.kind === "client" ? (
+                <ContactCard contact={person.contact} />
+              ) : (
+                <>
+                  <p className="font-medium">{person.member.full_name}</p>
+                  <p className="text-xs text-neutral-500">{["Internal team", ROLE_LABEL[toRole(person.member.role)], staffStatus(person.member)].join(" · ")}</p>
+                </>
+              )
+            }
+          />
+        ) : (
+          <LoadingState />
+        )
+      ) : listsClients ? (
         contacts.data ? (
           <DataTable rows={contacts.data} columns={contactColumns} rowKey={(contact) => contact.id} activeKey={openId} onRowClick={(contact) => setOpenId(contact.id)} emptyText="No contacts found" mobileCard={(contact) => <ContactCard contact={contact} />} />
         ) : (

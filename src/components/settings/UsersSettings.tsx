@@ -6,7 +6,7 @@ import { ROLE_LABEL, type Role, can } from "@/config/roles";
 import { DeleteRecord } from "@/components/DeleteRecord";
 import { countryName, formatDateTime, humanize, languageName } from "@/lib/format";
 import { useProducts } from "@/lib/api/catalogue";
-import { type NewStaff, type StaffAccount, type StaffPatch, createStaff, editStaff, issueOneTimePassword, resetStaffMfa, setAvailability, unlockStaff, useStaffAccounts } from "@/lib/api/admin";
+import { type NewStaff, type StaffAccount, type StaffPatch, createStaff, editStaff, issueOneTimePassword, resetStaffMfa, setAvailability, unlockStaff, useStaffAccounts, useStaffLockouts } from "@/lib/api/admin";
 import { type Column, DataTable } from "@/components/DataTable";
 import { FormCard, Select, TextInput } from "@/components/forms";
 import { Button, ErrorState, LoadingState } from "@/components/ui";
@@ -36,6 +36,27 @@ const alertLabel = (channel: string) => ALERT_CHANNELS.find((option) => option.v
 /** "en, ar" ⇄ ["en", "ar"]: lists typed as comma-separated codes. */
 const toList = (text: string, upper = false) => text.split(/[\s,]+/).filter(Boolean).map((item) => (upper ? item.toUpperCase() : item.toLowerCase()));
 const joinList = (items: string[] | null | undefined) => (items ?? []).join(", ");
+/** 2.10 (#334): a one-time password still waiting to be used, until when (24 hours from issue). */
+const oneTimePasswordLine = (account: StaffAccount) =>
+  account.temp_password_expires_at && new Date(account.temp_password_expires_at).getTime() > Date.now() ? `One-time password waiting, until ${formatDateTime(account.temp_password_expires_at)}` : null;
+
+/** 2.10 (#270): the PCs locked out by wrong passwords, with the time left; Unlock below clears them all. */
+function LockedPcs({ userId }: { userId: string }) {
+  const { data } = useStaffLockouts(userId);
+  if (!data || (!data.account_locked_until && data.pcs.length === 0)) return null;
+  return (
+    <div className="space-y-1 rounded-2xl border border-neutral-200 p-4 text-sm">
+      <p className="font-medium">Locked PCs</p>
+      {data.account_locked_until && <p className="text-neutral-600">Account locked until {formatDateTime(data.account_locked_until)}</p>}
+      {data.pcs.map((pc) => (
+        <p key={pc.ip} className="text-neutral-600">
+          {pc.ip} · {pc.failures} wrong {pc.failures === 1 ? "try" : "tries"} · {pc.locked ? `locked, ${Math.max(1, Math.ceil(pc.seconds_left / 60))} min left` : "not locked"}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 const statusOf = (account: StaffAccount) => (!account.is_active ? "Inactive" : account.locked ? "Locked" : account.is_away ? "Away" : "Active");
 /** "en, ar · IN" as people read it: "English, Arabic · India" (the edit form still takes the codes). */
 const dealsIn = (account: StaffAccount) => [(account.languages ?? []).map(languageName).join(", "), (account.countries ?? []).map(countryName).join(", ")].filter(Boolean).join(" · ");
@@ -180,6 +201,7 @@ function UserEditor({ account, staff, canManage, selfId, onClose }: { account: S
           )}
         </div>
       </div>
+      {canManage && <LockedPcs userId={account.id} />}
       {canManage && (
         <div className="flex flex-wrap gap-2 border-t border-dashed border-neutral-200 pt-4">
           <Button type="button" variant="secondary" onClick={() => void resetStaffMfa(account)}>
@@ -227,7 +249,7 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
       sub: (account) => (canManage && lockReason(account, viewerRole) ? "Locked" : account.phone_e164),
       width: "14%",
     },
-    { label: "Status", cell: statusOf, sub: (account) => (account.totp_enrolled ? "Authenticator set up" : "No authenticator"), width: "16%" },
+    { label: "Status", cell: statusOf, sub: (account) => oneTimePasswordLine(account) ?? (account.totp_enrolled ? "Authenticator set up" : "No authenticator"), width: "16%" },
     {
       label: "Gets deals in",
       cell: (account) => dealsIn(account) || "—",

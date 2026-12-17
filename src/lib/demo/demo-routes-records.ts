@@ -164,7 +164,14 @@ export const RECORD_ROUTES: [string, RegExp, Handler][] = [
   }],
   ["GET", /^\/v1\/products\/([^/]+)$/, ([id]) => {
     const product = getRecords().products.find((item) => item.id === id);
-    return product ? json(product) : problem(404, "Product not found");
+    if (!product) return problem(404, "Product not found");
+    // 2.9 (#288): the ERP packing items that name the product's model (outer carton, lid).
+    const model = product.name.split(" ")[0].toUpperCase();
+    const packing_items = [
+      { sku: `${product.sku}-CTN`, description: `OUTER CTN ${model} ${product.name.toUpperCase()}`, brand: "Arifa", packing: "1*1 PCS", category: "PACKING MATERIAL" },
+      { sku: `${product.sku}-LID`, description: `${model} LID`, brand: "Arifa", packing: "1*500 PCS", category: "PACKING MATERIAL" },
+    ];
+    return json({ ...product, packing_items });
   }],
   ["PATCH", /^\/v1\/products\/([^/]+)$/, ([id], body) => {
     const product = getRecords().products.find((item) => item.id === id);

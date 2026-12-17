@@ -41,11 +41,11 @@ function PaletteDialog() {
   const [activeIndex, setActiveIndex] = useState(0);
 
   const needle = query.trim().toLowerCase();
-  // Deals only: the pages are already in the side menu.
+  // Deals only (the pages are already in the side menu), by number or by the buyer's name (#180).
   const results: SearchResult[] = (deals ?? [])
-    .filter((deal) => deal.number.toLowerCase().includes(needle))
+    .filter((deal) => `${deal.number} ${deal.buyer_name ?? ""}`.toLowerCase().includes(needle))
     .slice(0, DEAL_RESULT_LIMIT)
-    .map((deal) => ({ key: deal.id, title: deal.number, subtitle: stageLabel(deal.stage), href: `/deals/${deal.id}` }));
+    .map((deal) => ({ key: deal.id, title: deal.number, subtitle: [deal.buyer_name, stageLabel(deal.stage)].filter(Boolean).join(" · "), href: `/deals/${deal.id}` }));
   const selectedIndex = Math.min(activeIndex, results.length - 1);
 
   const openResult = (result: SearchResult | undefined) => {
@@ -99,7 +99,7 @@ function PaletteDialog() {
             aria-controls="command-results"
             aria-expanded={results.length > 0}
             aria-activedescendant={results.length > 0 ? `command-result-${selectedIndex}` : undefined}
-            placeholder="Search deals by number, e.g. D-1004"
+            placeholder="Search by deal number or buyer name"
             // The popup is only this field, so the site-wide keyboard ring would just box the text; the caret shows focus.
             className="h-14 flex-1 bg-transparent text-[15px] outline-none! placeholder:text-neutral-400"
           />

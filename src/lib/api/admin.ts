@@ -59,6 +59,8 @@ export function overrideFxRate(currency: string, rateToAed: string, asOf: string
 // ---------- Users (§20.11, §9.3) ----------
 
 export const useStaffAccounts = (canSee: boolean) => useApi(canSee ? "staff" : null, async () => unwrap(await api.GET("/v1/users")));
+/** 2.10 (#270): the account's lock and every PC locked by wrong passwords, locked ones first ("staff:" so Unlock reloads it). */
+export const useStaffLockouts = (userId: string | null) => useApi(userId ? `staff:${userId}:lockouts` : null, async () => unwrap(await api.GET("/v1/users/{user_id}/lockouts", userPath(userId!))));
 
 /** The one-time password in the answer is shown once. */
 export function createStaff(staff: NewStaff) {

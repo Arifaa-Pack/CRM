@@ -77,3 +77,6 @@ export function countryName(code: string): string {
     return code;
   }
 }
+
+/** "ALUMINIUM CONTAINER" (as the ERP file writes it) → "Aluminium container"; other text stays as written. */
+export const tidyCategory = (category: string) => (category === category.toUpperCase() ? category.charAt(0) + category.slice(1).toLowerCase() : category);

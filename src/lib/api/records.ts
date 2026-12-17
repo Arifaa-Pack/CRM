@@ -34,6 +34,12 @@ export const useCompany = (id: string | null) =>
 export const useCompanies = (search: string | null) =>
   useApi(search === null ? null : `companies:${search}`, async () => unwrap(await api.GET("/v1/companies", { params: { query: { q: search || undefined, limit: PAGE_SIZE } } })).items);
 
+/** Bug 21: the contact's latest deal (GET /v1/deals?contact_id=, newest first), for the "View channel" link. */
+export async function latestDealIdOf(contactId: string): Promise<string | null> {
+  const { data } = await api.GET("/v1/deals", { params: { query: { contact_id: contactId, limit: 1 } } });
+  return data?.items[0]?.id ?? null;
+}
+
 export const useOrders = (status: string) =>
   useApi(`orders:list:${status}`, async () => unwrap(await api.GET("/v1/orders", { params: { query: { status: status || undefined, limit: PAGE_SIZE } } })).items);
 

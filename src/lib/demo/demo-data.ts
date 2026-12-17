@@ -34,7 +34,8 @@ function staffMember(id: string, full_name: string, role: string): StaffMember {
 export const DEMO_STAFF: StaffMember[] = [
   staffMember(STAFF_IDS.Divya, "Divya", "sales"),
   staffMember(STAFF_IDS.Arun, "Arun", "sales"),
-  staffMember(STAFF_IDS.Meena, "Meena", "sales"),
+  // Locked out by wrong passwords, so Settings > Users shows its locked PCs (2.10).
+  { ...staffMember(STAFF_IDS.Meena, "Meena", "sales"), locked: true },
   staffMember(STAFF_IDS.Suresh, "Suresh Kumar", "manager"),
   staffMember(STAFF_IDS.Ravi, "Ravi Shankar", "md"),
   staffMember(STAFF_IDS.Admin, "Admin", "admin"),

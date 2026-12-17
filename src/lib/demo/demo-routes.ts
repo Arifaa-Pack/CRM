@@ -74,6 +74,7 @@ function matchesDealQuery(deal: DealDetail, query: URLSearchParams) {
   const checks: [string, () => boolean][] = [
     ["stage", () => deal.stage === query.get("stage")],
     ["owner_user_id", () => deal.owner_user_id === query.get("owner_user_id")],
+    ["contact_id", () => deal.contact.id === query.get("contact_id")],
     ["country", () => requirement?.delivery_country === query.get("country")],
     ["product_id", () => requirement?.product_id === query.get("product_id")],
     ["min_value_aed", () => valueAed >= Number(query.get("min_value_aed"))],
