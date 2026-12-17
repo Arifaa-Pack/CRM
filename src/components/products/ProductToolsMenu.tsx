@@ -34,7 +34,7 @@ export function ProductToolsMenu({ canUseWorkbook, onOpen }: { canUseWorkbook: b
               <button
                 role="menuitem"
                 onClick={() => (setIsOpen(false), onOpen(tool.id))}
-                className="flex w-full items-start gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-neutral-100"
+                className="flex w-full items-start gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover-white"
               >
                 <tool.icon className="mt-0.5 size-4 shrink-0" />
                 <span className="min-w-0">

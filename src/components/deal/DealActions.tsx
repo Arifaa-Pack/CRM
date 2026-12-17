@@ -14,6 +14,7 @@ import { useSession } from "@/store/session";
 import { DateInput, FormCard, TextArea, TextInput } from "@/components/forms";
 import { QuoteValues } from "@/components/deal/QuotePanel";
 import { Button, enterDelay } from "@/components/ui";
+import { Dropdown } from "@/components/Dropdown";
 
 const FIELD = "glass h-10 rounded-full px-4 text-sm shadow-sm outline-none transition-shadow placeholder:text-neutral-400 focus:border-black focus:shadow-md";
 
@@ -156,14 +157,14 @@ export function StageActions({ deal }: { deal: DealDetail }) {
   if (mode === "LOST") {
     return (
       <InlineForm canSubmit={lostReason !== ""} submitLabel="Mark lost" onCancel={close} onSubmit={() => void moveDeal(deal, "LOST", { lost: { reason: lostReason as LostReason, note: text.trim() } }).then(close)}>
-        <select autoFocus value={lostReason} onChange={(event) => setLostReason(event.target.value as LostReason)} aria-label="Reason" className={FIELD}>
-          <option value="">Reason</option>
-          {LOST_REASONS.map((reason) => (
-            <option key={reason.id} value={reason.id}>
-              {reason.label}
-            </option>
-          ))}
-        </select>
+        <Dropdown
+          autoFocus
+          label="Reason"
+          value={lostReason}
+          options={[{ value: "", label: "Reason" }, ...LOST_REASONS.map((reason) => ({ value: reason.id, label: reason.label }))]}
+          onChange={(next) => setLostReason(next as LostReason)}
+          className={FIELD}
+        />
         <input value={text} onChange={(event) => setText(event.target.value)} placeholder="Note (optional)" className={`${FIELD} w-56`} />
       </InlineForm>
     );
@@ -294,7 +295,7 @@ function OwnerMenu({ ownerName, ownerId, salespeople, onPick }: { ownerName: str
         aria-haspopup="menu"
         aria-expanded={position !== null}
         aria-label={`Salesperson: ${ownerName}. Change`}
-        className={`press mt-1 -ml-2 inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 outline-none transition-colors hover:bg-black/5 focus-visible:bg-black/5 ${position ? "bg-black/5" : ""}`}
+        className={`press mt-1 -ml-2 inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 outline-none transition-colors hover-white focus-visible:bg-black/5 ${position ? "bg-black/5" : ""}`}
       >
         <span className="truncate">{ownerName}</span>
         <ChevronDown className={`size-4 shrink-0 transition-transform ${position ? "rotate-180" : ""}`} />
@@ -319,7 +320,7 @@ function OwnerMenu({ ownerName, ownerId, salespeople, onPick }: { ownerName: str
                       close();
                       if (!isOwner) onPick(member);
                     }}
-                    className="flex w-full items-center gap-2.5 rounded-full px-3 py-2 text-left text-sm outline-none transition-colors hover:bg-neutral-100 focus-visible:bg-neutral-100"
+                    className="flex w-full items-center gap-2.5 rounded-full px-3 py-2 text-left text-sm outline-none transition-colors hover-white focus-visible:bg-neutral-100"
                   >
                     <span className="min-w-0 flex-1 truncate">{member.full_name}</span>
                     {isOwner && <Check className="size-4 shrink-0" />}

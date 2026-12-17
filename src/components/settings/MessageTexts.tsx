@@ -80,7 +80,7 @@ function TextEditor({ text, canEdit, onClose }: { text: TextOut; canEdit: boolea
           <p className="text-sm font-semibold">{humanize(text.key.split(".").at(-1) ?? text.key)}</p>
           <p className="text-xs text-neutral-500">{text.note}</p>
         </div>
-        <button onClick={onClose} className="press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover:bg-black/5 hover:text-black">
+        <button onClick={onClose} className="press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover-white hover:text-black">
           Close
         </button>
       </div>

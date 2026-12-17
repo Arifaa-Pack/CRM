@@ -9,6 +9,7 @@ import { type Column, DataTable } from "@/components/DataTable";
 import { FormCard, Select, TextArea, TextInput } from "@/components/forms";
 import { Button, LoadingState } from "@/components/ui";
 import { NewChannelAccountForm } from "@/components/settings/NewChannelAccountForm";
+import { Dropdown } from "@/components/Dropdown";
 
 const TEMPLATE_STATUSES: TemplateStatus[] = ["draft", "submitted", "approved", "rejected", "paused"];
 const CATEGORIES = ["utility", "marketing", "authentication", "internal"] as const;
@@ -152,19 +153,16 @@ export function ChannelsSettings({ canEditNumbers, canEditTemplates }: { canEdit
       width: "30%",
       cell: (template) =>
         canEditTemplates && template.channel === "whatsapp" ? (
-          <select
-            value={template.provider_status}
-            onClick={(event) => event.stopPropagation()}
-            onChange={(event) => void setTemplateStatus(template, event.target.value as TemplateStatus)}
-            aria-label="Meta approval"
-            className="cursor-pointer rounded-full bg-transparent px-2 py-1 font-medium outline-none hover:bg-black/5"
-          >
-            {TEMPLATE_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {humanize(status)}
-              </option>
-            ))}
-          </select>
+          // Its own clicks (the button and the list) never open the row.
+          <span onClick={(event) => event.stopPropagation()}>
+            <Dropdown
+              label="Meta approval"
+              value={template.provider_status}
+              options={TEMPLATE_STATUSES.map((status) => ({ value: status, label: humanize(status) }))}
+              onChange={(next) => void setTemplateStatus(template, next as TemplateStatus)}
+              className="rounded-full bg-transparent px-2 py-1 font-medium outline-none hover-white"
+            />
+          </span>
         ) : (
           humanize(template.provider_status)
         ),

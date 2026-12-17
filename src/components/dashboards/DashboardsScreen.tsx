@@ -147,7 +147,7 @@ function Dashboards({ today }: { today: number }) {
             const quick = { from: isoDate(today - days * DAY), to: isoDate(today) };
             const isOn = period.from === quick.from && period.to === quick.to;
             return (
-              <button key={days} type="button" aria-pressed={isOn} onClick={() => setPeriod(quick)} className={`press h-10 rounded-full px-4 text-sm shadow-sm transition-colors ${isOn ? "bg-black font-medium text-white" : "glass text-neutral-600 hover:bg-white"}`}>
+              <button key={days} type="button" aria-pressed={isOn} onClick={() => setPeriod(quick)} className={`press h-10 rounded-full px-4 text-sm shadow-sm transition-colors ${isOn ? "bg-black font-medium text-white" : "glass text-neutral-600 hover-white"}`}>
                 {label}
               </button>
             );

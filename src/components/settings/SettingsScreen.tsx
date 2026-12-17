@@ -12,6 +12,7 @@ import { MessageTexts } from "@/components/settings/MessageTexts";
 import { PricesSettings } from "@/components/settings/PricesSettings";
 import { UsersSettings } from "@/components/settings/UsersSettings";
 import { LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
+import { Dropdown } from "@/components/Dropdown";
 
 const TABS = [
   { id: "business", label: "Business" },
@@ -55,13 +56,15 @@ export function SettingsScreen() {
     <>
       <PageHeader title="Settings">
         {/* Seven tabs don't fit a phone or tablet: there they are one dropdown, so every section is reachable without swiping. */}
-        <select value={tab} onChange={(event) => setTab(event.target.value as Tab)} aria-label="Section" className="glass h-10 w-full rounded-full px-4 text-sm font-medium shadow-sm outline-none lg:hidden">
-          {tabsFor(role).map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.label}
-            </option>
-          ))}
-        </select>
+        <div className="lg:hidden">
+          <Dropdown
+            label="Section"
+            value={tab}
+            options={tabsFor(role).map((item) => ({ value: item.id, label: item.label }))}
+            onChange={(next) => setTab(next as Tab)}
+            className="glass h-10 w-full rounded-full px-4 text-sm font-medium shadow-sm outline-none"
+          />
+        </div>
         <div className="hidden max-w-full overflow-x-auto lg:block">
           <SegmentedControl options={tabsFor(role)} value={tab} onChange={setTab} label="Section" />
         </div>

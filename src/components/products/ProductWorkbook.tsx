@@ -30,7 +30,7 @@ function Issues({ title, issues }: { title: string; issues: IssueOut[] }) {
     <div className="space-y-2">
       <p className="text-sm font-semibold">{title}</p>
       <div className="overflow-x-auto rounded-2xl ring-1 ring-black/5">
-        <table className="w-full min-w-[480px] text-left text-xs">
+        <table className="table-hover w-full min-w-[480px] text-left text-xs">
           <thead className="bg-black/5 text-neutral-500">
             <tr>
               {["Sheet", "Row", "Column", "Problem"].map((label) => (
@@ -182,7 +182,7 @@ export function ProductWorkbook({ onClose }: { onClose: () => void }) {
           <h2 className="text-lg font-medium tracking-tight">Product workbook</h2>
           <p className="text-xs text-neutral-500">One Excel for products, prices and website details. A blank cell keeps the value; “-” clears it; never change a code.</p>
         </div>
-        <button onClick={onClose} className="press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover:bg-black/5 hover:text-black">
+        <button onClick={onClose} className="press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover-white hover:text-black">
           Close
         </button>
       </div>

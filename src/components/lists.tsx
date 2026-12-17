@@ -53,7 +53,7 @@ export function DealRow({ href, title, detail, trailing, isUrgent = false, leadi
     <motion.li layout transition={LAYOUT_SPRING} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 8 }} className="group relative">
       <Link
         href={href}
-        className={`flex items-center gap-3 rounded-full border py-1.5 pr-4 pl-1.5 transition-all duration-500 group-hover:translate-x-1 group-hover:bg-white/70 group-hover:shadow-sm ${isUrgent ? "border-black" : "border-neutral-200 group-hover:border-neutral-400"}`}
+        className={`flex items-center gap-3 rounded-full border py-1.5 pr-4 pl-1.5 transition-all duration-500 group-hover:translate-x-1 group-hover-white group-hover:shadow-sm ${isUrgent ? "border-black" : "border-neutral-200 group-hover:border-neutral-400"}`}
       >
         {leading}
         <div className={`min-w-0 flex-1 ${leading ? "" : "pl-3"}`}>

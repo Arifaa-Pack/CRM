@@ -14,6 +14,8 @@ interface SearchResult {
   key: string;
   title: string;
   subtitle: string;
+  /** Shown on the right, beside the arrow (the deal's stage). */
+  trailing: string;
   href: string;
 }
 
@@ -45,7 +47,7 @@ function PaletteDialog() {
   const results: SearchResult[] = (deals ?? [])
     .filter((deal) => `${deal.number} ${deal.buyer_name ?? ""}`.toLowerCase().includes(needle))
     .slice(0, DEAL_RESULT_LIMIT)
-    .map((deal) => ({ key: deal.id, title: deal.number, subtitle: [deal.buyer_name, stageLabel(deal.stage)].filter(Boolean).join(" · "), href: `/deals/${deal.id}` }));
+    .map((deal) => ({ key: deal.id, title: deal.number, subtitle: deal.buyer_name ?? "", trailing: stageLabel(deal.stage), href: `/deals/${deal.id}` }));
   const selectedIndex = Math.min(activeIndex, results.length - 1);
 
   const openResult = (result: SearchResult | undefined) => {
@@ -99,7 +101,7 @@ function PaletteDialog() {
             aria-controls="command-results"
             aria-expanded={results.length > 0}
             aria-activedescendant={results.length > 0 ? `command-result-${selectedIndex}` : undefined}
-            placeholder="Search by deal number or buyer name"
+            placeholder="Search By Deal Number Or Buyer Name"
             // The popup is only this field, so the site-wide keyboard ring would just box the text; the caret shows focus.
             className="h-14 flex-1 bg-transparent text-[15px] outline-none! placeholder:text-neutral-400"
           />
@@ -121,7 +123,9 @@ function PaletteDialog() {
                 <p className="truncate text-sm font-medium">{result.title}</p>
                 <p className="truncate text-xs text-neutral-600">{result.subtitle}</p>
               </div>
-              {index === selectedIndex ? <CornerDownLeft className="size-4 text-neutral-400" /> : <ArrowRight className="size-4 text-neutral-300" />}
+              {/* Plain text in one fixed-width column, left-aligned, so every stage (New, Qualified, Quotation…) starts at the same place. */}
+              <span className="w-[5.5rem] shrink-0 truncate text-left text-xs text-neutral-500">{result.trailing}</span>
+              {index === selectedIndex ? <CornerDownLeft className="size-4 shrink-0 text-neutral-400" /> : <ArrowRight className="size-4 shrink-0 text-neutral-300" />}
             </li>
           ))}
           {results.length === 0 && (

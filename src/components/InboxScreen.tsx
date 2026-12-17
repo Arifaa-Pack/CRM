@@ -57,8 +57,8 @@ export function InboxScreen() {
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search by deal or task"
-            className="glass h-10 w-full rounded-full pr-4 pl-10 text-sm shadow-sm outline-none placeholder:text-neutral-400 hover:bg-white focus:border-black"
+            placeholder="Search By Deal Or Task"
+            className="glass h-10 w-full rounded-full pr-4 pl-10 text-sm shadow-sm outline-none placeholder:text-neutral-400 hover-white focus:border-black"
           />
         </label>
         {/* A new list per tab: switching shows it at once; only an item finished in place fades out. */}

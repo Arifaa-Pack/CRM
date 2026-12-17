@@ -47,7 +47,7 @@ export function QuoteLines({ quote }: { quote: QuoteVersion }) {
           );
         })}
       </ul>
-      <table className="hidden w-full text-sm sm:table">
+      <table className="table-hover hidden w-full text-sm sm:table">
         <thead>
           <tr className="text-left text-xs text-neutral-500">
             <th className="py-2 pr-3 font-medium">Item</th>

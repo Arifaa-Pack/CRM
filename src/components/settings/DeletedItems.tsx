@@ -34,7 +34,7 @@ function ItemDetails({ item, onClose }: { item: DeletedItem; onClose: () => void
             {item.reason && ` · “${item.reason}”`}
           </p>
         </div>
-        <button type="button" onClick={onClose} className="press rounded-full px-3 py-1 text-xs text-neutral-500 hover:bg-black/5 hover:text-black">
+        <button type="button" onClick={onClose} className="press rounded-full px-3 py-1 text-xs text-neutral-500 hover-white hover:text-black">
           Close
         </button>
       </div>
@@ -153,7 +153,7 @@ export function DeletedItems() {
               </div>
               <div className="flex shrink-0 flex-col items-end gap-1">
                 {restoreButton(item)}
-                <button type="button" onClick={() => setOpenKey(keyOf(item))} className="press rounded-full px-3 py-1 text-xs text-neutral-500 hover:bg-black/5 hover:text-black">
+                <button type="button" onClick={() => setOpenKey(keyOf(item))} className="press rounded-full px-3 py-1 text-xs text-neutral-500 hover-white hover:text-black">
                   Details
                 </button>
               </div>

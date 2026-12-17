@@ -31,11 +31,11 @@ export function QuoteCompare({ older, newer, onClose }: { older: QuoteVersion; n
     <div className="animate-enter mt-5 overflow-x-auto rounded-3xl border border-neutral-200 bg-white/60 p-3">
       <div className="flex items-center justify-between px-3 pb-2">
         <p className="text-sm font-semibold">Compare versions</p>
-        <button onClick={onClose} aria-label="Close comparison" className="press grid size-8 place-items-center rounded-full hover:bg-black/5">
+        <button onClick={onClose} aria-label="Close comparison" className="press grid size-8 place-items-center rounded-full hover-white">
           <X className="size-4" />
         </button>
       </div>
-      <table className="w-full min-w-[480px] table-fixed text-sm">
+      <table className="table-hover w-full min-w-[480px] table-fixed text-sm">
         <thead>
           <tr className="text-neutral-500">
             <th className="w-1/4 px-3 py-2" />

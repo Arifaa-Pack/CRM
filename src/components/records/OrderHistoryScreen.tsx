@@ -32,10 +32,10 @@ function OrderHistoryPanel({ order, dealNumber, movedItems, onClose }: { order: 
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <Link href={`/deals/${order.deal_id}`} className="press flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-neutral-600 hover:bg-black/5 hover:text-black">
+            <Link href={`/deals/${order.deal_id}`} className="press flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-neutral-600 hover-white hover:text-black">
               Open deal <ArrowRight className="size-3.5" />
             </Link>
-            <button onClick={onClose} aria-label="Close" className="press grid size-9 place-items-center rounded-full hover:bg-black/5">
+            <button onClick={onClose} aria-label="Close" className="press grid size-9 place-items-center rounded-full hover-white">
               <X className="size-4" />
             </button>
           </div>

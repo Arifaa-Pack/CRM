@@ -35,8 +35,8 @@ function AttentionBell() {
   // Until a tab is picked: new notifications first, otherwise what needs attention.
   const shownTab = tab ?? (unread > 0 ? "NOTIFICATIONS" : "ATTENTION");
   const tabs = [
-    { id: "NOTIFICATIONS" as const, label: unread > 0 ? `Notifications · ${unread}` : "Notifications" },
-    { id: "ATTENTION" as const, label: `Needs attention · ${items.length}` },
+    { id: "NOTIFICATIONS" as const, label: `Notifications (${unread})` },
+    { id: "ATTENTION" as const, label: `Needs attention (${items.length})` },
   ];
 
   return (
@@ -46,7 +46,7 @@ function AttentionBell() {
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-label={`${unread} unread notifications, ${items.length} items need attention`}
-        className="group/bell relative z-40 press glass grid size-11 place-items-center rounded-full shadow-sm hover:bg-white"
+        className="group/bell relative z-40 press glass grid size-11 place-items-center rounded-full shadow-sm hover-white"
       >
         <Bell className="size-4 origin-top transition-transform group-hover/bell:animate-[ring_0.6s_ease-in-out]" />
         {count > 0 && (
@@ -65,9 +65,9 @@ function AttentionBell() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.98 }}
             transition={POPOVER_SPRING}
-            className="absolute top-full right-0 z-40 mt-2 w-80 rounded-3xl bg-white/85 p-2 backdrop-blur-2xl shadow-2xl ring-1 ring-black/5"
+            className="absolute top-full right-0 z-40 mt-2 w-[26rem] max-w-[calc(100vw-1.5rem)] rounded-3xl bg-white p-3 shadow-2xl ring-1 ring-black/5"
           >
-            <div className="px-1 pt-1 pb-2">
+            <div className="px-1 pt-1 pb-3">
               <SegmentedControl options={tabs} value={shownTab} onChange={setTab} label="Bell" />
             </div>
             {shownTab === "NOTIFICATIONS" ? (
@@ -75,28 +75,29 @@ function AttentionBell() {
             ) : (
               <>
               {/* Every item, so the list matches the number on the bell; a long list scrolls inside the box. */}
-              <div className="scroll-thin max-h-96 overflow-y-auto">
+              {/* Usability review (18 Dec): a wider, solid box; each row shows its whole title (up to two lines) with room around it. */}
+              <div className="scroll-thin max-h-[26rem] space-y-0.5 overflow-y-auto">
               {items.map((item) => (
                 <Link
                   key={`${item.kind}-${item.ref_id}`}
                   href={`/deals/${item.deal_id}`}
                   onClick={() => setIsOpen(false)}
-                  className="flex items-center gap-3 rounded-full px-2 py-1.5 transition-all hover:translate-x-1 hover:bg-neutral-100"
+                  className="flex items-start gap-3 rounded-2xl px-3 py-2.5 transition-colors hover-white"
                 >
                   <Avatar name={item.title} size="md" inverted={item.overdue} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{item.title}</span>
-                    <span className="block truncate text-xs text-neutral-500">
-                      {item.deal_number} · {item.overdue ? "Overdue" : inboxKindLabel(item.kind)}
+                    <span className="line-clamp-2 text-sm leading-snug font-medium">{item.title}</span>
+                    <span className="mt-0.5 block truncate text-xs text-neutral-500">
+                      {[item.deal_number, inboxKindLabel(item.kind), item.overdue ? "Overdue" : null].filter(Boolean).join(" · ")}
                     </span>
                   </span>
-                  {now !== null && item.due_at && <span className="shrink-0 pr-2 text-[11px] text-neutral-400">{formatRelative(item.due_at, now)}</span>}
+                  {now !== null && item.due_at && <span className="shrink-0 pt-0.5 text-[11px] text-neutral-400">{formatRelative(item.due_at, now)}</span>}
                 </Link>
               ))}
               </div>
               {items.length === 0 && <p className="px-3 pb-4 text-sm text-neutral-400">Nothing needs you right now.</p>}
               {items.length > 0 && (
-                <Link href="/inbox" onClick={() => setIsOpen(false)} className="press mt-1 block rounded-full px-3 py-2 text-center text-xs font-medium text-neutral-500 hover:bg-neutral-100 hover:text-black">
+                <Link href="/inbox" onClick={() => setIsOpen(false)} className="press mt-2 block rounded-full px-3 py-2.5 text-center text-xs font-medium text-neutral-600 hover-white hover:text-black">
                   Open inbox
                 </Link>
               )}
@@ -149,12 +150,13 @@ export function TopBar() {
         <button
           onClick={openCommandPalette}
           aria-label="Search Deals"
-          className="group press glass flex h-11 flex-1 items-center gap-3 rounded-full py-1.5 pr-4 pl-1.5 text-sm text-neutral-400 shadow-sm hover:bg-white hover:text-black lg:w-80 lg:flex-none"
+          className="group press glass flex h-11 flex-1 items-center gap-3 rounded-full py-1.5 pr-4 pl-1.5 text-sm text-neutral-400 shadow-sm hover-white hover:text-black lg:w-80 lg:flex-none"
         >
           <span className="grid size-8 place-items-center rounded-full bg-black text-white transition-transform duration-500 group-hover:rotate-90">
             <Search className="size-3.5" />
           </span>
-          <span className="min-w-0 flex-1 truncate text-left">Search Deals</span>
+          {/* Looks like the other search boxes' placeholder (usability review, 18 Dec). */}
+          <span className="min-w-0 flex-1 truncate text-left font-semibold tracking-wide text-neutral-600 group-hover:text-black">Search Deals</span>
         </button>
         <AttentionBell />
       </div>

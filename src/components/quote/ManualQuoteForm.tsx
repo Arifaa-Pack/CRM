@@ -59,7 +59,7 @@ export function ManualQuoteForm({ dealId, currency, initialLines = [], onClose }
             </button>
           </div>
         ))}
-        <button type="button" onClick={() => setLines((current) => [...current, emptyLine()])} className="press flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover:bg-black/5 hover:text-black">
+        <button type="button" onClick={() => setLines((current) => [...current, emptyLine()])} className="press flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
           <Plus className="size-3.5" /> Add line
         </button>
       </div>

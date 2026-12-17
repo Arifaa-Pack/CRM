@@ -36,7 +36,7 @@ function OrderCard({ order, dealNumber, canUpdate, canCancel }: { order: Order; 
             {dealNumber ?? "Deal"} · ordered {formatDate(order.created_at)}
           </p>
         </div>
-        <Link href={`/deals/${order.deal_id}`} className="press flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-neutral-600 hover:bg-black/5 hover:text-black">
+        <Link href={`/deals/${order.deal_id}`} className="press flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-neutral-600 hover-white hover:text-black">
           Open deal <ArrowRight className="size-3.5" />
         </Link>
       </div>
@@ -79,7 +79,7 @@ export function OrdersScreen() {
         <ExportButtons entity="orders" />
       </PageHeader>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <SearchBox value={search} onChange={setSearch} placeholder="Search order or deal number" />
+        <SearchBox value={search} onChange={setSearch} placeholder="Search Order Or Deal Number" />
         <div className="max-w-full overflow-x-auto">
           <SegmentedControl options={tabs} value={status} onChange={setStatus} label="Status" />
         </div>

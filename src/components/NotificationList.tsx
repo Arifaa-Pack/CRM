@@ -24,7 +24,7 @@ export function NotificationList({ items, unread, now, onOpen }: { items: Notifi
             key={notification.id}
             type="button"
             onClick={() => open(notification)}
-            className="flex w-full items-start gap-3 rounded-2xl px-3 py-2 text-left transition-colors hover:bg-neutral-100"
+            className="flex w-full items-start gap-3 rounded-2xl px-3 py-2 text-left transition-colors hover-white"
           >
             <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-full ${notification.read_at ? "bg-transparent" : "bg-black"}`} />
             <span className="min-w-0 flex-1">
@@ -36,7 +36,7 @@ export function NotificationList({ items, unread, now, onOpen }: { items: Notifi
         ))}
       </div>
       {unread > 0 && (
-        <button type="button" onClick={() => void markNotificationsRead(null)} className="press mt-1 block w-full rounded-full px-3 py-2 text-center text-xs font-medium text-neutral-500 hover:bg-neutral-100 hover:text-black">
+        <button type="button" onClick={() => void markNotificationsRead(null)} className="press mt-1 block w-full rounded-full px-3 py-2 text-center text-xs font-medium text-neutral-500 hover-white hover:text-black">
           Mark all read
         </button>
       )}

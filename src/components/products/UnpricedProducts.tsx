@@ -20,7 +20,7 @@ export function UnpricedProducts({ onOpen }: { onOpen: (productId: string) => vo
       <ul className="mt-3 divide-y divide-dashed divide-neutral-200">
         {items.map((item) => (
           <li key={item.id}>
-            <button type="button" onClick={() => onOpen(item.id)} className="press -mx-2 flex w-[calc(100%+1rem)] flex-wrap items-center justify-between gap-x-3 gap-y-0.5 rounded-xl px-2 py-2 text-left text-sm hover:bg-black/[0.04]">
+            <button type="button" onClick={() => onOpen(item.id)} className="press -mx-2 flex w-[calc(100%+1rem)] flex-wrap items-center justify-between gap-x-3 gap-y-0.5 rounded-xl px-2 py-2 text-left text-sm hover-white">
               <span className="min-w-0">
                 <span className="font-medium">{item.name}</span>
                 <span className="text-xs text-neutral-500">

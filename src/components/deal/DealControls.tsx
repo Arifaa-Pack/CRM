@@ -118,7 +118,7 @@ export function DealControlsCard({ deal, now }: { deal: DealDetail; now: number 
             <EraseForm deal={deal} onClose={() => setIsErasing(false)} />
           </div>
         ) : (
-          <button type="button" onClick={() => setIsErasing(true)} className="press mt-2 rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover:bg-black/5 hover:text-black">
+          <button type="button" onClick={() => setIsErasing(true)} className="press mt-2 rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
             Delete this buyer&apos;s data…
           </button>
         ))}

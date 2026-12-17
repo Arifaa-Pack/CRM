@@ -80,7 +80,7 @@ export function PriceTiers({ product, canEdit }: { product: Product; canEdit: bo
       <Button className="h-9 px-4" disabled={!isValid(draft)} onClick={() => void save()}>
         Save
       </Button>
-      <button onClick={stopEdit} className="press ml-1 rounded-full px-3 py-2 text-xs text-neutral-500 hover:bg-black/5 hover:text-black">
+      <button onClick={stopEdit} className="press ml-1 rounded-full px-3 py-2 text-xs text-neutral-500 hover-white hover:text-black">
         Cancel
       </button>
     </td>
@@ -88,7 +88,7 @@ export function PriceTiers({ product, canEdit }: { product: Product; canEdit: bo
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[560px] table-fixed text-sm">
+      <table className="table-hover w-full min-w-[560px] table-fixed text-sm">
         <thead>
           <tr className="text-left text-xs text-neutral-500">
             <th className="px-2 py-2 font-medium">From</th>
@@ -124,10 +124,10 @@ export function PriceTiers({ product, canEdit }: { product: Product; canEdit: bo
                 <td className="px-2 py-2.5 text-right">
                   {canEdit && tier.status !== "superseded" && (
                     <span className="whitespace-nowrap">
-                      <button onClick={() => startEdit(tier.id, draftOf(tier))} aria-label="Edit tier" className="press rounded-full p-2 hover:bg-black/5">
+                      <button onClick={() => startEdit(tier.id, draftOf(tier))} aria-label="Edit tier" className="press rounded-full p-2 hover-white">
                         <Pencil className="size-3.5" />
                       </button>
-                      <button onClick={() => void removePriceTier(tier)} aria-label="Remove tier" className="press rounded-full p-2 hover:bg-black/5">
+                      <button onClick={() => void removePriceTier(tier)} aria-label="Remove tier" className="press rounded-full p-2 hover-white">
                         <Trash2 className="size-3.5" />
                       </button>
                     </span>
@@ -147,11 +147,11 @@ export function PriceTiers({ product, canEdit }: { product: Product; canEdit: bo
       {tiers.length === 0 && editingId !== "new" && <p className="px-2 py-4 text-sm text-neutral-400">No price tiers yet</p>}
       <div className="mt-2 flex flex-wrap items-center gap-1">
         {canEdit && editingId === null && (
-          <button onClick={() => startEdit("new", EMPTY_DRAFT)} className="press flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover:bg-black/5 hover:text-black">
+          <button onClick={() => startEdit("new", EMPTY_DRAFT)} className="press flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
             <Plus className="size-3.5" /> Add tier
           </button>
         )}
-        <button type="button" aria-pressed={showOld} onClick={() => setShowOld((value) => !value)} className="press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover:bg-black/5 hover:text-black">
+        <button type="button" aria-pressed={showOld} onClick={() => setShowOld((value) => !value)} className="press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
           {showOld ? "Hide old prices" : "Show old prices"}
         </button>
       </div>

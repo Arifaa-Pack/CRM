@@ -47,7 +47,7 @@ export function KillSwitchPanel({ canSet }: { canSet: boolean }) {
                 disabled={!canSet || isCurrent}
                 onClick={() => setAsking(level.id)}
                 aria-pressed={isCurrent}
-                className={`lift h-full w-full rounded-[1.75rem] p-5 text-left transition-colors disabled:cursor-default ${isCurrent ? "panel-dark" : "panel hover:bg-white"}`}
+                className={`lift h-full w-full rounded-[1.75rem] p-5 text-left transition-colors disabled:cursor-default ${isCurrent ? "panel-dark" : "panel hover-white"}`}
               >
                 <p className="text-lg font-medium tracking-tight">{level.label}</p>
                 <p className={`mt-1 text-sm ${isCurrent ? "text-neutral-300" : "text-neutral-500"}`}>{level.stops}</p>
@@ -66,7 +66,7 @@ export function KillSwitchPanel({ canSet }: { canSet: boolean }) {
                 disabled={!canSet}
                 onClick={() => setAskingChannel(channel.id)}
                 aria-pressed={isOff}
-                className={`lift h-full w-full rounded-[1.75rem] p-4 text-left transition-colors disabled:cursor-default ${isOff ? "panel-dark" : "panel hover:bg-white"}`}
+                className={`lift h-full w-full rounded-[1.75rem] p-4 text-left transition-colors disabled:cursor-default ${isOff ? "panel-dark" : "panel hover-white"}`}
               >
                 <p className="font-medium tracking-tight">{channel.label}</p>
                 <p className={`mt-1 text-sm ${isOff ? "text-neutral-300" : "text-neutral-500"}`}>{isOff ? "Off" : "On"}</p>

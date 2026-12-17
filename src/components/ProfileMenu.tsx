@@ -31,7 +31,7 @@ export function ProfileMenu() {
             className="absolute top-full right-0 z-40 mt-2 w-60 rounded-3xl bg-white p-2 shadow-2xl ring-1 ring-black/5 md:top-auto md:bottom-full md:left-0 md:mt-0 md:mb-3 md:w-full"
           >
             {user && <p className="truncate px-3 pt-1.5 pb-2 text-xs text-neutral-500">{user.email}</p>}
-            <Link role="menuitem" href="/account" onClick={() => setIsOpen(false)} className="press flex w-full items-center gap-2.5 rounded-full px-3 py-2 text-sm hover:bg-neutral-100">
+            <Link role="menuitem" href="/account" onClick={() => setIsOpen(false)} className="press flex w-full items-center gap-2.5 rounded-full px-3 py-2 text-sm hover-white">
               <UserRound className="size-4" /> My account
             </Link>
             <button
@@ -40,7 +40,7 @@ export function ProfileMenu() {
                 setIsOpen(false);
                 void logOut();
               }}
-              className="press flex w-full items-center gap-2.5 rounded-full px-3 py-2 text-sm hover:bg-neutral-100"
+              className="press flex w-full items-center gap-2.5 rounded-full px-3 py-2 text-sm hover-white"
             >
               <LogOut className="size-4" /> Log out
             </button>
@@ -52,7 +52,7 @@ export function ProfileMenu() {
         onClick={() => setIsOpen((open) => !open)}
         aria-haspopup="menu"
         aria-expanded={isOpen}
-        className={`press relative z-40 flex w-full items-center rounded-full p-1 hover:bg-neutral-100 md:flex-col md:gap-2 md:rounded-3xl md:py-4 ${isOpen ? "bg-neutral-100" : ""}`}
+        className={`press relative z-40 flex w-full items-center rounded-full p-1 hover-white md:flex-col md:gap-2 md:rounded-3xl md:py-4 ${isOpen ? "bg-neutral-100" : ""}`}
       >
         <span className="md:hidden">
           <Avatar name={name} size="md" inverted />

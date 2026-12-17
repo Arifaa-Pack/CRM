@@ -49,7 +49,7 @@ export function ErpCosts() {
           type="button"
           aria-pressed={isBelowCostOnly}
           onClick={() => setIsBelowCostOnly((only) => !only)}
-          className={`press h-10 rounded-full px-4 text-sm shadow-sm transition-colors ${isBelowCostOnly ? "bg-black font-medium text-white" : "glass text-neutral-600 hover:bg-white"}`}
+          className={`press h-10 rounded-full px-4 text-sm shadow-sm transition-colors ${isBelowCostOnly ? "bg-black font-medium text-white" : "glass text-neutral-600 hover-white"}`}
         >
           Below cost only
         </button>

@@ -17,7 +17,7 @@ import { useSession } from "@/store/session";
 import { DateInput, FormCard, Select, TextInput } from "@/components/forms";
 import { Button, DetailList, Section } from "@/components/ui";
 
-const SMALL = "press grid size-8 shrink-0 place-items-center rounded-full text-neutral-500 hover:bg-black/5 hover:text-black";
+const SMALL = "press grid size-8 shrink-0 place-items-center rounded-full text-neutral-500 hover-white hover:text-black";
 const itemLabel = (product: Product) => `${product.name} · ${product.sku}`;
 
 /** The form for a new line, or for changing one (only the changed fields are sent). */
@@ -207,7 +207,7 @@ export function LineFixer({ deal, problem, onFixed, onClose }: { deal: DealDetai
           {problem.candidates.map((candidate) => {
             const product = products?.find((item) => item.sku === candidate);
             return (
-              <label key={candidate} className={`flex cursor-pointer items-start gap-3 rounded-2xl border px-4 py-3 text-sm transition-colors ${sku === candidate ? "border-black bg-white" : "border-neutral-200 hover:bg-white/60"}`}>
+              <label key={candidate} className={`flex cursor-pointer items-start gap-3 rounded-2xl border px-4 py-3 text-sm transition-colors ${sku === candidate ? "border-black bg-white" : "border-neutral-200 hover-white"}`}>
                 <input type="radio" name="item" checked={sku === candidate} onChange={() => setSku(candidate)} className="mt-0.5 size-4 accent-black" />
                 <span>
                   <span className="block font-medium">{product?.name ?? candidate}</span>

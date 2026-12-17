@@ -7,6 +7,7 @@ import { type MessageChannel, type OptOut, callBuyer, markPersonalContactShared,
 import { formatDateTime } from "@/lib/format";
 import { FormCard, Select, TEXTAREA, TextArea } from "@/components/forms";
 import { Button, Section } from "@/components/ui";
+import { Dropdown } from "@/components/Dropdown";
 
 const OPT_OUT_SCOPES = [
   { value: "all", label: "Everything" },
@@ -97,13 +98,7 @@ export function BuyerConversation({ deal }: { deal: DealDetail }) {
               )}
               <div className="flex flex-wrap items-center gap-2">
                 {channels.length > 1 && (
-                  <select value={channel ?? ""} onChange={(event) => setChannel(event.target.value as MessageChannel)} aria-label="Channel" className="glass h-10 rounded-full px-4 text-sm shadow-sm outline-none">
-                    {channels.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
+                  <Dropdown label="Channel" value={channel ?? ""} options={channels} onChange={(next) => setChannel(next as MessageChannel)} className="glass h-10 rounded-full px-4 text-sm shadow-sm outline-none" />
                 )}
                 <Button type="submit" disabled={!text.trim() || isSending}>
                   <Send className="size-4" /> {isSending ? "Sending…" : "Send"}
@@ -117,14 +112,14 @@ export function BuyerConversation({ deal }: { deal: DealDetail }) {
             </form>
           )}
           <div className="flex flex-wrap items-center gap-1">
-            <button onClick={() => setIsRecordingStop(true)} className="press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover:bg-black/5 hover:text-black">
+            <button onClick={() => setIsRecordingStop(true)} className="press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
               Buyer asked to stop?
             </button>
             {/* §14 practical notes: once recorded it stays on the deal. */}
             {deal.personal_contact_shared_at ? (
               <span className="px-3 py-1.5 text-xs text-neutral-400">Personal contact shared · {formatDateTime(deal.personal_contact_shared_at)}</span>
             ) : (
-              <button onClick={() => void markPersonalContactShared(deal.id)} className="press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover:bg-black/5 hover:text-black">
+              <button onClick={() => void markPersonalContactShared(deal.id)} className="press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
                 I shared my personal contact
               </button>
             )}

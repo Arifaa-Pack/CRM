@@ -60,7 +60,7 @@ export function PillList({ values, unit, isNumber, label, disabled, onChange }: 
       {!disabled && (
         <span className="glass flex h-9 items-center rounded-full pr-1 pl-4 shadow-sm focus-within:bg-white focus-within:shadow-md">
           <input value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={addOnEnter} type={isNumber ? "number" : "text"} min={isNumber ? 1 : undefined} placeholder="Add" aria-label={`Add to ${label}`} className="w-20 bg-transparent text-sm outline-none placeholder:text-neutral-400" />
-          <button type="button" onClick={add} disabled={!canAdd} aria-label="Add" className="press grid size-7 place-items-center rounded-full hover:bg-black/5 disabled:opacity-30">
+          <button type="button" onClick={add} disabled={!canAdd} aria-label="Add" className="press grid size-7 place-items-center rounded-full hover-white disabled:opacity-30">
             <Plus className="size-4" />
           </button>
         </span>

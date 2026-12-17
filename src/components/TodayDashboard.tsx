@@ -1,6 +1,6 @@
 "use client";
 
-import { AlarmClock, CalendarClock, Inbox, UserRound } from "lucide-react";
+import { Activity, AlarmClock, BarChart3, CalendarClock, Inbox, type LucideIcon, PieChart, Send, Trophy, UserRound } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -25,18 +25,21 @@ const minutes = (value: number | null | undefined) => (value == null ? "—" : v
 
 function greetingFor(now: number): string {
   const hour = new Date(now).getHours();
-  return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  return hour < 12 ? "Good Morning" : hour < 17 ? "Good Afternoon" : "Good Evening";
 }
 
-function SectionTitle({ children }: { children: string }) {
-  return <h2 className="animate-enter pt-1 text-lg font-medium tracking-tight">{children}</h2>;
-}
-
-function ChartCard({ title, index, children }: { title: string; index: number; children: ReactNode }) {
+/** A chart in a card with its heading inside (usability review, 18 Dec): the part (Statistics, Analytics, Graphs) as a
+ *  small bold label, then the icon and a lighter title. One fixed height, so the cards match. */
+function ChartCard({ part, title, icon: Icon, index, children }: { part: string; title: string; icon: LucideIcon; index: number; children: ReactNode }) {
   return (
-    // One fixed height for every chart card, so the four cards of Statistics and Analytics match.
-    <section className="animate-enter lift panel flex h-64 flex-col p-5" style={enterDelay(index)}>
-      <h3 className="mb-3 text-sm font-medium text-neutral-600">{title}</h3>
+    <section className="animate-enter lift panel flex h-[17.5rem] flex-col p-5" style={enterDelay(index)}>
+      <header className="mb-3">
+        {/* Usability review (18 Dec): the part's name stands out, its title is lighter, no extra explaining line. */}
+        <p className="text-xs font-bold tracking-wide text-neutral-900 uppercase">{part}</p>
+        <h3 className="mt-1 flex items-center gap-2 text-sm font-normal text-neutral-600">
+          <Icon className="size-4 text-neutral-500" /> {title}
+        </h3>
+      </header>
       <div className="flex min-h-0 flex-1 flex-col justify-center">{children}</div>
     </section>
   );
@@ -69,7 +72,7 @@ function InboxPanel({ items: unsorted, now }: { items: InboxItem[]; now: number 
         </AnimatePresence>
       </ul>
       {items.length > LIST_LIMIT && (
-        <Link href="/inbox" className="press mx-6 mb-5 inline-block rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover:bg-black/5 hover:text-black">
+        <Link href="/inbox" className="press mx-6 mb-5 inline-block rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
           Show all {items.length}
         </Link>
       )}
@@ -78,7 +81,7 @@ function InboxPanel({ items: unsorted, now }: { items: InboxItem[]; now: number 
   );
 }
 
-/** Overview (bugs 17, 19, 23): four key numbers, then statistics, analytics and graphs as charts, then the two lists that need action. */
+/** Overview (bugs 17, 19, 23): four key numbers, then statistics, analytics and graphs as charts (each card names its part), then the two lists that need action. */
 export function TodayDashboard() {
   const { data: deals, error } = useDeals();
   const { data: inbox } = useInbox();
@@ -114,19 +117,17 @@ export function TodayDashboard() {
         <StatCard index={4} icon={UserRound} label="Human takeover" value={openDeals.filter((deal) => !deal.ai_enabled).length} />
       </div>
 
-      <SectionTitle>Statistics</SectionTitle>
       <div className="grid gap-4 md:gap-5 lg:grid-cols-2">
-        <ChartCard title="Open deals by stage" index={5}>
+        <ChartCard part="Statistics" icon={BarChart3} title="Open deals by stage" index={5}>
           <ColumnChart points={byStage} label="Open deals by stage" />
         </ChartCard>
-        <ChartCard title="Inbox by type" index={6}>
+        <ChartCard part="Statistics" icon={PieChart} title="Inbox by type" index={6}>
           {byInboxType.length > 0 ? <DonutChart points={byInboxType} centerLabel="waiting" /> : <p className="text-sm text-neutral-500">Nothing waiting</p>}
         </ChartCard>
       </div>
 
-      <SectionTitle>Analytics</SectionTitle>
       <div className="grid gap-4 md:gap-5 lg:grid-cols-2">
-        <ChartCard title="Deal results" index={7}>
+        <ChartCard part="Analytics" icon={Trophy} title="Deal results" index={7}>
           <DonutChart
             points={[
               { label: "Won", value: won },
@@ -137,7 +138,7 @@ export function TodayDashboard() {
             centerLabel="win rate"
           />
         </ChartCard>
-        <ChartCard title="Quotes and wins" index={8}>
+        <ChartCard part="Analytics" icon={Send} title="Quotes and wins" index={8}>
           <ColumnChart
             points={[
               { label: "Quotes sent", value: board?.quotes_sent ?? 0 },
@@ -151,8 +152,7 @@ export function TodayDashboard() {
         </ChartCard>
       </div>
 
-      <SectionTitle>Graphs</SectionTitle>
-      <ChartCard title="Deal activity, last 7 days" index={9}>
+      <ChartCard part="Graphs" icon={Activity} title="Deal activity" index={9}>
         <LineChart points={activityByDay(deals, now)} label="Deals updated on each of the last 7 days" />
       </ChartCard>
 

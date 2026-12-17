@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
+
 /**
  * The Overview page's charts (bug 17), drawn as plain SVG in the CRM's black and white.
  * Every mark has a hover title, values are written on the marks, and identity never rests on shade alone.
@@ -10,22 +12,36 @@ export interface ChartPoint {
   value: number;
 }
 
+/** The chart's real width in pixels, so it is drawn to fill its card without stretching the text (usability review, 18 Dec). */
+function useWidth(fallback: number) {
+  const ref = useRef<SVGSVGElement>(null);
+  const [width, setWidth] = useState(fallback);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(200, Math.round(entry.contentRect.width))));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
+
 /** Shades for donut parts, darkest first; the legend names each part, so shade is never the only cue. */
 const SHADES = ["#0A0A0A", "#737373", "#A3A3A3", "#D4D4D4", "#E5E5E5"];
 
 /** Vertical bars from one baseline, value above each bar, label below. */
 export function ColumnChart({ points, label }: { points: ChartPoint[]; label: string }) {
-  const width = 420;
-  const height = 150;
+  const [ref, width] = useWidth(420);
+  const height = 160;
   const top = 18;
   const bottom = 26;
   const plotHeight = height - top - bottom;
   const max = Math.max(1, ...points.map((point) => point.value));
   const slot = width / Math.max(1, points.length);
-  const barWidth = Math.min(28, slot * 0.45);
+  const barWidth = Math.min(44, slot * 0.45);
 
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="h-36 w-full" preserveAspectRatio="xMidYMid meet" role="img" aria-label={label}>
+    <svg ref={ref} viewBox={`0 0 ${width} ${height}`} className="h-40 w-full" role="img" aria-label={label}>
       <line x1={0} x2={width} y1={top + plotHeight} y2={top + plotHeight} className="stroke-neutral-300" strokeWidth={1} />
       {points.map((point, index) => {
         const barHeight = (point.value / max) * plotHeight;
@@ -60,7 +76,7 @@ export function DonutChart({ points, centerLabel, centerValue }: { points: Chart
 
   return (
     <div className="flex flex-wrap items-center gap-6">
-      <svg viewBox="0 0 140 140" className="size-28 shrink-0" role="img" aria-label={points.map((point) => `${point.label} ${point.value}`).join(", ")}>
+      <svg viewBox="0 0 140 140" className="size-36 shrink-0" role="img" aria-label={points.map((point) => `${point.label} ${point.value}`).join(", ")}>
         <circle cx={70} cy={70} r={radius} fill="none" className="stroke-neutral-100" strokeWidth={16} />
         {total > 0 &&
           points.map((point, index) => {
@@ -92,7 +108,7 @@ export function DonutChart({ points, centerLabel, centerValue }: { points: Chart
           {centerLabel}
         </text>
       </svg>
-      <ul className="min-w-0 max-w-60 flex-1 space-y-1.5 text-sm">
+      <ul className="min-w-0 flex-1 space-y-2 text-sm">
         {points.map((point, index) => (
           <li key={point.label} className="flex items-center gap-2">
             <span className="size-2.5 shrink-0 rounded-full border border-neutral-300" style={{ background: SHADES[index % SHADES.length] }} />
@@ -107,8 +123,8 @@ export function DonutChart({ points, centerLabel, centerValue }: { points: Chart
 
 /** A line over the last days, with a light area under it, a dot per day and the value on each dot. */
 export function LineChart({ points, label }: { points: ChartPoint[]; label: string }) {
-  const width = 860;
-  const height = 150;
+  const [ref, width] = useWidth(860);
+  const height = 160;
   const top = 22;
   const bottom = 26;
   const side = 24;
@@ -120,7 +136,7 @@ export function LineChart({ points, label }: { points: ChartPoint[]; label: stri
   const area = `${line} L${xy.at(-1)?.[0] ?? side},${top + plotHeight} L${side},${top + plotHeight} Z`;
 
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="h-36 w-full" preserveAspectRatio="xMidYMid meet" role="img" aria-label={label}>
+    <svg ref={ref} viewBox={`0 0 ${width} ${height}`} className="h-40 w-full" role="img" aria-label={label}>
       <line x1={side} x2={width - side} y1={top + plotHeight} y2={top + plotHeight} className="stroke-neutral-300" strokeWidth={1} />
       <path d={area} className="fill-neutral-200/70" />
       <path d={line} fill="none" className="stroke-black" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />

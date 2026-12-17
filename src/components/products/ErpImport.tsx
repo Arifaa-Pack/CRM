@@ -56,7 +56,7 @@ export function ErpImport({ onClose }: { onClose: () => void }) {
           <h2 className="text-lg font-medium tracking-tight">ERP import</h2>
           <p className="text-xs text-neutral-500">The ERP stock list (CSV or Excel): PartNo, Item Description, Brand, Unit, Quantity, Category, and CostPrice (seen by the manager and the MD only). Prices are never changed.</p>
         </div>
-        <button onClick={onClose} className="press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover:bg-black/5 hover:text-black">
+        <button onClick={onClose} className="press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover-white hover:text-black">
           Close
         </button>
       </div>

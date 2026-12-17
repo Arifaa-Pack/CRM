@@ -63,7 +63,7 @@ export function PipelineTable({ deals, ownerName }: { deals: Deal[]; ownerName: 
         })}
       </ul>
     <div className="animate-enter lift panel hidden overflow-x-auto p-2 lg:block">
-      <table className="w-full min-w-[760px] table-fixed text-sm">
+      <table className="table-hover w-full min-w-[760px] table-fixed text-sm">
         <colgroup>
           {COLUMNS.map((column) => (
             <col key={column.label} style={{ width: column.width }} />
@@ -83,7 +83,7 @@ export function PipelineTable({ deals, ownerName }: { deals: Deal[]; ownerName: 
             const owner = ownerName(deal.owner_user_id);
             const due = followUpText(deal, now);
             return (
-              <tr key={deal.id} onClick={() => router.push(`/deals/${deal.id}`)} className="cursor-pointer transition-colors hover:bg-white/60">
+              <tr key={deal.id} onClick={() => router.push(`/deals/${deal.id}`)} className="cursor-pointer">
                 <Cell
                   main={
                     <Link href={`/deals/${deal.id}`} onClick={(event) => event.stopPropagation()} className="font-semibold hover:underline">

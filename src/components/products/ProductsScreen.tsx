@@ -23,6 +23,7 @@ import { UnpricedProducts } from "@/components/products/UnpricedProducts";
 import { ErpCosts } from "@/components/products/ErpCosts";
 import { ErpItems } from "@/components/products/ErpItems";
 import { Button, ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
+import { Dropdown } from "@/components/Dropdown";
 
 /** Bug 6: the Inventory page's On hand, in the item's unit. */
 type StockOnHand = { onHand: number; unit: string };
@@ -80,7 +81,7 @@ function PriceListPreview({ preview, confirmed, onConfirm }: { preview: ImportRe
     <div className="animate-enter space-y-4 rounded-3xl border border-neutral-200 p-5 text-sm">
       <p className="font-semibold">Check: {preview.tiers.length} price {preview.tiers.length === 1 ? "tier" : "tiers"} in the file. Nothing is saved yet.</p>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] text-sm">
+        <table className="table-hover w-full min-w-[640px] text-sm">
           <thead>
             <tr className="text-left text-xs text-neutral-500">
               <th className="py-1.5 pr-3 font-medium">Item</th>
@@ -180,7 +181,7 @@ function PriceListPanel({ canImport, onClose }: { canImport: boolean; onClose: (
           <h2 className="text-lg font-medium tracking-tight">Price list</h2>
           <p className="text-xs text-neutral-500">Keep these column headings in the Excel file: sku, min_qty, max_qty, list_price, min_price, currency. Every row is checked first: if one row has an error, nothing is saved.</p>
         </div>
-        <button onClick={onClose} className="press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover:bg-black/5 hover:text-black">
+        <button onClick={onClose} className="press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover-white hover:text-black">
           Close
         </button>
       </div>
@@ -294,20 +295,19 @@ export function ProductsScreen() {
           <UnpricedProducts onOpen={setOpenId} />
 
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            <SearchBox value={search} onChange={setSearch} placeholder="Search name, SKU or category" />
-            <select value={category} onChange={(event) => setCategory(event.target.value)} aria-label="Category" className="glass h-10 rounded-full px-4 text-sm shadow-sm outline-none hover:bg-white">
-              <option value="">All categories</option>
-              {categories.map((code) => (
-                <option key={code} value={code}>
-                  {humanize(code)}
-                </option>
-              ))}
-            </select>
+            <SearchBox value={search} onChange={setSearch} placeholder="Search Name, SKU Or Category" />
+            <Dropdown
+              label="Category"
+              value={category}
+              options={[{ value: "", label: "All categories" }, ...categories.map((code) => ({ value: code, label: humanize(code) }))]}
+              onChange={setCategory}
+              className="glass h-10 rounded-full px-4 text-sm shadow-sm outline-none hover-white"
+            />
             <button
               type="button"
               aria-pressed={isQuotableOnly}
               onClick={() => setIsQuotableOnly((only) => !only)}
-              className={`press h-10 rounded-full px-4 text-sm shadow-sm transition-colors ${isQuotableOnly ? "bg-black font-medium text-white" : "glass text-neutral-600 hover:bg-white"}`}
+              className={`press h-10 rounded-full px-4 text-sm shadow-sm transition-colors ${isQuotableOnly ? "bg-black font-medium text-white" : "glass text-neutral-600 hover-white"}`}
             >
               Quotable only
             </button>
@@ -324,7 +324,7 @@ export function ProductsScreen() {
                   {/* The table has its own frame, so just a heading above it (no box in a box). */}
                   <div className="flex items-center justify-between px-1">
                     <h2 className="text-lg font-medium tracking-tight">Price list changes</h2>
-                    <button onClick={closeTool} className="press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover:bg-black/5 hover:text-black">
+                    <button onClick={closeTool} className="press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover-white hover:text-black">
                       Close
                     </button>
                   </div>

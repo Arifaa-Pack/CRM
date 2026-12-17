@@ -155,7 +155,7 @@ export function ProductPanel({ product, onClose }: { product: Product & { erp_ca
           </p>
           {product.cms_synced_at && <p className="text-xs text-neutral-500">Details from the CMS, {formatDateTime(product.cms_synced_at)}</p>}
         </div>
-        <button onClick={onClose} aria-label="Close" className="press grid size-9 shrink-0 place-items-center rounded-full hover:bg-black/5">
+        <button onClick={onClose} aria-label="Close" className="press grid size-9 shrink-0 place-items-center rounded-full hover-white">
           <X className="size-4" />
         </button>
       </header>

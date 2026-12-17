@@ -61,6 +61,7 @@ export function StatCard({ label, value, index = 0, icon: Icon }: StatCardProps)
 }
 
 /** Pill-shaped switch between a few options, like Day / Week / Month. */
+/** Usability review (18 Dec): every tab switch reads the same: 12 px, semibold, CAPITALS, dark grey (black when chosen). */
 export function SegmentedControl<T extends string>({
   options,
   value,
@@ -79,7 +80,7 @@ export function SegmentedControl<T extends string>({
           key={option.id}
           onClick={() => onChange(option.id)}
           aria-pressed={value === option.id}
-          className={`press flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium whitespace-nowrap ${value === option.id ? "bg-white text-black shadow-sm" : "text-neutral-600 hover:text-black"}`}
+          className={`press flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold tracking-wide whitespace-nowrap uppercase ${value === option.id ? "bg-white text-black shadow-sm" : "text-neutral-700 hover:text-black"}`}
         >
           {option.icon && <option.icon className="size-3.5" />} {option.label}
         </button>
@@ -142,7 +143,7 @@ export function DetailList({ items }: { items: [label: string, value: ReactNode]
       {items
         .filter(([, value]) => value !== undefined && value !== null && value !== false && value !== "")
         .map(([label, value]) => (
-          <div key={label} className="-mx-2 min-w-0 rounded-xl px-2 py-1 transition-colors hover:bg-black/[0.04]">
+          <div key={label} className="-mx-2 min-w-0 rounded-xl px-2 py-1 transition-colors hover-white">
             <dt className="text-xs text-neutral-600">{label}</dt>
             {/* A long name or email with no spaces breaks onto the next line instead of running into the next column. */}
             <dd className="mt-1 text-sm font-medium wrap-anywhere">{value}</dd>

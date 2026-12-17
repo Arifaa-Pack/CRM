@@ -69,7 +69,7 @@ export function StockScreen() {
         <button type="button" aria-label="Save" title="Save" disabled={!canSave} onClick={() => save(item)} className="press grid size-9 place-items-center rounded-full bg-black text-white hover:bg-neutral-800 disabled:bg-neutral-300">
           <Check className="size-4" />
         </button>
-        <button type="button" aria-label="Cancel" title="Cancel" onClick={() => setDraft(null)} className="press grid size-9 place-items-center rounded-full text-neutral-500 hover:bg-black/5 hover:text-black">
+        <button type="button" aria-label="Cancel" title="Cancel" onClick={() => setDraft(null)} className="press grid size-9 place-items-center rounded-full text-neutral-500 hover-white hover:text-black">
           <X className="size-4" />
         </button>
       </span>

@@ -91,11 +91,11 @@ export function DealDetail({ id }: { id: string }) {
   return (
     <div className="mx-auto max-w-6xl space-y-4 md:space-y-5">
       <div className="flex items-center justify-between gap-2">
-        <Link href="/pipeline" className="group press glass inline-flex h-10 items-center gap-2 rounded-full pr-4 pl-3 text-sm font-medium shadow-sm transition-colors hover:bg-white">
+        <Link href="/pipeline" className="group press glass inline-flex h-10 items-center gap-2 rounded-full pr-4 pl-3 text-sm font-medium shadow-sm transition-colors hover-white">
           <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-1" /> Leads
         </Link>
         {/* On a phone the chat sits at the bottom of the page: one tap jumps there. */}
-        <a href="#buyer-chat" className="press glass inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-medium shadow-sm hover:bg-white lg:hidden">
+        <a href="#buyer-chat" className="press glass inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-medium shadow-sm hover-white lg:hidden">
           <ArrowDown className="size-4" /> Buyer chat
         </a>
       </div>

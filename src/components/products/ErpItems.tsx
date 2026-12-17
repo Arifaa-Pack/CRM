@@ -36,7 +36,7 @@ function ForSaleSwitch({ item }: { item: ErpItem }) {
         <span className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow transition-transform duration-300 ${item.for_sale ? "translate-x-5" : ""}`} />
       </button>
       {item.for_sale_override !== null && (
-        <button type="button" onClick={() => void setForSale(item, null)} className="press rounded-full px-2 py-1 text-[11px] text-neutral-500 hover:bg-black/5 hover:text-black">
+        <button type="button" onClick={() => void setForSale(item, null)} className="press rounded-full px-2 py-1 text-[11px] text-neutral-500 hover-white hover:text-black">
           Use rule
         </button>
       )}

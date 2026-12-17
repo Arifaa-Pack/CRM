@@ -10,6 +10,7 @@
     "api:types": "openapi-typescript docs/handoff/openapi/openapi-crm.json -o src/lib/api/schema.d.ts"
   },
   "dependencies": {
+    "lenis": "^1.3.31",
     "lucide-react": "^1.69.0",
     "motion": "^14.9.1",
     "next": "16.4.5",

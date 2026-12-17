@@ -21,6 +21,7 @@ import { FinalQuoteForm } from "@/components/quote/FinalQuoteForm";
 import { decisionText, sentText } from "@/components/quote/quoteStatus";
 import { QuoteLines } from "@/components/quote/QuoteLines";
 import { Button, DetailList, Section } from "@/components/ui";
+import { Dropdown } from "@/components/Dropdown";
 
 type Mode = "VIEW" | "REVISE" | "MANUAL";
 
@@ -143,7 +144,7 @@ function QuoteRequestError({ error, missingFields, onClose, onManual }: { error:
     <div role="alert" className="animate-enter mt-4 space-y-2 rounded-2xl border border-black p-4 text-sm">
       <div className="flex items-start justify-between gap-3">
         <p className="font-semibold">The quote couldn&apos;t be built</p>
-        <button onClick={onClose} aria-label="Close" className="press -mt-1 rounded-full px-2 py-1 text-xs text-neutral-500 hover:bg-black/5 hover:text-black">
+        <button onClick={onClose} aria-label="Close" className="press -mt-1 rounded-full px-2 py-1 text-xs text-neutral-500 hover-white hover:text-black">
           Close
         </button>
       </div>
@@ -326,13 +327,13 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
           {openRequests && openRequests.length > 1 && (
             <label className="block text-sm">
               <span className="mb-1.5 block px-1 text-xs text-neutral-500">Which request does this revision answer?</span>
-              <select value={answeredRequest?.id ?? ""} onChange={(event) => setAnsweredRequestId(event.target.value)} className="glass h-10 w-full rounded-full px-4 text-sm shadow-sm outline-none">
-                {openRequests.map((request) => (
-                  <option key={request.id} value={request.id}>
-                    {humanize(request.type)}: “{request.buyer_text_en ?? request.buyer_text}”
-                  </option>
-                ))}
-              </select>
+              <Dropdown
+                label="Change request this quote answers"
+                value={answeredRequest?.id ?? ""}
+                options={openRequests.map((request) => ({ value: request.id, label: `${humanize(request.type)}: “${request.buyer_text_en ?? request.buyer_text}”` }))}
+                onChange={setAnsweredRequestId}
+                className="glass h-10 w-full rounded-full px-4 text-sm shadow-sm outline-none"
+              />
             </label>
           )}
           {openRequests?.length === 1 && answeredRequest && <p className="px-1 text-xs text-neutral-500">This revision answers the open request ({humanize(answeredRequest.type).toLowerCase()}): approving it closes the request.</p>}
@@ -356,7 +357,7 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
               <button
                 onClick={() => setCompareId(compareId === quote.id ? null : quote.id)}
                 aria-pressed={compareId === quote.id}
-                className={`flex min-w-0 flex-1 justify-between rounded-full px-2 py-1 text-left transition-colors hover:bg-black/[0.04] hover:text-black ${compareId === quote.id ? "bg-black/[0.06] text-black" : ""}`}
+                className={`flex min-w-0 flex-1 justify-between rounded-full px-2 py-1 text-left transition-colors hover-white hover:text-black ${compareId === quote.id ? "bg-black/[0.06] text-black" : ""}`}
               >
                 <span className="min-w-0">
                   v{quote.version_no} · {formatMoney(quote.total, quote.currency)}
@@ -366,7 +367,7 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
                 <span className="shrink-0">{humanize(quote.status)}</span>
               </button>
               {quote.pdf_s3_key && (
-                <button type="button" onClick={() => void openQuotePdf(quote.id)} aria-label={`Open the PDF of version ${quote.version_no}`} className="press shrink-0 rounded-full px-2 py-1 font-medium text-black hover:bg-black/[0.04]">
+                <button type="button" onClick={() => void openQuotePdf(quote.id)} aria-label={`Open the PDF of version ${quote.version_no}`} className="press shrink-0 rounded-full px-2 py-1 font-medium text-black hover-white">
                   PDF
                 </button>
               )}

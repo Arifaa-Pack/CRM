@@ -190,7 +190,7 @@ export function ContactsScreen() {
       )}
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <SearchBox value={search} onChange={setSearch} placeholder={listsClients ? "Search name, email or phone" : showTeam ? "Search Name" : "Search company, city or country"} />
+        <SearchBox value={search} onChange={setSearch} placeholder={listsClients ? "Search Name, Email Or Phone" : showTeam ? "Search Name" : "Search Company, City Or Country"} />
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {tab === "companies" && (
             <Button
