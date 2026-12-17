@@ -38,50 +38,19 @@ function InlineForm({ children, canSubmit, submitLabel, onSubmit, onCancel }: { 
   );
 }
 
-/** §15.1: the salesperson confirms the advance. Every detail is optional; an amount needs its currency. */
-function PaymentForm({ deal, onClose }: { deal: DealDetail; onClose: () => void }) {
-  const [payment, setPayment] = useState({ amount: "", currency: deal.currency, method: "", reference: "", paid_on: "", note: "" });
-  const update = (patch: Partial<typeof payment>) => setPayment((current) => ({ ...current, ...patch }));
-  const optional = (value: string) => value.trim() || null;
-
-  return (
-    <FormCard
-      title="Confirm advance payment"
-      submitLabel="Confirm payment"
-      canSubmit={!payment.amount || payment.currency.trim().length === 3}
-      onCancel={onClose}
-      onSubmit={() =>
-        void moveDeal(deal, "PAYMENT", {
-          payment: {
-            amount: optional(payment.amount),
-            currency: payment.amount ? payment.currency.trim().toUpperCase() : null,
-            method: optional(payment.method),
-            reference: optional(payment.reference),
-            paid_on: optional(payment.paid_on),
-            note: optional(payment.note),
-          },
-        }).then((result) => result && onClose())
-      }
-    >
-      <div className="grid grid-cols-2 gap-3">
-        <TextInput label="Amount" type="number" min="0.01" step="any" value={payment.amount} onChange={(event) => update({ amount: event.target.value })} />
-        <TextInput label="Currency" value={payment.currency} onChange={(event) => update({ currency: event.target.value })} maxLength={3} />
-        <TextInput label="Method" placeholder="Bank transfer" value={payment.method} onChange={(event) => update({ method: event.target.value })} maxLength={100} />
-        <DateInput label="Paid on" value={payment.paid_on} onChange={(event) => update({ paid_on: event.target.value })} />
-        <TextInput label="Reference" className="col-span-2" value={payment.reference} onChange={(event) => update({ reference: event.target.value })} maxLength={200} />
-      </div>
-      <TextArea label="Note" rows={2} value={payment.note} onChange={(event) => update({ note: event.target.value })} maxLength={2000} />
-    </FormCard>
-  );
-}
-
 /**
- * §15.2: WON is a human step; the expected re-order date is optional. The order record is created.
- * The quote being closed is shown first; afterwards the quote the order was made from (final_quote_version_id),
- * loaded from the backend, with a warning if it isn't the one that was shown.
+ * §15 (updated 16 Dec, #321, #193): WON comes straight from Ready to close once the advance is given; there is no
+ * PAYMENT stage. The advance goes in the same call (every detail optional; an amount needs its currency), and the
+ * expected re-order date is optional. The order record is created. The quote being closed is shown first;
+ * afterwards the quote the order was made from (final_quote_version_id), loaded from the backend, with a warning if
+ * it isn't the one that was shown.
  */
 function WonForm({ deal, onClose }: { deal: DealDetail; onClose: () => void }) {
   const [reorderDate, setReorderDate] = useState("");
+  const [advance, setAdvance] = useState({ amount: "", currency: deal.currency, method: "", reference: "", paid_on: "", note: "" });
+  const updateAdvance = (patch: Partial<typeof advance>) => setAdvance((current) => ({ ...current, ...patch }));
+  const optional = (value: string) => value.trim() || null;
+  const hasAdvance = [advance.amount, advance.method, advance.reference, advance.paid_on, advance.note].some((value) => value.trim());
   const { data: quotes } = useQuotes(deal.id);
   const [shownQuoteId, setShownQuoteId] = useState<string | null>(null);
   const [order, setOrder] = useState<{ number: string; final_quote_version_id: string } | null>(null);
@@ -107,10 +76,21 @@ function WonForm({ deal, onClose }: { deal: DealDetail; onClose: () => void }) {
     <FormCard
       title="Mark won"
       submitLabel="Mark won"
+      canSubmit={!advance.amount || advance.currency.trim().length === 3}
       onCancel={onClose}
       onSubmit={() => {
         setShownQuoteId(currentQuote?.id ?? null);
-        void moveDeal(deal, "WON", { won: { expected_reorder_date: reorderDate || null } }).then((result) => {
+        const paid = hasAdvance
+          ? {
+              amount: optional(advance.amount),
+              currency: advance.amount ? advance.currency.trim().toUpperCase() : null,
+              method: optional(advance.method),
+              reference: optional(advance.reference),
+              paid_on: optional(advance.paid_on),
+              note: optional(advance.note),
+            }
+          : null;
+        void moveDeal(deal, "WON", { won: { expected_reorder_date: reorderDate || null, advance: paid } }).then((result) => {
           const created = result as { number: string; final_quote_version_id: string } | undefined;
           if (created?.final_quote_version_id) setOrder(created);
           else if (result) onClose();
@@ -118,6 +98,15 @@ function WonForm({ deal, onClose }: { deal: DealDetail; onClose: () => void }) {
       }}
     >
       {currentQuote ? <QuoteValues quote={currentQuote} /> : <p className="text-sm text-neutral-500">{quotes && !quotes.length ? "This deal has no quote." : "Loading the quote…"}</p>}
+      <p className="text-sm font-medium">Advance received (optional)</p>
+      <div className="grid grid-cols-2 gap-3">
+        <TextInput label="Amount" type="number" min="0.01" step="any" value={advance.amount} onChange={(event) => updateAdvance({ amount: event.target.value })} />
+        <TextInput label="Currency" value={advance.currency} onChange={(event) => updateAdvance({ currency: event.target.value })} maxLength={3} />
+        <TextInput label="Method" placeholder="Bank transfer" value={advance.method} onChange={(event) => updateAdvance({ method: event.target.value })} maxLength={100} />
+        <DateInput label="Paid on" value={advance.paid_on} onChange={(event) => updateAdvance({ paid_on: event.target.value })} />
+        <TextInput label="Reference" className="col-span-2" value={advance.reference} onChange={(event) => updateAdvance({ reference: event.target.value })} maxLength={200} />
+      </div>
+      <TextArea label="Payment note" rows={2} value={advance.note} onChange={(event) => updateAdvance({ note: event.target.value })} maxLength={2000} />
       <DateInput label="Expected re-order (optional)" value={reorderDate} onChange={(event) => setReorderDate(event.target.value)} />
     </FormCard>
   );
@@ -147,7 +136,7 @@ function SpecialPriceForm({ deal, onClose }: { deal: DealDetail; onClose: () => 
 /** Move forward, mark lost (with a reason from the list), or reopen a lost deal (manager / MD). */
 export function StageActions({ deal }: { deal: DealDetail }) {
   const { role } = useSession();
-  const [mode, setMode] = useState<"IDLE" | "LOST" | "REOPEN" | "PAYMENT" | "WON" | "OFFER" | "MOVE">("IDLE");
+  const [mode, setMode] = useState<"IDLE" | "LOST" | "REOPEN" | "WON" | "OFFER" | "MOVE">("IDLE");
   const [lostReason, setLostReason] = useState<LostReason | "">("");
   const [text, setText] = useState("");
   const { data: quotes } = useQuotes(deal.id);
@@ -196,7 +185,6 @@ export function StageActions({ deal }: { deal: DealDetail }) {
     ) : null;
   }
 
-  if (mode === "PAYMENT") return <PaymentForm deal={deal} onClose={close} />;
   if (mode === "WON") return <WonForm deal={deal} onClose={close} />;
   if (mode === "OFFER") return <SpecialPriceForm deal={deal} onClose={close} />;
 
@@ -205,8 +193,8 @@ export function StageActions({ deal }: { deal: DealDetail }) {
   }
   if (isClosedStage(deal.stage)) return null;
 
-  // Payment and WON are human steps with their own details (§15).
-  const needsForm = nextStage === "PAYMENT" || nextStage === "WON";
+  // WON is a human step with its own details, the advance among them (§15; no PAYMENT stage since 16 Dec, #321).
+  const needsForm = nextStage === "WON";
   const canMove = nextStage && (!needsForm || can(role, "CONFIRM_PAYMENT"));
   const canTakeOver = can(role, "TAKE_OVER_DEALS");
 
@@ -216,7 +204,7 @@ export function StageActions({ deal }: { deal: DealDetail }) {
       {canMove && (
         <Button
           onClick={() => {
-            if (needsForm) setMode(nextStage as "PAYMENT" | "WON");
+            if (needsForm) setMode("WON");
             // Moving to Quotation needs no reason: one click moves it.
             else if (nextStage === "QUOTATION") void moveDeal(deal, nextStage);
             else setMode("MOVE");

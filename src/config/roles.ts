@@ -86,7 +86,7 @@ const PERMISSIONS: Record<Permission, Role[]> = {
   // CRM_API.md "Who: admin, md" for add, edit, reset-mfa and unlock (/v1/users).
   MANAGE_USERS: ["admin", "manager", "md"], // 4 Dec: the manager manages users (not the admin's or MD's account)
   EDIT_CHANNELS: ["admin"],
-  SET_KILL_SWITCH: ["admin", "md"],
+  SET_KILL_SWITCH: ["admin", "manager", "md"], // #168 / #278 (16 Dec): the manager too
   // 18 Nov (§12, §5.1–5.3).
   SET_SPECIAL_PRICE: ["manager", "md"],
   USE_WORKBOOK: ["manager", "md", "admin"],

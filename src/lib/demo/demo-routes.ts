@@ -32,7 +32,7 @@ import {
 } from "./demo-store";
 
 const HOUR = 3_600_000;
-const STAGE_FLOW: DealStage[] = ["NEW", "QUALIFIED", "QUOTATION", "NEGOTIATION", "READY_TO_CLOSE", "PAYMENT", "WON"];
+const STAGE_FLOW: DealStage[] = ["NEW", "QUALIFIED", "QUOTATION", "NEGOTIATION", "READY_TO_CLOSE", "WON"]; // no PAYMENT (#321)
 
 export type Handler = (params: string[], body: Body, query: URLSearchParams) => Response;
 
@@ -153,12 +153,18 @@ const DEAL_ROUTES: [string, RegExp, Handler][] = [
     return json(deal);
   })],
   ["POST", /^\/v1\/deals\/([^/]+)\/payments$/, withDeal((deal, body) => {
+    // #193 (16 Dec): a payment is recorded on a Ready to close or Won deal and never moves the stage.
+    if (deal.stage !== "READY_TO_CLOSE" && deal.stage !== "WON") return problem(422, "A payment is recorded once the deal is ready to close");
     const amount = body.amount ? ` · ${body.currency} ${body.amount}` : "";
-    changeDeal(deal, { stage: "PAYMENT" }, `Advance payment confirmed${amount}`);
+    changeDeal(deal, {}, `Payment recorded${amount}`);
     return json({ id: `${deal.id}-p${nextReference++}`, deal_id: deal.id, amount: body.amount ?? null, currency: body.currency ?? null, method: body.method ?? null, reference: body.reference ?? null, paid_on: body.paid_on ?? null }, 201);
   })],
   ["POST", /^\/v1\/deals\/([^/]+)\/won$/, withDeal((deal, body) => {
-    changeDeal(deal, { stage: "WON", ai_enabled: false, ai_paused_reason: null, next_action_at: null }, "Marked won");
+    // #321: WON straight from Ready to close; the advance, if any, comes in the same call.
+    if (deal.stage !== "READY_TO_CLOSE") return problem(422, "A deal is won from Ready to close");
+    const advance = body.advance as { amount?: string | null; currency?: string | null } | null | undefined;
+    const paid = advance?.amount ? ` · advance ${advance.currency} ${advance.amount}` : "";
+    changeDeal(deal, { stage: "WON", ai_enabled: false, ai_paused_reason: null, next_action_at: null }, `Marked won${paid}`);
     const order = {
       id: demoId("deal", dealNumberOf(deal), 9), number: `O-${dealNumberOf(deal)}`, deal_id: deal.id, status: "in_production", production_started_on: nowIso().slice(0, 10),
       ready_on: null, shipped_on: null, delivered_on: null, tracking_ref: null, created_at: nowIso(),

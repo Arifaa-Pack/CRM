@@ -50,7 +50,7 @@ function ApprovalActions({ approval, dealId, hasDelivery }: { approval: { id: st
       {!hasDelivery && <p className="text-sm font-medium">Select a delivery date to approve this quotation.</p>}
       {!hasMfa && (
         <p className="text-sm font-medium">
-          Sign in with your authenticator app to approve.{" "}
+          This sign-in can&apos;t approve: sign in again with the authenticator app.{" "}
           <Link href="/account" className="underline underline-offset-4 hover:no-underline">
             Account
           </Link>

@@ -8,6 +8,12 @@ endpoints, and the error `reason` codes to handle. Full schemas: `CRM_API.md`, `
 
 Before testing: pull `Bug_Fix_1`, rebuild the backend, run `kx migrate` (new revisions `crm_0031`, `cms_0003`).
 
+> **16 Dec:** Hamthan's decisions of 15–16 Dec replace some of this page. `FRONTEND_CHANGES_16DEC.md` wins where
+> the two differ; its §4 lists what it replaces. In short: the contact card goes, so the "15 Dec" section below
+> (the `source` of `POST /v1/public/sessions/{id}/contact`) is no longer needed (#176); the PAYMENT stage goes and a
+> payment is recorded at WON (#321, #193); deleted items are shown to the manager and the MD only (#205).
+> Each replaced item is still valid until its backend step is built (`docs/V1_CHANGE_PLAN.md`, "16 Dec build plan").
+
 **Already done on branch `hamthan_fixed_bugs` (5 Dec, type-checked and linted, not yet tested in a browser):**
 CRM (`ef0a560`): no MD in the role picker and the MD's role / active flag never sent (§1.3); the manager may manage
 users and Admin / IT may not create deals (§1.3); the deal header "+ N more" and the Quantity card "N lines" (§1.1,
@@ -193,3 +199,21 @@ reply already says where it goes).
 | 7 | Typing, then the mic, keeps the same conversation (same session id in the network tab) | Website |
 | 8 | Replies show spaces between sentences ("Arifa Pack. Yes, ...") | Website |
 | 9 | "Can I continue on Telegram?" gives a working button | Website |
+
+---
+
+## 15 Dec: website chat contact details (backend WP-H7, branch `Debug_Logs`)
+
+The backend now reads every website chat (and voice) message for the visitor's email, phone and name **before**
+the AI answers, saves what is sure, and asks once ("Just to confirm, is ... your email address?") when one is
+in doubt (a slip such as `gmial.com`, spelled out, several given, a number from another country). The website:
+
+1. `src/assistant/assistant.ts` `sendPicked()`: the chat copy to `POST /sessions/{id}/contact` is no longer
+   needed for email and phone (the backend ignores them in a chat copy). Send `source: "chat"` with it (name and
+   company are still kept), or stop sending it.
+2. A real contact card typed by the visitor: send `source: "card"` (saved exactly as typed).
+3. Enquiry desk: no change. Its fields are saved as typed; a phone typed without `+` is now read with the
+   desk's region answer instead of failing the whole enquiry, and a mistyped-looking email becomes the one
+   question in the chat after the form (`reply` of `POST /enquiries`).
+4. Optional: pre-fill the desk's email / phone from the details the visitor already gave in the chat.
+

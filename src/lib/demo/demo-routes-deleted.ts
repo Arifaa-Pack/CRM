@@ -44,7 +44,7 @@ export const DELETED_ROUTES: [string, RegExp, Handler][] = [
   ["DELETE", /^\/v1\/deals\/([^/]+)$/, ([id], body) => {
     const deal = getState().deals.find((item) => item.id === id);
     if (!deal) return notFound();
-    if (deal.stage === "PAYMENT" || deal.stage === "WON") return problem(409, "This deal has an order or a payment: cancel the order instead", { reason: "has_order" });
+    if (deal.stage === "WON") return problem(409, "This deal has an order or a payment: cancel the order instead", { reason: "has_order" });
     const restore = takeOut(getState().deals, id)!;
     return recordDeletion("deal", id, `Deal ${deal.number}`, body, restore);
   }],

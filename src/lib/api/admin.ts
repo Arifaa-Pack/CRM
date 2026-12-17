@@ -20,7 +20,6 @@ export type Template = Schemas["TemplateOut"];
 export type TemplateInput = Schemas["TemplateIn"];
 export type TemplateStatus = Schemas["TemplateStatusIn"]["provider_status"];
 export type KillSwitchLevel = Schemas["KillSwitchIn"]["level"];
-export type MaterialRate = Schemas["RateOut"];
 export type Period = { from: string; to: string };
 
 const periodQuery = (period: Period) => ({ period_from: period.from || undefined, period_to: period.to || undefined });
@@ -74,6 +73,18 @@ export function resetStaffMfa(account: StaffAccount) {
   return runAction(async () => unwrap(await api.POST("/v1/users/{user_id}/reset-mfa", userPath(account.id))), `${account.full_name} will set up the authenticator again`, ["staff"]);
 }
 
+/**
+ * #280 / #334 (16-17 Dec): a new one-time password for 24 hours, shown once; by the admin, the manager or the MD at
+ * any time, never for one's own account. The person's sessions end; they choose their password at the next sign-in.
+ */
+export function issueOneTimePassword(account: StaffAccount) {
+  return runAction(
+    async () => unwrap(await api.POST("/v1/users/{user_id}/one-time-password", userPath(account.id))),
+    `New one-time password for ${account.full_name}`,
+    ["staff"],
+  );
+}
+
 export function unlockStaff(account: StaffAccount) {
   return runAction(async () => unwrap(await api.POST("/v1/users/{user_id}/unlock", userPath(account.id))), `${account.full_name} unlocked`, ["staff"]);
 }
@@ -122,20 +133,18 @@ export function setTemplateStatus(template: Template, status: TemplateStatus) {
   return runAction(async () => unwrap(await api.POST("/v1/admin/message-templates/{template_id}/status", { params: { path: { template_id: template.id } }, body: { provider_status: status } })), "Template status saved", ["templates"]);
 }
 
-// ---------- Material prices (stale rates block pricing) and the kill switch (D35) ----------
+// ---------- The kill switch (D35; the v2 material-rate calls are gone, step 12) ----------
 
-export const usePriceProposals = (canSee: boolean) =>
-  useApi(canSee ? "rates:proposed" : null, async () => unwrap(await api.GET("/v1/price-proposals", { params: { query: { status: "proposed", limit: 100 } } })).items);
-export const useMaterialFreshness = (canSee: boolean) => useApi(canSee ? "rates:freshness" : null, async () => unwrap(await api.GET("/v1/materials/freshness")));
 export const useKillSwitch = () => useApi("kill-switch", async () => unwrap(await api.GET("/v1/admin/kill-switch")));
 
-export function decideRate(rate: MaterialRate, approve: boolean, correctedRate: string, note: string) {
-  const body = { rate_per_unit: correctedRate || null, note: note || null };
-  const path = { params: { path: { rate_id: rate.id } } };
+export type KillChannel = "whatsapp" | "email" | "telegram" | "phone" | "web_chat" | "voice";
+
+/** #278 (16 Dec): one channel off (nothing goes out or answers on it) or on again, whatever the level. Logged. */
+export function setKillSwitchChannel(channel: KillChannel, off: boolean) {
   return runAction(
-    async () => unwrap(await (approve ? api.POST("/v1/price-proposals/{rate_id}/approve", { ...path, body }) : api.POST("/v1/price-proposals/{rate_id}/reject", { ...path, body }))),
-    approve ? `${rate.material_code} rate approved` : `${rate.material_code} rate rejected`,
-    ["rates"],
+    async () => unwrap(await api.PUT("/v1/admin/kill-switch/channels/{channel}", { params: { path: { channel } }, body: { off } })),
+    off ? "Channel switched off" : "Channel switched on",
+    ["kill-switch"],
   );
 }
 
@@ -159,6 +168,14 @@ export function confirmAuthenticator(code: string) {
     "Authenticator on: log in again to use it",
     ["me"],
   );
+}
+
+/**
+ * #149 (16 Dec): the person's own link to the company bot (valid 24 hours); opening it and pressing Start in Telegram
+ * links their alerts. 503 `telegram_unset` while the bot is not set up (the toast says so).
+ */
+export function telegramAlertLink() {
+  return runAction(async () => unwrap(await api.GET("/v1/auth/me/telegram-link")), "Open Telegram and press Start", []);
 }
 
 export function changeMyPassword(currentPassword: string, newPassword: string) {

@@ -1,6 +1,6 @@
 /**
  * Sample records for the screens beyond deals: companies and contacts (from the sample deals), the product
- * catalogue with price tiers, stock, business settings, FX, channels, templates, material rates, kill switch.
+ * catalogue with price tiers, stock, business settings, FX, channels, templates, kill switch.
  */
 import type { Schemas } from "@/lib/api/client";
 import { DEMO_STAFF, unitPriceOf } from "./demo-data";
@@ -8,7 +8,6 @@ import { getState } from "./demo-store";
 
 type S = Schemas;
 
-const HOUR = 3_600_000;
 const DAY = 86_400_000;
 const toIso = (ms: number) => new Date(ms).toISOString();
 
@@ -24,8 +23,6 @@ export interface RecordsState {
   fx: S["FxRow"][];
   channels: S["ChannelAccountOut"][];
   templates: S["TemplateOut"][];
-  rates: S["RateOut"][];
-  freshness: S["FreshnessOut"][];
   killSwitch: S["KillSwitchIn"]["level"];
 }
 
@@ -54,7 +51,7 @@ export function createRecordsState(now: number): RecordsState {
   const { deals, companyByDeal } = getState();
   const records: RecordsState = {
     staff: DEMO_STAFF.map((member) => ({ ...member })),
-    companies: [], contacts: [], products: [], tiers: [], changes: [], stock: [], settings: [], fx: [], channels: [], templates: [], rates: [], freshness: [],
+    companies: [], contacts: [], products: [], tiers: [], changes: [], stock: [], settings: [], fx: [], channels: [], templates: [],
     killSwitch: "off",
   };
 
@@ -71,7 +68,7 @@ export function createRecordsState(now: number): RecordsState {
     records.contacts.push({
       id: deal.contact.id, full_name: deal.contact.full_name, designation: "Purchase manager", company_id: companyId, company: { id: companyId, name: companyByDeal[deal.id] }, phone_e164: deal.contact.phone_e164,
       whatsapp_e164: deal.contact.whatsapp_e164, email: deal.contact.email, preferred_channel: deal.contact.preferred_channel, language: deal.contact.language,
-      timezone: deal.contact.timezone, phone_status: "valid", source: deal.contact.preferred_channel === "email" ? "email" : "website_chat", created_at: toIso(now - (10 + index) * DAY),
+      timezone: deal.contact.timezone, phone_status: "valid", confirmed: false, source: deal.contact.preferred_channel === "email" ? "email" : "website_chat", created_at: toIso(now - (10 + index) * DAY),
     });
   });
 
@@ -161,15 +158,6 @@ export function createRecordsState(now: number): RecordsState {
     template(4, "whatsapp", "festive_offer", "marketing", "submitted", "Season's greetings {{name}}! Special prices on foil containers this month."),
   ];
 
-  records.rates = [
-    { id: id("r", 1), material_code: "AL-8011", rate_per_unit: "8.45", currency: "AED", source: "scraper", source_url: null, change_pct: "2.4", status: "proposed", proposed_at: toIso(now - 5 * HOUR), decided_at: null, note: null },
-    { id: id("r", 2), material_code: "PP-RESIN", rate_per_unit: "4.10", currency: "AED", source: "staff", source_url: null, change_pct: "-1.2", status: "proposed", proposed_at: toIso(now - 26 * HOUR), decided_at: null, note: null },
-  ];
-  records.freshness = [
-    { material_code: "AL-8011", days_since_approval: 3, level: "ok" },
-    { material_code: "PP-RESIN", days_since_approval: 12, level: "warn" },
-    { material_code: "PET", days_since_approval: 41, level: "block" },
-  ];
   return records;
 }
 

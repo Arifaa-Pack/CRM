@@ -121,17 +121,20 @@ function DatePill() {
   );
 }
 
-/** An emailed-code sign-in (mfa false) can't approve, change prices or settings, confirm payment or mark Won. */
+/**
+ * A session without the two-step check (mfa false) can't approve, change prices or settings, or mark Won. Since 17 Dec
+ * (#333) an emailed code is the two-step check too, so only the break-glass admin signed in with an email code sees it.
+ */
 function EmailCodeNotice() {
   const { user } = useSession();
   // Wait for the signed-in person, so a reload's token renewal has finished first.
   if (!user || hasMfaSession()) return null;
   // CRM-12: on smaller screens a compact version, never hidden.
   return (
-    <Link href="/account" className="press flex h-11 shrink-0 items-center gap-2 rounded-full bg-black px-3 text-xs font-medium text-white shadow-sm lg:px-4" title="Signed in with an email code: approvals need the authenticator app">
+    <Link href="/account" className="press flex h-11 shrink-0 items-center gap-2 rounded-full bg-black px-3 text-xs font-medium text-white shadow-sm lg:px-4" title="This sign-in can't approve: sign in again with the authenticator app">
       <ShieldAlert className="size-4 shrink-0" />
-      <span className="lg:hidden">Email code: no approvals</span>
-      <span className="hidden lg:inline">Signed in with an email code: approvals need the authenticator app</span>
+      <span className="lg:hidden">No approvals</span>
+      <span className="hidden lg:inline">This sign-in can&apos;t approve: sign in again with the authenticator app</span>
     </Link>
   );
 }

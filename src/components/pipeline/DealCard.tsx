@@ -54,6 +54,8 @@ export function DealCard({ deal, ownerName, requests, index, isDragging, quickMo
           <p className="text-sm leading-snug font-semibold">{deal.number}</p>
           <DealFlag deal={deal} />
         </div>
+        {/* #320 (16 Dec): the drafted quote waits for Approval 1 (the stage moves when it is sent). */}
+        {deal.quotation_in_progress && <span className="mt-2 mr-1 inline-block rounded-full border border-black px-2.5 py-0.5 text-[10px] font-semibold">Quotation in progress</span>}
         {requests && requests.open > 0 ? (
           <span className="mt-2 inline-block rounded-full bg-black px-2.5 py-0.5 text-[10px] font-semibold text-white">
             {requests.open} open {requests.open === 1 ? "request" : "requests"}

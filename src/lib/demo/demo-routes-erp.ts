@@ -25,14 +25,14 @@ function erpItems(): ErpItem[] {
     for_sale: true, for_sale_override: null, cms_product_id: product.cms_product_id ?? null,
     // One link to confirm, as the import names it (#110).
     link_warning: product.sku === "AP-AL-660" ? "matches two website products: confirm the link" : null, link_manual: false,
-    stock: stock.find((item) => item.product_id === product.id)?.quantity ?? null,
+    stock: stock.find((item) => item.product_id === product.id)?.quantity ?? null, excel: {},
   }));
   const unlinked: ErpItem = {
     sku: "AC-9001", part_no: "9001", description: "Aluminium container 9001", brand: "Arifa", packing: "Carton 500", unit: "pcs", for_sale: true, for_sale_override: null,
-    cms_product_id: null, link_warning: null, link_manual: false, stock: "15000",
+    cms_product_id: null, link_warning: null, link_manual: false, stock: "15000", excel: {},
   };
   const others = NOT_FOR_SALE.map(([sku, description, unit, quantity]): ErpItem => ({
-    sku, part_no: null, description, brand: null, packing: null, unit, for_sale: false, for_sale_override: null, cms_product_id: null, link_warning: null, link_manual: false, stock: quantity,
+    sku, part_no: null, description, brand: null, packing: null, unit, for_sale: false, for_sale_override: null, cms_product_id: null, link_warning: null, link_manual: false, stock: quantity, excel: {},
   }));
   return [...fromProducts, unlinked, ...others].map((item) => (overrides.has(item.sku) ? { ...item, for_sale: overrides.get(item.sku)!, for_sale_override: overrides.get(item.sku)! } : item));
 }

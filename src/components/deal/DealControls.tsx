@@ -125,7 +125,7 @@ export function DealControlsCard({ deal, now }: { deal: DealDetail; now: number 
           kind="deal"
           id={deal.id}
           label="Deal"
-          warning={deal.stage === "PAYMENT" || deal.stage === "WON" ? "A deal with an order or a payment can't be deleted: cancel the order instead." : undefined}
+          warning={deal.stage === "WON" ? "A deal with an order or a payment can't be deleted: cancel the order instead." : undefined}
           onDeleted={() => router.push("/pipeline")}
         />
       )}

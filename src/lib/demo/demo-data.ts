@@ -27,7 +27,7 @@ function staffMember(id: string, full_name: string, role: string): StaffMember {
   const email = `${full_name.split(" ")[0].toLowerCase()}@arifapack.com`;
   return {
     id, email, full_name, role, phone_e164: null, is_active: true, is_away: false, languages: ["en"], countries: ["IN"],
-    category_codes: [], alert_channels: ["in_app"], backup_user_id: null, totp_enrolled: true, locked: false,
+    category_codes: [], alert_channels: ["in_app"], backup_user_id: null, totp_enrolled: true, locked: false, telegram_linked: false,
   };
 }
 
@@ -105,7 +105,7 @@ const SEEDS: DealSeed[] = [
     history: [["ai", "Sent the quote on WhatsApp"], ["buyer", "Asked for ₹8.50 per piece"], ["ai", "Below the AI limit: ₹8.70 counter-offer sent for approval"]] },
   { number: 1007, takenOver: ["phone"], company: "Spice Route Catering", contact: "Joseph Mathew", phone: "+919447066231", channel: "phone", city: "Kochi", product: "450ml Foil Container", quantity: 60000, stage: "READY_TO_CLOSE", owner: "Meena", createdDaysAgo: 9, nextInHours: 4,
     quotes: [{ unitPrice: 6.6, status: "accepted", ageHours: 30 }], history: [["ai", "Agreed at ₹6.60"], ["buyer", "Accepted the quote"]] },
-  { number: 1008, company: "Tiffin Express", contact: "Amit Deshpande", phone: "+919822047195", channel: "whatsapp", city: "Pune", product: "250ml Sauce Cup", quantity: 100000, stage: "PAYMENT", owner: "Arun", createdDaysAgo: 12, nextInHours: 26, aiPaused: true,
+  { number: 1008, company: "Tiffin Express", contact: "Amit Deshpande", phone: "+919822047195", channel: "whatsapp", city: "Pune", product: "250ml Sauce Cup", quantity: 100000, stage: "READY_TO_CLOSE", owner: "Arun", createdDaysAgo: 12, nextInHours: 26, aiPaused: true,
     quotes: [{ status: "accepted", ageHours: 80 }], history: [["buyer", "Accepted the quote"], ["staff", "Sent the proforma invoice"]] },
   { number: 1009, company: "Royal Feast Banquets", contact: "Farhan Ali", phone: "+919884090314", channel: "phone", city: "Chennai", product: "660ml Foil Container", quantity: 35000, stage: "WON", owner: "Meena", createdDaysAgo: 20,
     quotes: [{ status: "accepted", ageHours: 300 }], history: [["staff", "Payment received"], ["ai", "Reorder check-in set for 2 months"]] },
@@ -141,8 +141,9 @@ export function buildQuoteVersion(dealNumber: number, version: number, lines: Qu
     delivery_time_text: "10–12 days", delivery_place: null, payment_terms_text: null,
     // A quote the buyer received has its stored PDF (CRM-16).
     pdf_s3_key: SENT_STATUSES.includes(status) ? `quotes/${dealNumber}-v${version}.pdf` : null, created_at: toIso(createdMs),
+    sent_channels: SENT_STATUSES.includes(status) ? ["whatsapp"] : [],
     lines: lines.map((line, index) => ({
-      line_no: index + 1, description: line.description, quantity: String(line.quantity), unit: line.unit ?? "pcs",
+      line_no: index + 1, line_type: "product", description: line.description, quantity: String(line.quantity), unit: line.unit ?? "pcs",
       unit_price: line.unitPrice.toFixed(2), line_total: (line.unitPrice * line.quantity).toFixed(2),
       // CRM-03 (#114): pieces with cartons and the carton price; a hand-priced (manual) line has no carton size.
       ...(kind === "manual" ? {} : { brand: "Arifaa", carton_qty: SAMPLE_CARTON, cartons: String(Math.ceil(line.quantity / SAMPLE_CARTON)), carton_price: (line.unitPrice * SAMPLE_CARTON).toFixed(2) }),
@@ -191,9 +192,10 @@ export function createDemoState(now: number): DemoState {
     state.deals.push({
       id, number: `D-${seed.number}`, stage: seed.stage, ai_enabled: aiEnabled, ai_paused_reason: aiEnabled || isClosed ? null : "human_takeover", currency: "INR", concessions_used: 0,
       next_action_at: seed.nextInHours === undefined ? null : toIso(now + seed.nextInHours * HOUR), owner_user_id: ownerId, taken_over_by: null, opted_out_at: null, version: 1, updated_at: toIso(now - HOUR),
+      quotation_in_progress: false, buyer_confirmed: false, buyer_identified: true,
       contact: {
         id: demoId("contact", seed.number), full_name: seed.contact, phone_e164: seed.phone, whatsapp_e164: seed.channel === "whatsapp" ? seed.phone : null,
-        email: `${seed.contact.split(" ")[0].toLowerCase()}@${seed.company.toLowerCase().replace(/[^a-z]/g, "")}.in`, preferred_channel: seed.channel, language: "en", timezone: "Asia/Kolkata", phone_status: "valid", company_id: null,
+        email: `${seed.contact.split(" ")[0].toLowerCase()}@${seed.company.toLowerCase().replace(/[^a-z]/g, "")}.in`, preferred_channel: seed.channel, language: "en", timezone: "Asia/Kolkata", phone_status: "valid", company_id: null, confirmed: false,
         telegram_chat_id: null,
       },
       requirements: [{ id: `${id}-r`, product_id: null, product_text: seed.product, spec: {}, quantity: String(seed.quantity), unit: "pcs", delivery_country: "IN", delivery_city: seed.city, needed_by: toDate(createdMs + 30 * DAY) }],

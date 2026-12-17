@@ -104,7 +104,7 @@ export function findOpenApproval(
 }
 
 /** CRM-11: a 403 for an email-code sign-in says what to do, not the backend's wording. */
-const MFA_NEEDED = "Sign in with your authenticator app to do this (Account page)";
+const MFA_NEEDED = "This sign-in can't do this: sign in again (the authenticator app or the emailed code)";
 const errorText = (error: ApiError) => (error.status === 403 && /multi-factor|mfa/i.test(error.message) ? MFA_NEEDED : error.message);
 
 /** Runs a change, toasts the outcome and reloads the affected reads. A 409 (changed by someone else) reloads too. */
@@ -125,18 +125,16 @@ export const afterDealChange = (id: string) => [DEALS, dealKey(id), INBOX];
 
 export interface MoveDetails {
   lost?: { reason: LostReason; note: string };
-  /** §15.1: every payment detail is optional. */
-  payment?: Schemas["PaymentIn"];
+  /** §15 (#321): WON carries the optional advance (`advance`); there is no PAYMENT stage since 16 Dec. */
   won?: Schemas["WonIn"];
   /** Optional note on a stage move (StageMoveIn.reason). */
   reason?: string;
 }
 
-/** PAYMENT and WON have their own steps in the API (§15); every other move goes through /stage. */
+/** WON has its own step in the API (§15), with the advance in the same call; every other move goes through /stage. */
 export function moveDeal(deal: Deal, to: DealStage, details?: MoveDetails) {
   return runAction(
     async () => {
-      if (to === "PAYMENT") return unwrap(await api.POST("/v1/deals/{deal_id}/payments", { ...dealPath(deal.id), body: details?.payment ?? {} }));
       if (to === "WON") return unwrap(await api.POST("/v1/deals/{deal_id}/won", { ...dealPath(deal.id), body: details?.won ?? {} }));
       const lost = details?.lost;
       const body = { to, expected_version: deal.version, reason: details?.reason?.trim() || null, lost_reason: lost?.reason, lost_note: lost?.note || null };

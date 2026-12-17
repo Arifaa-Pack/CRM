@@ -4,9 +4,9 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { ROLE_LABEL, type Role, can } from "@/config/roles";
 import { DeleteRecord } from "@/components/DeleteRecord";
-import { countryName, humanize, languageName } from "@/lib/format";
+import { countryName, formatDateTime, humanize, languageName } from "@/lib/format";
 import { useProducts } from "@/lib/api/catalogue";
-import { type NewStaff, type StaffAccount, type StaffPatch, createStaff, editStaff, resetStaffMfa, setAvailability, unlockStaff, useStaffAccounts } from "@/lib/api/admin";
+import { type NewStaff, type StaffAccount, type StaffPatch, createStaff, editStaff, issueOneTimePassword, resetStaffMfa, setAvailability, unlockStaff, useStaffAccounts } from "@/lib/api/admin";
 import { type Column, DataTable } from "@/components/DataTable";
 import { FormCard, Select, TextInput } from "@/components/forms";
 import { Button, ErrorState, LoadingState } from "@/components/ui";
@@ -102,6 +102,7 @@ function UserEditor({ account, staff, canManage, selfId, onClose }: { account: S
   const toggleCategory = (code: string) => setCategories((current) => (current.includes(code) ? current.filter((item) => item !== code) : [...current, code]));
   const [alertChannels, setAlertChannels] = useState<string[]>(account.alert_channels ?? []);
   const [isAway, setIsAway] = useState(account.is_away);
+  const [issued, setIssued] = useState<{ temporary_password: string; expires_at: string } | null>(null);
   const isMd = account.role === "md"; // the MD's role and active flag are never edited
   // Nobody changes their own role or switches their own account off (403).
   const isSelf = account.id === selfId;
@@ -184,10 +185,24 @@ function UserEditor({ account, staff, canManage, selfId, onClose }: { account: S
           <Button type="button" variant="secondary" onClick={() => void resetStaffMfa(account)}>
             Reset authenticator
           </Button>
+          {/* #280 / #334: never for one's own account (the backend refuses it: use Change password). */}
+          {account.id !== selfId && (
+            <Button type="button" variant="secondary" onClick={() => void issueOneTimePassword(account).then((result) => result && setIssued(result))}>
+              New one-time password
+            </Button>
+          )}
           {/* Always offered (team decision): the admin can lift a lock-out whenever someone asks. */}
           <Button type="button" variant="secondary" onClick={() => void unlockStaff(account)}>
             Unlock
           </Button>
+        </div>
+      )}
+      {issued && (
+        <div className="rounded-2xl border border-black p-4 text-sm">
+          <p>
+            One-time password for {account.full_name}: <span className="font-mono font-semibold select-all">{issued.temporary_password}</span>
+          </p>
+          <p className="mt-1 text-neutral-500">Works until {formatDateTime(issued.expires_at)}. Share it now: it is not shown again.</p>
         </div>
       )}
     </FormCard>

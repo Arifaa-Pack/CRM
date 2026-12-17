@@ -8,7 +8,6 @@ export const STAGES: { id: DealStage; label: string }[] = [
   { id: "QUOTATION", label: "Quotation" },
   { id: "NEGOTIATION", label: "Negotiation" },
   { id: "READY_TO_CLOSE", label: "Ready to close" },
-  { id: "PAYMENT", label: "Payment" },
   { id: "WON", label: "Won" },
   { id: "LOST", label: "Lost" },
 ];
@@ -26,7 +25,7 @@ export const LOST_REASONS: { id: LostReason; label: string }[] = [
 ];
 
 /** The normal order a deal moves in. LOST can happen from any open stage. */
-const STAGE_FLOW: DealStage[] = ["NEW", "QUALIFIED", "QUOTATION", "NEGOTIATION", "READY_TO_CLOSE", "PAYMENT", "WON"];
+const STAGE_FLOW: DealStage[] = ["NEW", "QUALIFIED", "QUOTATION", "NEGOTIATION", "READY_TO_CLOSE", "WON"]; // no PAYMENT (#321)
 
 export function stageLabel(stage: DealStage): string {
   return STAGES.find((item) => item.id === stage)?.label ?? stage;

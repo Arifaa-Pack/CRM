@@ -73,7 +73,15 @@ export function ActivityChat({ deal }: { deal: DealDetail }) {
                         {senderOf(event)}
                         {event.channel && <span className="font-normal"> · {channelLabel(event.channel)}</span>}
                       </p>
-                      <p className="mt-0.5 leading-snug">{event.summary}</p>
+                      <p className="mt-0.5 leading-snug whitespace-pre-line wrap-anywhere">{event.summary}</p>
+                      {/* #323 (16 Dec): a line not in English gets its English translation (null for an English line, or
+                          for a few seconds while the AI writes it): both are shown, the English marked. */}
+                      {event.summary_en && (
+                        <p className={`mt-1.5 border-t pt-1.5 leading-snug whitespace-pre-line wrap-anywhere ${fromBuyer ? "border-neutral-200 text-neutral-600" : "border-white/20 text-neutral-300"}`}>
+                          <span className="mr-1 text-[10px] font-semibold tracking-wide uppercase">Translated</span>
+                          {event.summary_en}
+                        </p>
+                      )}
                       <p className={`mt-1 text-right text-[10px] ${fromBuyer ? "text-neutral-400" : "text-neutral-500"}`}>{timeOf(event.at)}</p>
                     </div>
                   </div>
