@@ -8,6 +8,8 @@ import type { paths } from "./schema";
 import { revalidate, useApi } from "./use-api";
 
 export type Deal = Schemas["DealSummary"];
+/** #180: one card of the board by buyer: the buyer and their deals (one per product). */
+export type BuyerCard = Schemas["BuyerCard"];
 export type DealDetail = Schemas["DealDetail"];
 export type QuoteVersion = Schemas["QuoteVersionOut"];
 export type InboxItem = Schemas["InboxItemOut"];
@@ -40,6 +42,19 @@ async function loadAllDeals(filters: DealFilters = {}): Promise<Deal[]> {
   return deals;
 }
 
+/** #180 (16 Dec): the board by buyer, every page (`limit` counts cards, newest activity first). */
+async function loadAllBuyers(filters: DealFilters = {}): Promise<BuyerCard[]> {
+  const cards: BuyerCard[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < MAX_DEAL_PAGES; page++) {
+    const result = unwrap(await api.GET("/v1/deals/buyers", { params: { query: { ...filters, limit: PAGE_SIZE, cursor } } }));
+    cards.push(...result.items);
+    if (!result.next_cursor) break;
+    cursor = result.next_cursor;
+  }
+  return cards;
+}
+
 export const dealPath = (id: string) => ({ params: { path: { deal_id: id } } });
 
 export const useDeals = () => useApi(DEALS, () => loadAllDeals());
@@ -49,6 +64,13 @@ export function useFilteredDeals(filters: DealFilters) {
   const active = Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined && value !== null && value !== "")) as DealFilters;
   const key = Object.keys(active).length ? `${DEALS}:filtered:${JSON.stringify(active)}` : DEALS;
   return useApi(key, () => loadAllDeals(active));
+}
+
+/** The board by buyer with the same server filters as the deals board; null skips it (another view is open). */
+export function useBuyers(filters: DealFilters | null) {
+  const active = filters ? (Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined && value !== null && value !== "")) as DealFilters) : null;
+  // under "deals", so a deal change (revalidate("deals")) reloads the cards too
+  return useApi(active ? `${DEALS}:buyers:${JSON.stringify(active)}` : null, () => loadAllBuyers(active ?? {}));
 }
 
 export const useDeal = (id: string) => useApi(dealKey(id), async () => unwrap(await api.GET("/v1/deals/{deal_id}", dealPath(id))), POLL_MS);
@@ -95,7 +117,10 @@ export function findOpenApproval(
   me: { userId: string | undefined; role: string; canListApprovals: boolean },
 ): { id: string; dueAt: string | null } | null {
   const isMine = (item: Approval) => (item.assigned_user_id ? item.assigned_user_id === me.userId : item.required_role === me.role);
-  const approval = approvals?.find((item) => item.quote_version_id === version.id && isMine(item));
+  // #220 (16 Dec): the same approval screen for Approval 1 and the final quote, for the deal's salesperson, the manager
+  // and the MD (D1: the MD decides anything; the manager any deal, but not a quote above the MD's value limit)
+  const mayDecide = (item: Approval) => isMine(item) || me.role === "md" || (me.role === "manager" && item.required_role !== "md");
+  const approval = approvals?.find((item) => item.quote_version_id === version.id && mayDecide(item));
   if (approval) return { id: approval.id, dueAt: approval.deadline_at };
   // Manager and MD decide from the approvals list only (their inbox can hold other people's steps).
   if (me.canListApprovals) return null;
@@ -107,8 +132,11 @@ export function findOpenApproval(
 const MFA_NEEDED = "This sign-in can't do this: sign in again (the authenticator app or the emailed code)";
 const errorText = (error: ApiError) => (error.status === 403 && /multi-factor|mfa/i.test(error.message) ? MFA_NEEDED : error.message);
 
-/** Runs a change, toasts the outcome and reloads the affected reads. A 409 (changed by someone else) reloads too. */
-export async function runAction<T>(call: () => Promise<T>, success: string, refresh: string[]): Promise<T | undefined> {
+/**
+ * Runs a change, toasts the outcome and reloads the affected reads. A 409 (changed by someone else) reloads too.
+ * `onError` also gets a refusal, for a screen that marks what it names (e.g. #212's tier_overlap and its tier).
+ */
+export async function runAction<T>(call: () => Promise<T>, success: string, refresh: string[], onError?: (error: ApiError) => void): Promise<T | undefined> {
   try {
     const result = await call();
     showToast(success);
@@ -117,6 +145,7 @@ export async function runAction<T>(call: () => Promise<T>, success: string, refr
   } catch (error) {
     showToast(error instanceof ApiError ? errorText(error) : "Something went wrong");
     if (error instanceof ApiError && error.status === 409) revalidate(...refresh);
+    if (error instanceof ApiError) onError?.(error);
     return undefined;
   }
 }

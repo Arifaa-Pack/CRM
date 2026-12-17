@@ -1,8 +1,9 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { type Company, type Contact, useCompanies, useContact, useContacts } from "@/lib/api/records";
+import { type Company, type Contact, useCompanies, useCompany, useContact, useContacts } from "@/lib/api/records";
 import { channelLabel, countryName, formatDate, humanize, languageName } from "@/lib/format";
 import { useDebounced } from "@/hooks/useDebounced";
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
@@ -50,10 +51,13 @@ function CompanyCard({ company }: { company: Company }) {
 
 /** §20.6 contacts and companies: search, open one to edit it, add a company. */
 export function ContactsScreen() {
-  const [tab, setTab] = useState<Tab>("contacts");
+  const linked = useSearchParams();
+  // /contacts?company=<id> opens that company (#211), like ?contact=<id> opens a contact
+  const [tab, setTab] = useState<Tab>(linked.get("company") ? "companies" : "contacts");
   const [search, setSearch] = useState("");
   const query = useDebounced(search.trim());
-  const [openId, setOpenId] = useState<string | null>(null);
+  // #182: /contacts?contact=<id> opens that contact (the link on a deal's "Probably ..." line)
+  const [openId, setOpenId] = useState<string | null>(linked.get("contact") ?? linked.get("company"));
   const [isAddingCompany, setIsAddingCompany] = useState(false);
   const editorRef = useRef<HTMLDivElement>(null);
   // The form opens above the list: bring it into view, or a tap low on a phone's list seems to do nothing.
@@ -93,7 +97,9 @@ export function ContactsScreen() {
   const active = tab === "contacts" ? contacts : companies;
   // An opened row is loaded on its own (GET /v1/contacts/{id}), so the form shows the contact as it is now.
   const openContact = useContact(tab === "contacts" ? openId : null);
-  const openCompany = companyRows?.find((company) => company.id === openId);
+  // #211: the opened company as it is now (GET /v1/companies/{id}); the list's row until it arrives
+  const freshCompany = useCompany(tab === "companies" ? openId : null);
+  const openCompany = freshCompany.data?.id === openId ? freshCompany.data : companyRows?.find((company) => company.id === openId);
 
   return (
     <>

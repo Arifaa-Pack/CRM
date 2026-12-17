@@ -1,10 +1,11 @@
 "use client";
 
-import { FileDown, FileUp } from "lucide-react";
+import { FileDown, FileUp, Plus } from "lucide-react";
 import { useRef, useState } from "react";
 import { can } from "@/config/roles";
-import { type ImportResult, type Product, exportPriceList, importPriceList, useFilteredProducts, usePriceListHistory, useProduct, useProducts, useStock } from "@/lib/api/catalogue";
-import { formatCount, humanize } from "@/lib/format";
+import { type ImportResult, type Product, applyPriceList, exportPriceList, previewPriceList, useFilteredProducts, usePriceListHistory, useProduct, useProducts, useStock } from "@/lib/api/catalogue";
+import { ApiError } from "@/lib/api/client";
+import { formatCount, formatMoney, humanize } from "@/lib/format";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
@@ -13,7 +14,9 @@ import { ChangeHistory } from "@/components/products/ChangeHistory";
 import { ProductDrawer, ProductPanel } from "@/components/products/ProductPanel";
 import { type ProductTool, ProductToolsMenu } from "@/components/products/ProductToolsMenu";
 import { ProductWorkbook } from "@/components/products/ProductWorkbook";
+import { AddProductForm } from "@/components/products/AddProductForm";
 import { ErpImport } from "@/components/products/ErpImport";
+import { ImportHistory } from "@/components/products/ImportHistory";
 import { OutdatedQuotes } from "@/components/products/OutdatedQuotes";
 import { UnpricedProducts } from "@/components/products/UnpricedProducts";
 import { ErpCosts } from "@/components/products/ErpCosts";
@@ -26,34 +29,141 @@ type Availability = { available: number; unit: string };
 const columnsFor = (stockOf: (productId: string) => Availability | undefined): Column<Product>[] => [
   { label: "Product", cell: (product) => product.name, sub: productNotes, width: "30%" },
   { label: "Category", cell: (product) => humanize(product.category_code), width: "16%" },
-  { label: "MOQ", cell: (product) => product.moq?.toLocaleString() ?? "—", sub: (product) => product.carton_qty && `Carton ${product.carton_qty}`, width: "13%" },
+  { label: "MOQ", cell: (product) => product.moq?.toLocaleString() ?? "—", sub: (product) => unitText(product), width: "13%" },
   { label: "Delivery", cell: deliveryText, width: "13%" },
   { label: "In stock", cell: (product) => stockText(stockOf(product.id)), sub: (product) => (stockOf(product.id) ? "available" : undefined), width: "14%" },
   { label: "Quoting", cell: (product) => (product.is_quotable ? "Quotable" : "Not quotable"), sub: (product) => (product.is_active ? undefined : "Inactive"), width: "14%" },
 ];
+
+/** #282: "1 unit = 1,000 pcs" (the ERP pack; never "carton", which is only the shipping carton). */
+const unitText = (product: Product) => {
+  const pieces = product.pieces_per_unit ?? product.carton_qty;
+  return pieces ? `1 unit = ${pieces.toLocaleString("en-AE")} ${product.unit}` : undefined;
+};
 
 /** SKU, custom printing, and the website state only when it needs attention (hidden). */
 const productNotes = (product: Product) => [product.sku, product.custom_printing && "custom printing", !product.cms_published && "hidden on website"].filter(Boolean).join(" · ");
 const deliveryText = (product: Product) => (product.default_lead_days_min !== null ? `${product.default_lead_days_min}–${product.default_lead_days_max} days` : "—");
 const stockText = (stock: Availability | undefined) => (stock ? `${formatCount(String(stock.available))} ${stock.unit}` : "—");
 
+type RowError = ImportResult["errors"][number];
+
+/** The bad rows of a check or of a refused save (422 price_list_rows carries them as `errors`). */
+function RowErrors({ errors }: { errors: RowError[] }) {
+  return (
+    <div className="animate-enter space-y-1 rounded-3xl border border-neutral-200 p-5 text-sm">
+      <p className="font-semibold">Nothing saved: {errors.length} {errors.length === 1 ? "row" : "rows"} to fix</p>
+      {errors.map((error) => (
+        <p key={`${error.row}-${error.field}`} className="text-neutral-600">
+          Row {error.row} · {error.field}: {error.error}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 /**
- * §5 / §10 the price list as Excel, like the product workbook: download it, change prices, upload it. Every row is
- * checked first; any error saves nothing and the rows to fix are listed. Uploading is for those who edit prices.
+ * #210 / #212 (16 Dec): what the file would change, before anything is saved: each tier with its old and new price
+ * (a big move marked), the open quotes that would expire, and the extra confirm a big move needs.
+ */
+function PriceListPreview({ preview, confirmed, onConfirm }: { preview: ImportResult; confirmed: boolean; onConfirm: (value: boolean) => void }) {
+  const money = (value: string | null) => (value === null ? "—" : formatMoney(value));
+  return (
+    <div className="animate-enter space-y-4 rounded-3xl border border-neutral-200 p-5 text-sm">
+      <p className="font-semibold">Check: {preview.tiers.length} price {preview.tiers.length === 1 ? "tier" : "tiers"} in the file. Nothing is saved yet.</p>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px] text-sm">
+          <thead>
+            <tr className="text-left text-xs text-neutral-500">
+              <th className="py-1.5 pr-3 font-medium">Item</th>
+              <th className="py-1.5 pr-3 font-medium">Quantity</th>
+              <th className="py-1.5 pr-3 text-right font-medium">List price</th>
+              <th className="py-1.5 pr-3 text-right font-medium">Minimum</th>
+              <th className="py-1.5 text-right font-medium">Move</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-dashed divide-neutral-200">
+            {preview.tiers.map((tier) => (
+              <tr key={`${tier.row}-${tier.sku}-${tier.min_qty}`} className={tier.big ? "font-semibold" : ""}>
+                <td className="py-1.5 pr-3">{tier.sku}</td>
+                <td className="py-1.5 pr-3 tabular-nums">
+                  {formatCount(tier.min_qty)} – {tier.max_qty ? formatCount(tier.max_qty) : "and up"}
+                </td>
+                <td className="py-1.5 pr-3 text-right tabular-nums">
+                  {money(tier.old_price)} → {money(tier.new_price)}
+                </td>
+                <td className="py-1.5 pr-3 text-right tabular-nums">
+                  {money(tier.old_min_price)} → {money(tier.new_min_price)}
+                </td>
+                <td className="py-1.5 text-right tabular-nums">{tier.move_pct === null ? "new" : `${Number(tier.move_pct) > 0 ? "+" : ""}${tier.move_pct}%`}{tier.big ? " · big" : ""}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {preview.expiring_quotes.length > 0 && (
+        <div className="space-y-1">
+          <p className="font-medium">These open quotations would expire (a negotiated one keeps its own end date):</p>
+          {preview.expiring_quotes.map((quote) => (
+            <p key={quote.version_id} className="text-neutral-600">
+              {quote.deal_number} v{quote.version_no}: {quote.changed_lines.join(", ")} · price {quote.direction}
+              {quote.negotiated ? " · negotiated: keeps its end date" : ""}
+            </p>
+          ))}
+        </div>
+      )}
+      {preview.needs_confirm && (
+        <label className="flex items-start gap-2 font-medium">
+          <input type="checkbox" className="mt-1 accent-black" checked={confirmed} onChange={(event) => onConfirm(event.target.checked)} />
+          <span>Some prices move more than {preview.big_change_pct ?? "30"}% (in bold). I checked them: save them as they are.</span>
+        </label>
+      )}
+    </div>
+  );
+}
+
+/**
+ * §5 / §10 the price list as Excel, like the product workbook: download it, change prices, upload it. The upload
+ * is checked first and shown (#210 / #212); Apply saves it. Any bad row saves nothing and the rows to fix are listed.
+ * Uploading is for those who edit prices.
  */
 function PriceListPanel({ canImport, onClose }: { canImport: boolean; onClose: () => void }) {
   const fileInput = useRef<HTMLInputElement>(null);
-  const [result, setResult] = useState<ImportResult | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<ImportResult | null>(null);
+  const [saved, setSaved] = useState<ImportResult | null>(null);
+  const [problem, setProblem] = useState<ApiError | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
 
-  const upload = async (file: File | undefined) => {
+  const check = async (picked: File | undefined) => {
     if (fileInput.current) fileInput.current.value = "";
-    if (!file) return;
+    if (!picked) return;
     setIsBusy(true);
-    setResult(null);
-    setResult((await importPriceList(file)) ?? null);
+    setFile(picked);
+    setPreview(null);
+    setSaved(null);
+    setProblem(null);
+    setConfirmed(false);
+    const answer = await previewPriceList(picked);
+    if (answer instanceof ApiError) setProblem(answer);
+    else setPreview(answer);
     setIsBusy(false);
   };
+
+  const apply = async () => {
+    if (!file || !preview) return;
+    setIsBusy(true);
+    const answer = await applyPriceList(file, preview.needs_confirm && confirmed);
+    setIsBusy(false);
+    if (answer instanceof ApiError) return setProblem(answer);
+    setSaved(answer);
+    setPreview(null);
+    setFile(null);
+  };
+
+  const refusedRows = (problem?.details.errors as RowError[] | undefined) ?? [];
+  const canApply = preview !== null && preview.errors.length === 0 && preview.tiers.length > 0 && (!preview.needs_confirm || confirmed);
 
   return (
     <section className="animate-enter panel space-y-5 p-5 md:p-6">
@@ -73,27 +183,26 @@ function PriceListPanel({ canImport, onClose }: { canImport: boolean; onClose: (
         </Button>
         {canImport && (
           <>
-            <input ref={fileInput} type="file" accept=".xlsx" hidden onChange={(event) => void upload(event.target.files?.[0])} />
-            <Button disabled={isBusy} onClick={() => fileInput.current?.click()}>
-              <FileUp className="size-4" /> {isBusy ? "Checking…" : "2. Upload price list"}
+            <input ref={fileInput} type="file" accept=".xlsx" hidden onChange={(event) => void check(event.target.files?.[0])} />
+            <Button variant={preview ? "secondary" : "primary"} disabled={isBusy} onClick={() => fileInput.current?.click()}>
+              <FileUp className="size-4" /> {isBusy && !preview ? "Checking…" : "2. Upload and check"}
             </Button>
+            {preview && (
+              <Button disabled={isBusy || !canApply} onClick={() => void apply()}>
+                {isBusy ? "Saving…" : "3. Apply"}
+              </Button>
+            )}
           </>
         )}
       </div>
 
-      {result &&
-        (result.errors.length ? (
-          <div className="animate-enter space-y-1 rounded-3xl border border-neutral-200 p-5 text-sm">
-            <p className="font-semibold">Nothing saved: {result.errors.length} rows to fix</p>
-            {result.errors.map((error) => (
-              <p key={`${error.row}-${error.field}`} className="text-neutral-600">
-                Row {error.row} · {error.field}: {error.error}
-              </p>
-            ))}
-          </div>
-        ) : (
-          <div className="animate-enter rounded-3xl bg-black p-5 text-sm text-white">Saved: {result.saved} rows.</div>
-        ))}
+      {preview && (preview.errors.length ? <RowErrors errors={preview.errors} /> : <PriceListPreview preview={preview} confirmed={confirmed} onConfirm={setConfirmed} />)}
+      {problem && (
+        <div role="alert" className="animate-enter space-y-2">
+          {refusedRows.length > 0 ? <RowErrors errors={refusedRows} /> : <p className="rounded-3xl border border-black p-5 text-sm font-medium">{problem.message}</p>}
+        </div>
+      )}
+      {saved && <div className="animate-enter rounded-3xl bg-black p-5 text-sm text-white">Saved: {saved.saved} rows.</div>}
     </section>
   );
 }
@@ -117,6 +226,8 @@ export function ProductsScreen() {
   const canEditPrices = can(role, "EDIT_PRICES");
   const canUseWorkbook = can(role, "USE_WORKBOOK");
   const closeTool = () => setTool(null);
+  // #317 / #205 (16 Dec): one product at a time (manager / MD)
+  const [isAdding, setIsAdding] = useState(false);
   // WP-D12 / #112: the ERP items (manager, admin, MD) and their costs (manager, MD) beside the catalogue.
   const [view, setView] = useState<"PRODUCTS" | "ERP_ITEMS" | "ERP_COSTS">("PRODUCTS");
   const views = [
@@ -140,8 +251,18 @@ export function ProductsScreen() {
         <div className="flex flex-wrap gap-2">
           <ProductToolsMenu canUseWorkbook={canUseWorkbook} onOpen={setTool} />
           <ExportButtons entity="products" />
+          {can(role, "EDIT_PRODUCTS") && !isAdding && (
+            <Button onClick={() => setIsAdding(true)}>
+              <Plus className="size-4" /> Add product
+            </Button>
+          )}
         </div>
       </PageHeader>
+      {isAdding && (
+        <div className="mb-4">
+          <AddProductForm categories={categories} onClose={() => setIsAdding(false)} />
+        </div>
+      )}
 
       {views.length > 1 && (
         <div className="mb-4 flex">
@@ -181,6 +302,7 @@ export function ProductsScreen() {
           {tool && (
             <div className="mb-4">
               {tool === "erp" && <ErpImport onClose={closeTool} />}
+              {tool === "imports" && <ImportHistory onClose={closeTool} />}
               {tool === "workbook" && <ProductWorkbook onClose={closeTool} />}
               {tool === "priceList" && <PriceListPanel canImport={canEditPrices} onClose={closeTool} />}
               {tool === "history" && (

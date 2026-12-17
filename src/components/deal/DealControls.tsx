@@ -87,13 +87,15 @@ export function DealControlsCard({ deal, now }: { deal: DealDetail; now: number 
           const isMine = takenOver.includes(channel);
           return (
             <ControlRow key={channel} label={CHANNEL_LABEL[channel]} state={isMine ? "A person answers" : "The AI answers"}>
-              <button
-                type="button"
-                onClick={() => void (isMine ? releaseChannels(deal, [channel]) : takeOverChannels(deal, [channel]))}
-                className={`${SMALL_BUTTON} ${isMine ? "bg-black text-white hover:bg-neutral-800" : "bg-black/5 hover:bg-black/10"}`}
-              >
-                {isMine ? "Hand back" : "Take over"}
-              </button>
+              {/* #215 (16 Dec): two separate buttons, never one that switches meaning */}
+              <span className="flex gap-1.5">
+                <button type="button" disabled={isMine} onClick={() => void takeOverChannels(deal, [channel])} className={`${SMALL_BUTTON} bg-black/5 hover:bg-black/10 disabled:opacity-40`}>
+                  Take over chat
+                </button>
+                <button type="button" disabled={!isMine} onClick={() => void releaseChannels(deal, [channel])} className={`${SMALL_BUTTON} bg-black text-white hover:bg-neutral-800 disabled:opacity-40`}>
+                  Give back to AI
+                </button>
+              </span>
             </ControlRow>
           );
         })}

@@ -51,13 +51,22 @@ export function ErpItems() {
   const { data: items, error } = useErpItems(filter, can(role, "SEE_ERP_ITEMS"));
   const canSwitch = can(role, "SET_FOR_SALE");
 
-  const columns: Column<ErpItem>[] = [
-    { label: "Item", cell: (item) => item.description, sub: (item) => [item.sku, item.part_no, item.brand].filter(Boolean).join(" · ") },
-    { label: "Packing", cell: (item) => item.packing ?? "—", width: "14%" },
-    { label: "Stock", cell: stockText, width: "14%" },
-    { label: "Website", cell: websiteText, width: "20%" },
-    { label: "For sale", cell: (item) => (canSwitch ? <ForSaleSwitch item={item} /> : item.for_sale ? "Yes" : "No"), sub: saleSource, width: "16%" },
+  // #287 (16 Dec): the ERP's own columns, named and filled exactly as the file has them (PartNo, Item Description,
+  // Brand, Unit, Quantity, Category); items imported before then have none, so the CRM's own columns show instead
+  const fileHeaders = [...new Set((items ?? []).flatMap((item) => Object.keys(item.excel ?? {})))];
+  const crmColumns: Column<ErpItem>[] = [
+    { label: "Website", cell: websiteText, width: "18%" },
+    { label: "For sale", cell: (item) => (canSwitch ? <ForSaleSwitch item={item} /> : item.for_sale ? "Yes" : "No"), sub: saleSource, width: "14%" },
   ];
+  const columns: Column<ErpItem>[] = fileHeaders.length
+    ? [...fileHeaders.map((header): Column<ErpItem> => ({ label: header, cell: (item) => item.excel?.[header] || "—", sub: header === fileHeaders[0] ? (item) => item.sku : undefined })), ...crmColumns]
+    : [
+        { label: "Item", cell: (item) => item.description, sub: (item) => [item.sku, item.part_no, item.brand].filter(Boolean).join(" · ") },
+        { label: "Packing", cell: (item) => item.packing ?? "—", width: "14%" },
+        { label: "Category", cell: (item) => item.category ?? "—", width: "12%" },
+        { label: "Stock", cell: stockText, width: "14%" },
+        ...crmColumns,
+      ];
 
   return (
     <div className="space-y-4">
@@ -71,7 +80,7 @@ export function ErpItems() {
           rows={items}
           columns={columns}
           rowKey={(item) => item.sku}
-          minWidth={860}
+          minWidth={fileHeaders.length ? 1100 : 960}
           emptyText="No ERP items here"
           mobileCard={(item) => (
             <div className="flex items-start gap-3">

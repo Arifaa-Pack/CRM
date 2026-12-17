@@ -1,10 +1,11 @@
 "use client";
 
 /** §20.7 catalogue and price list, §20.8 stock. Price changes are manager steps and every change is logged (§3). */
-import { api, unwrap, type Schemas } from "./client";
+import { showToast } from "@/components/Toaster";
+import { ApiError, api, unwrap, type Schemas } from "./client";
 import { runAction } from "./crm";
 import { saveFile } from "./records";
-import { useApi } from "./use-api";
+import { revalidate, useApi } from "./use-api";
 
 export type Product = Schemas["ProductRow"];
 export type ProductEdit = Schemas["ProductEditIn"];
@@ -24,6 +25,8 @@ const productPath = (id: string) => ({ params: { path: { product_id: id } } });
 const tierPath = (id: string) => ({ params: { path: { tier_id: id } } });
 
 export type ErpImportResult = Schemas["ErpImportOut"];
+/** #288 (16 Dec): one ERP import, product workbook upload or price-list upload. */
+export type ImportRun = Schemas["ImportRunOut"];
 export type WebsiteVariant = Schemas["VariantOut"];
 export interface ProductFilters {
   category?: string;
@@ -61,8 +64,9 @@ export function setWebsiteLink(product: Product, cmsProductId: string | null) {
 }
 
 /**
- * D61: the ERP stock list (CSV or .xlsx: Category, Item Description, Brand, Unit, OpnStk, In, Out, ClosStk). With
- * `dryRun` nothing is saved: the answer shows what would change. Prices are never touched.
+ * D61: the ERP stock list (CSV or .xlsx with PartNo, Item Description, Brand, Unit, Quantity, Category, and CostPrice
+ * for the manager and the MD). With `dryRun` nothing is saved: the answer shows what would change. Prices are never
+ * touched. The file's name goes along for the import history (#288).
  */
 export function importErp(file: File, dryRun: boolean) {
   const isCsv = file.name.toLowerCase().endsWith(".csv");
@@ -70,14 +74,14 @@ export function importErp(file: File, dryRun: boolean) {
     async () =>
       unwrap(
         await api.POST("/v1/catalogue/erp-import", {
-          params: { query: { dry_run: dryRun } },
+          params: { query: { dry_run: dryRun, file_name: file.name } },
           body: file as never,
           bodySerializer: (body: unknown) => body as BodyInit,
           headers: { "Content-Type": isCsv ? "text/csv" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
         }),
       ),
     dryRun ? "ERP list checked: nothing saved yet" : "ERP list saved",
-    dryRun ? [] : ["products", "stock"],
+    dryRun ? [] : ["products", "stock", "imports"],
   );
 }
 /** CRM-14: the current and scheduled tiers; with history, the superseded ones too. */
@@ -92,38 +96,76 @@ export const useProductHistory = (productId: string | null) =>
 /** Only while "Price changes" is open (false skips the call). */
 export const usePriceListHistory = (isOpen: boolean) => useApi(isOpen ? "products:price-list-history" : null, async () => unwrap(await api.GET("/v1/price-list/history", { params: { query: { limit: 100 } } })));
 export const useStock = () => useApi("stock", async () => unwrap(await api.GET("/v1/stock")));
+/** #288 (16 Dec): every ERP import and product workbook / price-list upload, newest first (false skips the call). */
+export const useImportHistory = (isOpen: boolean) => useApi(isOpen ? "imports" : null, async () => unwrap(await api.GET("/v1/catalogue/imports", { params: { query: { limit: 100 } } })));
+
+/** #317 / #205 (16 Dec): a new product, one at a time, with the product workbook's columns. */
+export type NewProduct = Schemas["ProductCreateIn"];
+
+/**
+ * Manager / MD with the two-step sign-in. Its website text goes to the CMS as a draft. The refusal comes back for the
+ * form: 409 product_exists (the code exists: edit that product), 422 product_invalid with `errors` (field, error).
+ */
+export async function addProduct(product: NewProduct): Promise<ApiError | null> {
+  try {
+    unwrap(await api.POST("/v1/products", { body: product }));
+  } catch (error) {
+    return error instanceof ApiError ? error : new ApiError(0, "Can't reach the server");
+  }
+  showToast(`${product.name} added: its website text waits as a draft in the CMS`);
+  revalidate("products");
+  return null;
+}
 
 /** D22: only the CRM-owned fields (MOQ, carton, unit, delivery days, quotable / active); the CMS owns the rest. */
 export function editProduct(product: Product, edit: ProductEdit) {
   return runAction(async () => unwrap(await api.PATCH("/v1/products/{product_id}", { ...productPath(product.id), body: edit })), `${product.name} saved`, ["products"]);
 }
 
-export function addPriceTier(product: Product, tier: PriceTierInput) {
-  return runAction(async () => unwrap(await api.POST("/v1/products/{product_id}/price-tiers", { ...productPath(product.id), body: tier })), "Price tier added", [`products:${product.id}`, "products:price-list-history", "products:unpriced"]);
+/** #212: a tier that overlaps another answers 422 tier_overlap with that tier's id (`onError` gets it to mark it). */
+export function addPriceTier(product: Product, tier: PriceTierInput, onError?: (error: ApiError) => void) {
+  return runAction(async () => unwrap(await api.POST("/v1/products/{product_id}/price-tiers", { ...productPath(product.id), body: tier })), "Price tier added", [`products:${product.id}`, "products:price-list-history", "products:unpriced"], onError);
 }
 
-export function editPriceTier(tier: PriceTier, patch: PriceTierPatch) {
-  return runAction(async () => unwrap(await api.PATCH("/v1/price-tiers/{tier_id}", { ...tierPath(tier.id), body: patch })), "Price tier saved", [`products:${tier.product_id}`, "products:price-list-history", "products:unpriced"]);
+export function editPriceTier(tier: PriceTier, patch: PriceTierPatch, onError?: (error: ApiError) => void) {
+  return runAction(async () => unwrap(await api.PATCH("/v1/price-tiers/{tier_id}", { ...tierPath(tier.id), body: patch })), "Price tier saved", [`products:${tier.product_id}`, "products:price-list-history", "products:unpriced"], onError);
 }
 
 export function removePriceTier(tier: PriceTier) {
   return runAction(async () => unwrap(await api.DELETE("/v1/price-tiers/{tier_id}", tierPath(tier.id))), "Price tier removed", [`products:${tier.product_id}`, "products:price-list-history", "products:unpriced"]);
 }
 
-/** §10: the .xlsx itself is the body. Every row is checked first; any error saves nothing and lists the rows. */
-export async function importPriceList(file: File): Promise<ImportResult | undefined> {
-  return runAction(
-    async () =>
-      unwrap(
-        await api.POST("/v1/price-list/import", {
-          body: file as never,
-          bodySerializer: (body: unknown) => body as BodyInit,
-          headers: { "Content-Type": file.type || "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
-        }),
-      ) as ImportResult,
-    "Price list checked",
-    ["products"],
-  );
+/** §10: the .xlsx itself is the body (its name goes along for the import history, #288). The answer, or the refusal. */
+async function sendPriceList(file: File, query: { dry_run?: boolean; confirm?: boolean }): Promise<ImportResult | ApiError> {
+  try {
+    return unwrap(
+      await api.POST("/v1/price-list/import", {
+        params: { query: { ...query, file_name: file.name } },
+        body: file as never,
+        bodySerializer: (body: unknown) => body as BodyInit,
+        headers: { "Content-Type": file.type || "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
+      }),
+    ) as ImportResult;
+  } catch (error) {
+    return error instanceof ApiError ? error : new ApiError(0, "Can't reach the server");
+  }
+}
+
+/**
+ * #210 / #212 (16 Dec), step 1: nothing is saved. Every tier with its old and new price and the move in %, the bad
+ * rows, the open quotes that would expire (a negotiated one keeps its own end date), and `needs_confirm` when a
+ * price moves more than the setting `pricing.big_change_pct` (30 %).
+ */
+export const previewPriceList = (file: File) => sendPriceList(file, { dry_run: true });
+
+/** Step 2: the same file, with `confirm` when the preview needed it. Bad rows answer 422 price_list_rows. */
+export async function applyPriceList(file: File, confirm: boolean): Promise<ImportResult | ApiError> {
+  const answer = await sendPriceList(file, confirm ? { confirm: true } : {});
+  if (!(answer instanceof ApiError)) {
+    showToast(`Price list saved: ${answer.saved} rows`);
+    revalidate("products", "imports");
+  }
+  return answer;
 }
 
 export function exportPriceList() {
@@ -164,7 +206,7 @@ export function previewWorkbook(file: File) {
 
 /** The same file as the preview. All or nothing; 409 = the catalogue changed since the preview. */
 export function applyWorkbook(file: File, token: string) {
-  return runAction(async () => unwrap(await api.POST("/v1/catalogue/workbook/apply", { ...fileBody(file), params: { query: { token } } })), "Catalogue saved", ["products", "stock"]);
+  return runAction(async () => unwrap(await api.POST("/v1/catalogue/workbook/apply", { ...fileBody(file), params: { query: { token, file_name: file.name } } })), "Catalogue saved", ["products", "stock", "imports"]);
 }
 
 export function setStock(item: Pick<StockItem, "product_id" | "material_code" | "unit">, quantity: string) {

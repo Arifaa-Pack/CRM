@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { type DealDetail, type TimelineEvent, useTimeline } from "@/lib/api/crm";
 import { channelLabel, humanize } from "@/lib/format";
@@ -88,6 +89,12 @@ export function ActivityChat({ deal }: { deal: DealDetail }) {
                 ) : (
                   <p className="mx-auto w-fit max-w-[90%] rounded-2xl bg-white/70 px-3 py-1.5 text-center text-[11px] text-neutral-600">
                     <span className="font-semibold text-black">{senderOf(event)}</span> {event.summary.charAt(0).toLowerCase() + event.summary.slice(1)} · {timeOf(event.at)}
+                    {/* #182: "Probably Fatima ...": the saved buyer it points to, one click away */}
+                    {event.ref_type === "contact" && event.ref_id && (
+                      <Link href={`/contacts?contact=${event.ref_id}`} className="ml-1 font-semibold text-black underline underline-offset-2">
+                        Open the saved buyer
+                      </Link>
+                    )}
                   </p>
                 )}
               </div>

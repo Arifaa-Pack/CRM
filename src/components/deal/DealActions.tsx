@@ -135,7 +135,7 @@ function SpecialPriceForm({ deal, onClose }: { deal: DealDetail; onClose: () => 
 
 /** Move forward, mark lost (with a reason from the list), or reopen a lost deal (manager / MD). */
 export function StageActions({ deal }: { deal: DealDetail }) {
-  const { role } = useSession();
+  const { role, user } = useSession();
   const [mode, setMode] = useState<"IDLE" | "LOST" | "REOPEN" | "WON" | "OFFER" | "MOVE">("IDLE");
   const [lostReason, setLostReason] = useState<LostReason | "">("");
   const [text, setText] = useState("");
@@ -197,6 +197,8 @@ export function StageActions({ deal }: { deal: DealDetail }) {
   const needsForm = nextStage === "WON";
   const canMove = nextStage && (!needsForm || can(role, "CONFIRM_PAYMENT"));
   const canTakeOver = can(role, "TAKE_OVER_DEALS");
+  // #168: the deal goes back by the person who took it over, or by the MD
+  const canHandBack = Boolean(deal.taken_over_by) && (role === "md" || deal.taken_over_by === user?.id);
 
   return (
     <div className="flex flex-wrap gap-2">
@@ -213,10 +215,16 @@ export function StageActions({ deal }: { deal: DealDetail }) {
           Move to {stageLabel(nextStage)}
         </Button>
       )}
+      {/* #215 (16 Dec): two separate buttons, never one that switches meaning (MD and manager, #168) */}
       {canTakeOver && (
-        <Button variant="secondary" onClick={() => void setTakeover(deal, !deal.taken_over_by)}>
-          {deal.taken_over_by ? "Hand back deal" : "Take over deal"}
-        </Button>
+        <>
+          <Button variant="secondary" disabled={Boolean(deal.taken_over_by)} title={deal.taken_over_by ? "Already taken over" : undefined} onClick={() => void setTakeover(deal, true)}>
+            Take over
+          </Button>
+          <Button variant="secondary" disabled={!canHandBack} title={!deal.taken_over_by ? "Not taken over" : !canHandBack ? "The person who took it over, or the MD, hands it back" : undefined} onClick={() => void setTakeover(deal, false)}>
+            Hand back
+          </Button>
+        </>
       )}
       {can(role, "SET_SPECIAL_PRICE") && (
         <Button variant="secondary" onClick={() => setMode("OFFER")}>
@@ -346,10 +354,15 @@ export function AiCard({ deal, now }: { deal: DealDetail; now: number | null }) 
         </div>
         {canToggle && (
           <div className="flex shrink-0 flex-col items-end gap-1.5">
-            <button onClick={() => void setAiEnabled(deal, !deal.ai_enabled)} className="press rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-neutral-200">
-              {/* Every channel at once; one channel at a time is in the Controls panel. */}
-              {deal.ai_enabled ? "Take over all channels" : "Hand back all channels"}
-            </button>
+            {/* Every channel at once; one channel at a time is in the Controls panel. #215: two separate buttons. */}
+            <div className="flex gap-1.5">
+              <button disabled={!deal.ai_enabled} onClick={() => void setAiEnabled(deal, false)} className="press rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-neutral-200 disabled:opacity-40">
+                Take over all chats
+              </button>
+              <button disabled={deal.ai_enabled} onClick={() => void setAiEnabled(deal, true)} className="press rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-neutral-200 disabled:opacity-40">
+                Give all back to AI
+              </button>
+            </div>
             {/* AiToggleIn.reason: pause for an exception (something unusual) rather than to take over the chat. */}
             {deal.ai_enabled && (
               <button onClick={() => void setAiEnabled(deal, false, "exception")} className="press rounded-full px-3 py-1 text-[11px] text-neutral-400 hover:bg-white/10 hover:text-white">

@@ -1,8 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { type Company, type CompanyInput, type Contact, type ContactEdit, createCompany, editCompany, editContact } from "@/lib/api/records";
-import { countryName, languageName } from "@/lib/format";
+import { type Company, type CompanyInput, type ContactDetail, type ContactEdit, claimDetails, createCompany, editCompany, saveContact } from "@/lib/api/records";
+import { countryName, formatDateTime, languageName } from "@/lib/format";
+import { useStaffNames } from "@/hooks/useStaffNames";
+import { showToast } from "@/components/Toaster";
+import { Button } from "@/components/ui";
 import { can } from "@/config/roles";
 import { useSession } from "@/store/session";
 import { DeleteRecord } from "@/components/DeleteRecord";
@@ -13,7 +16,10 @@ const CHANNELS = [
   { value: "whatsapp", label: "WhatsApp" },
   { value: "email", label: "Email" },
   { value: "phone", label: "Phone" },
+  { value: "telegram", label: "Telegram" },
 ];
+
+const DETAIL_LABEL: Record<string, string> = { phone: "Phone", email: "Email", telegram_chat_id: "Telegram", telegram: "Telegram" };
 
 type CustomerType = NonNullable<CompanyInput["customer_type"]>;
 /** The backend accepts only these customer types (openapi-crm.json, 18 Nov). */
@@ -40,34 +46,66 @@ const optionsFor = (codes: string[], current: string, label: (code: string) => s
 const timeZoneLabel = (zone: string) => (zone.includes("/") ? `${zone.split("/")[1].replace(/_/g, " ")} (${zone})` : zone);
 
 /**
- * Name, designation, preferred channel, language, time zone. Phone and email change through the deal. The company
- * isn't edited here (team decision), and company_id is left out of the save so the contact keeps its company.
+ * Name, designation, preferred channel, language, time zone, and (#216, 16 Dec) the buyer's phone, email and Telegram
+ * id. A detail another buyer holds is refused with the reason; "These details now belong to this buyer" (a note is
+ * required) moves it here and keeps it on the old buyer as expired history. The company isn't edited here (team
+ * decision), and company_id is left out of the save so the contact keeps its company.
  */
-export function ContactEditor({ contact, onClose }: { contact: Contact; onClose: () => void }) {
+export function ContactEditor({ contact, onClose }: { contact: ContactDetail; onClose: () => void }) {
   const { role } = useSession();
+  const { nameOf } = useStaffNames();
+  const canEditDetails = can(role, "EDIT_BUYER_DETAILS");
+  const before = { phone: contact.phone_e164 ?? contact.whatsapp_e164 ?? "", email: contact.email ?? "", telegram: contact.telegram_chat_id ?? "" };
   const [form, setForm] = useState({
     full_name: contact.full_name ?? "",
     designation: contact.designation ?? "",
     preferred_channel: contact.preferred_channel ?? "",
     language: contact.language,
     timezone: contact.timezone,
+    ...before,
+    note: "",
   });
   const update = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
+  /** The reason the API gave when another buyer holds a typed detail (409), with the note for the move. */
+  const [conflict, setConflict] = useState<string | null>(null);
+  const [claimNote, setClaimNote] = useState("");
 
-  const save = () => {
+  // The details that changed: a new value, or null to clear one. Unchanged ones are left out of the save.
+  const changedDetails = () => {
+    const changed: Pick<ContactEdit, "phone" | "email" | "telegram_chat_id"> = {};
+    if (!canEditDetails) return changed;
+    if (form.phone.trim() !== before.phone) changed.phone = optional(form.phone);
+    if (form.email.trim() !== before.email) changed.email = optional(form.email);
+    if (form.telegram.trim() !== before.telegram) changed.telegram_chat_id = optional(form.telegram);
+    return changed;
+  };
+
+  const save = async () => {
     const edit: ContactEdit = {
       full_name: optional(form.full_name),
       designation: optional(form.designation),
       preferred_channel: (form.preferred_channel || null) as ContactEdit["preferred_channel"],
       language: optional(form.language),
       timezone: optional(form.timezone),
+      ...changedDetails(),
+      note: optional(form.note),
     };
-    void editContact(contact.id, edit).then((result) => result && onClose());
+    const problem = await saveContact(contact.id, edit);
+    if (!problem) return onClose();
+    if (problem.status === 409) setConflict(problem.message);
+    else showToast(problem.message);
+  };
+
+  const claim = async () => {
+    // only the typed values move (an emptied field is a plain save, not a move)
+    const typed = Object.fromEntries(Object.entries(changedDetails()).filter(([, value]) => value)) as Pick<ContactEdit, "phone" | "email" | "telegram_chat_id">;
+    const result = await claimDetails(contact.id, { ...typed, note: claimNote.trim() });
+    if (result) onClose();
   };
 
   return (
     <div className="space-y-2">
-      <FormCard title={contact.full_name ?? "Contact"} submitLabel="Save" onSubmit={save} onCancel={onClose}>
+      <FormCard title={contact.full_name ?? "Contact"} submitLabel="Save" onSubmit={() => void save()} onCancel={onClose}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <TextInput label="Name" value={form.full_name} onChange={(event) => update({ full_name: event.target.value })} maxLength={200} />
           <TextInput label="Designation" value={form.designation} onChange={(event) => update({ designation: event.target.value })} maxLength={200} />
@@ -75,12 +113,49 @@ export function ContactEditor({ contact, onClose }: { contact: Contact; onClose:
           <Select label="Language" value={form.language ?? ""} onChange={(event) => update({ language: event.target.value })} options={optionsFor(LANGUAGES, form.language ?? "", languageName)} />
           <Select label="Time zone" value={form.timezone ?? ""} onChange={(event) => update({ timezone: event.target.value })} options={optionsFor(TIME_ZONES, form.timezone ?? "", timeZoneLabel)} />
         </div>
-        {/* Phone and email are the buyer's identity on the deal, so they aren't edited here: say where they are. */}
-        <p className="text-sm text-neutral-600">
-          {[contact.phone_e164 ?? contact.whatsapp_e164, contact.email].filter(Boolean).join(" · ") || "No phone or email yet"}
-          <span className="text-neutral-500"> · phone and email are changed on the deal page</span>
-        </p>
+        {canEditDetails ? (
+          <>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <TextInput label="Phone" value={form.phone} onChange={(event) => update({ phone: event.target.value })} placeholder="+971 50 123 4567" maxLength={32} />
+              <TextInput label="Email" type="email" value={form.email} onChange={(event) => update({ email: event.target.value })} maxLength={320} />
+              <TextInput label="Telegram id" value={form.telegram} onChange={(event) => update({ telegram: event.target.value })} maxLength={64} />
+            </div>
+            {Object.keys(changedDetails()).length > 0 && (
+              <TextInput label="Why it changes (kept with the old value)" value={form.note} onChange={(event) => update({ note: event.target.value })} maxLength={500} />
+            )}
+          </>
+        ) : (
+          <p className="text-sm text-neutral-600">{[before.phone, before.email].filter(Boolean).join(" · ") || "No phone or email yet"}</p>
+        )}
       </FormCard>
+      {conflict && (
+        <div className="animate-enter panel space-y-3 p-4" role="alert">
+          <p className="text-sm">{conflict}</p>
+          <TextInput label="Note (required: why these details are this buyer's now)" value={claimNote} onChange={(event) => setClaimNote(event.target.value)} maxLength={500} />
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => void claim()} disabled={claimNote.trim().length < 3}>
+              These details now belong to this buyer
+            </Button>
+            <Button variant="secondary" onClick={() => setConflict(null)}>
+              Keep them where they are
+            </Button>
+          </div>
+        </div>
+      )}
+      {/* #216: what this buyer had before (expired, with the note), newest first */}
+      {contact.expired_details.length > 0 && (
+        <div className="panel p-4">
+          <p className="text-sm font-medium">Earlier details (expired)</p>
+          <ul className="mt-2 space-y-1.5 text-sm text-neutral-600">
+            {contact.expired_details.map((detail, index) => (
+              <li key={`${detail.kind}-${detail.at}-${index}`}>
+                <span className="font-medium text-black">{DETAIL_LABEL[detail.kind] ?? detail.kind}</span> {detail.value ?? "(removed)"} · {detail.note} ·{" "}
+                {detail.by_user_id ? nameOf(detail.by_user_id) : "the system"}, {formatDateTime(detail.at)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {/* 4 Dec (§1.4): manager / MD, soft; a contact with open deals is refused (409 has_deals). */}
       {can(role, "DELETE_RECORDS") && <DeleteRecord kind="contact" id={contact.id} label="Contact" warning="A contact with open deals can't be deleted: close or delete those deals first." onDeleted={onClose} />}
     </div>

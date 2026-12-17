@@ -1,16 +1,17 @@
 "use client";
 
-import { Boxes, ChevronDown, FileDown, FileSpreadsheet, History } from "lucide-react";
+import { Boxes, ChevronDown, FileDown, FileSpreadsheet, History, ListChecks } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { useDismiss } from "@/hooks/useDismiss";
 import { Button } from "@/components/ui";
 
-export type ProductTool = "workbook" | "priceList" | "erp" | "history";
+export type ProductTool = "workbook" | "priceList" | "erp" | "imports" | "history";
 
 const TOOLS: { id: ProductTool; label: string; hint: string; icon: typeof History; needsWorkbook: boolean }[] = [
   { id: "workbook", label: "Product workbook", hint: "Main way: products, prices and website in one Excel", icon: FileSpreadsheet, needsWorkbook: true },
   { id: "priceList", label: "Price list", hint: "Prices only, as Excel", icon: FileDown, needsWorkbook: false },
   { id: "erp", label: "ERP import", hint: "Stock list from the ERP", icon: Boxes, needsWorkbook: true },
+  { id: "imports", label: "Import history", hint: "Every import and upload: when, who, the file", icon: ListChecks, needsWorkbook: true },
   { id: "history", label: "Price changes", hint: "Who changed which price, and when", icon: History, needsWorkbook: false },
 ];
 

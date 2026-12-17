@@ -157,8 +157,9 @@ function Dashboards({ today }: { today: number }) {
         </div>
       </PageHeader>
       {sales.error && !sales.data ? <ErrorState message={sales.error.message} /> : sales.data ? <SalesSection board={sales.data} /> : <LoadingState />}
-      {manager.data && <ManagerSection board={manager.data} />}
-      {md.data && <MdSection board={md.data} />}
+      {/* #257 (16 Dec): a refused board says why (e.g. 422 unknown_parameter names the parameter), never stays blank */}
+      {manager.error && !manager.data ? <ErrorState message={manager.error.message} /> : manager.data && <ManagerSection board={manager.data} />}
+      {md.error && !md.data ? <ErrorState message={md.error.message} /> : md.data && <MdSection board={md.data} />}
     </div>
   );
 }

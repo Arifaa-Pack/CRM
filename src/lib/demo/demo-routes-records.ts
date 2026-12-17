@@ -31,6 +31,32 @@ function csv(name: string, rows: Body[]) {
   return new Response(text, { headers: { "Content-Type": "text/csv", "Content-Disposition": `attachment; filename="${name}.csv"` } });
 }
 
+// ---------- #216 / #217 / #297: a buyer's phone, email and Telegram id, corrected by staff ----------
+type Contact = Schemas["ContactRow"];
+type DetailKind = "phone" | "email" | "telegram_chat_id";
+const DETAIL_KINDS: DetailKind[] = ["phone", "email", "telegram_chat_id"];
+const DETAIL_NAME: Record<DetailKind, string> = { phone: "phone", email: "email", telegram_chat_id: "Telegram id" };
+/** What each sample contact had before (expired, with the note), newest first. */
+const expiredOf = new Map<string, Schemas["ExpiredDetailOut"][]>();
+
+const detailOf = (contact: Contact, kind: DetailKind) => (kind === "phone" ? (contact.phone_e164 ?? contact.whatsapp_e164) : kind === "email" ? contact.email : contact.telegram_chat_id) ?? null;
+function setDetail(contact: Contact, kind: DetailKind, value: string | null) {
+  if (kind === "phone") Object.assign(contact, { phone_e164: value, whatsapp_e164: value });
+  else if (kind === "email") contact.email = value;
+  else contact.telegram_chat_id = value;
+  // the deal page shows the same buyer
+  const deal = getState().deals.find((item) => item.contact.id === contact.id);
+  if (deal) Object.assign(deal.contact, kind === "phone" ? { phone_e164: value, whatsapp_e164: value } : { [kind]: value });
+}
+const holderOf = (kind: DetailKind, value: string, except: string) => getRecords().contacts.find((contact) => contact.id !== except && detailOf(contact, kind) === value);
+function expire(contact: Contact, kind: DetailKind, note: string, newContactId: string | null) {
+  const value = detailOf(contact, kind);
+  if (!value) return;
+  const entry = { kind, value, note, new_contact_id: newContactId, by_user_id: currentUser()?.id ?? null, at: nowIso() };
+  expiredOf.set(contact.id, [entry, ...(expiredOf.get(contact.id) ?? [])]);
+}
+const withHistory = (contact: Contact) => ({ ...contact, expired_details: expiredOf.get(contact.id) ?? [] });
+
 const tierRows = () => {
   const { tiers, products } = getRecords();
   return tiers.map((tier) => ({ sku: products.find((product) => product.id === tier.product_id)?.sku, min_qty: tier.min_qty, max_qty: tier.max_qty, list_price: tier.list_price, min_price: tier.min_price, currency: tier.currency }));
@@ -63,17 +89,53 @@ export const RECORD_ROUTES: [string, RegExp, Handler][] = [
   }],
   ["GET", /^\/v1\/contacts\/([^/]+)$/, ([id]) => {
     const contact = getRecords().contacts.find((item) => item.id === id);
-    return contact ? json(contact) : problem(404, "Contact not found");
+    return contact ? json(withHistory(contact)) : problem(404, "Contact not found");
   }],
   ["PATCH", /^\/v1\/contacts\/([^/]+)$/, ([id], body) => {
     const contact = getRecords().contacts.find((item) => item.id === id);
     if (!contact) return problem(404, "Contact not found");
-    Object.assign(contact, Object.fromEntries(Object.entries(body).filter(([, value]) => value !== undefined)));
+    if (currentUser()?.role === "admin") return problem(403, "Admin / IT accounts can view contacts but not change them");
+    const details = DETAIL_KINDS.filter((kind) => body[kind] !== undefined && (body[kind] ?? null) !== detailOf(contact, kind));
+    for (const kind of details) {
+      const value = body[kind] as string | null;
+      if (value && holderOf(kind, value, id))
+        return problem(409, `This ${DETAIL_NAME[kind]} already belongs to another buyer in the CRM. If it really is this buyer's now, use 'these details now belong to a new buyer' with a short note.`);
+    }
+    for (const kind of details) {
+      expire(contact, kind, String(body.note ?? "corrected by staff"), null);
+      setDetail(contact, kind, (body[kind] as string | null) ?? null);
+    }
+    // the other fields as sent (the details and their note were handled above)
+    Object.assign(contact, Object.fromEntries(Object.entries(body).filter(([key, value]) => value !== undefined && ![...DETAIL_KINDS, "note"].includes(key))));
     const deal = getState().deals.find((item) => item.contact.id === id);
     if (deal) Object.assign(deal.contact, { full_name: contact.full_name, preferred_channel: contact.preferred_channel, language: contact.language, timezone: contact.timezone, company_id: contact.company_id });
-    return json(contact);
+    return json(withHistory(contact));
+  }],
+  // #216 / #297: "these details now belong to this buyer": taken off the buyer who had them (kept there as expired)
+  ["POST", /^\/v1\/contacts\/([^/]+)\/claim-details$/, ([id], body) => {
+    const contact = getRecords().contacts.find((item) => item.id === id);
+    if (!contact) return problem(404, "Contact not found");
+    const note = String(body.note ?? "").trim();
+    if (note.length < 3 || note.length > 500) return problem(422, "Add a short note (3 to 500 characters): why these details are this buyer's now");
+    const moving = DETAIL_KINDS.filter((kind) => typeof body[kind] === "string" && body[kind]);
+    if (!moving.length) return problem(422, "Give at least one phone, email or Telegram id");
+    for (const kind of moving) {
+      const value = String(body[kind]);
+      const holder = holderOf(kind, value, id);
+      if (holder) {
+        expire(holder, kind, note, id);
+        setDetail(holder, kind, null);
+      }
+      expire(contact, kind, note, null);
+      setDetail(contact, kind, value);
+    }
+    return json(withHistory(contact));
   }],
   ["GET", /^\/v1\/companies$/, (_, __, query) => page(getRecords().companies.filter((company) => matches(query.get("q"), company.name)))],
+  ["GET", /^\/v1\/companies\/([^/]+)$/, ([id]) => {
+    const company = getRecords().companies.find((item) => item.id === id);
+    return company ? json(company) : problem(404, "Company not found");
+  }],
   ["POST", /^\/v1\/companies$/, (_, body) => {
     const company = { id: newId(), name: String(body.name), country_code: null, city: null, customer_type: null, vat_trn: null, website: null, notes: null, ...body, created_at: nowIso() } as Schemas["CompanyRow"];
     getRecords().companies.unshift(company);
@@ -151,7 +213,8 @@ export const RECORD_ROUTES: [string, RegExp, Handler][] = [
   }],
   ["GET", /^\/v1\/price-list\/history$/, () => json(getRecords().changes.filter((change) => ["price_tier", "price_list", "catalogue"].includes(change.entity_type)))],
   ["GET", /^\/v1\/price-list\/export$/, () => csv("price-list", tierRows())],
-  ["POST", /^\/v1\/price-list\/import$/, () => json({ saved: 0, errors: [{ row: 0, field: "file", error: "Sample data can't read Excel files. This works once the backend is connected." }] })],
+  ["POST", /^\/v1\/price-list\/import$/, (_, __, query) =>
+    json({ saved: 0, dry_run: query.get("dry_run") === "true", needs_confirm: false, big_change_pct: "30", tiers: [], expiring_quotes: [], errors: [{ row: 0, field: "file", error: "Sample data can't read Excel files. This works once the backend is connected." }] })],
 
   // ---------- Stock (§20.8) ----------
   ["GET", /^\/v1\/stock$/, () => json(getRecords().stock)],

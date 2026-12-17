@@ -20,6 +20,16 @@ import { RequestCard } from "@/components/requests/RequestCard";
 import { StageProgress } from "@/components/StageProgress";
 import { Avatar, DealFlag, DetailList, ErrorState, LoadingState, Section, StageTag, StatCard, enterDelay } from "@/components/ui";
 
+/** 2.14 (17 Dec): "14:05, Asia/Riyadh": the buyer's own clock, which follow-ups and messages keep to. */
+function localTimeOf(zone: string, now: number | null): string {
+  if (now === null) return zone;
+  try {
+    return `${new Date(now).toLocaleTimeString("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit" })}, ${zone}`;
+  } catch {
+    return zone; // a zone this browser doesn't know
+  }
+}
+
 /** Requirement fields as people say them, for the "Missing:" line; any other code is humanized. */
 const MISSING_FIELD_LABEL: Record<string, string> = {
   product_id: "Product",
@@ -156,9 +166,13 @@ export function DealDetail({ id }: { id: string }) {
                 ["Contact via", contact.preferred_channel && channelLabel(contact.preferred_channel)],
                 ["Language", contact.language && languageName(contact.language)],
                 // 17 Dec (step 14): from the phone's country or the delivery country; follow-ups keep to it.
-                ["Time zone", contact.timezone],
+                ["Buyer's local time", contact.timezone && localTimeOf(contact.timezone, now)],
               ]}
             />
+            {/* #216 / #297: a wrong or changed phone, email or Telegram id is corrected on the contact */}
+            <Link href={`/contacts?contact=${contact.id}`} className="mt-4 inline-block text-sm font-medium underline underline-offset-4">
+              Correct the phone, email or Telegram
+            </Link>
           </Section>
         </div>
         <div className="space-y-4 md:space-y-5">

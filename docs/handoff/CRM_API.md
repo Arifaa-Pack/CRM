@@ -12,7 +12,7 @@ Companion files in this folder:
 
 ---
 
-> **16 Dec decisions (branch `Debug_Logs`, being built, owner of the screens: Nishath):** the buyer-first pipeline, no
+> **16 Dec decisions (built 16-17 Dec on branch `Debug_Logs`, owner of the screens: Nishath):** the buyer-first pipeline, no
 > PAYMENT stage (a payment is recorded at WON), the "Quotation in progress" badge, ✓✓ for a contact the buyer
 > confirmed, staff corrections of a buyer's details, separate take-over buttons, create / edit / delete on almost every
 > field, the import history, the kill switch, rights and sign-in changes: see `FRONTEND_CHANGES_16DEC.md` §2. Each item
@@ -33,6 +33,13 @@ the login cookie (section 3) and the business refusals (section 6); build those 
 
 Real API locally: `make up && kx migrate && kx api` (see `README.md`), base URL `http://localhost:8000`.
 Create the first user with `kx create-user --role admin --email you@example.com --name "You"`.
+
+Realistic data (#259): the authentic local stack (`live-test/RUN_FROM_SCRATCH.md` sections 1-4: the server's own
+image, project `kxlocal`, base URL `http://localhost:38000`) is filled in one command from the repo root,
+`powershell -ExecutionPolicy Bypass -File data\load_data.ps1 -Project kxlocal` (macOS / Linux:
+`pwsh data/load_data.ps1 -Project kxlocal`): the website content in the CMS, Arifa's ERP stock list (no costs, so
+the manager's cost view stays empty), made-up test prices (every for-sale item quotable), test channel accounts
+and message templates. Safe to run again; `data/README.md` says what each file is.
 
 ---
 
@@ -2323,7 +2330,10 @@ Remove the logo from quotes.
       "contact_id": "0195f0c2-7a3e-7c41-9b1d-2f4e6a8c0d12",
       "buyer_name": "<buyer_name>",
       "buyer_confirmed": false,
-      "buyer_identified": false
+      "buyer_identified": false,
+      "products": [
+        "<products>"
+      ]
     }
   ],
   "next_cursor": "<next_cursor>"
@@ -2398,6 +2408,9 @@ Remove the logo from quotes.
   "buyer_name": "<buyer_name>",
   "buyer_confirmed": false,
   "buyer_identified": false,
+  "products": [
+    "<products>"
+  ],
   "contact": {
     "id": "0195f0c2-7a3e-7c41-9b1d-2f4e6a8c0d12",
     "full_name": "<full_name>",
@@ -2547,6 +2560,9 @@ Remove the logo from quotes.
   "buyer_name": "<buyer_name>",
   "buyer_confirmed": false,
   "buyer_identified": false,
+  "products": [
+    "<products>"
+  ],
   "contact": {
     "id": "0195f0c2-7a3e-7c41-9b1d-2f4e6a8c0d12",
     "full_name": "<full_name>",
@@ -2635,7 +2651,9 @@ Remove the logo from quotes.
       "summary_en": "<summary_en>",
       "actor_type": "<actor_type>",
       "actor_id": "0195f0c2-7a3e-7c41-9b1d-2f4e6a8c0d12",
-      "at": "2026-12-15T09:00:00+04:00"
+      "at": "2026-12-15T09:00:00+04:00",
+      "ref_type": "<ref_type>",
+      "ref_id": "0195f0c2-7a3e-7c41-9b1d-2f4e6a8c0d12"
     }
   ],
   "next_cursor": "<next_cursor>"
@@ -2840,6 +2858,9 @@ Move the deal to another stage (rules in §5). A stage needs what it stands for,
   "buyer_name": "<buyer_name>",
   "buyer_confirmed": false,
   "buyer_identified": false,
+  "products": [
+    "<products>"
+  ],
   "contact": {
     "id": "0195f0c2-7a3e-7c41-9b1d-2f4e6a8c0d12",
     "full_name": "<full_name>",
@@ -2970,6 +2991,9 @@ Move the deal to another stage (rules in §5). A stage needs what it stands for,
   "buyer_name": "<buyer_name>",
   "buyer_confirmed": false,
   "buyer_identified": false,
+  "products": [
+    "<products>"
+  ],
   "contact": {
     "id": "0195f0c2-7a3e-7c41-9b1d-2f4e6a8c0d12",
     "full_name": "<full_name>",
@@ -3101,6 +3125,9 @@ Move the deal to another stage (rules in §5). A stage needs what it stands for,
   "buyer_name": "<buyer_name>",
   "buyer_confirmed": false,
   "buyer_identified": false,
+  "products": [
+    "<products>"
+  ],
   "contact": {
     "id": "0195f0c2-7a3e-7c41-9b1d-2f4e6a8c0d12",
     "full_name": "<full_name>",
@@ -3314,6 +3341,9 @@ D65 (#113): pausing the AI is a takeover of every buyer channel (never the websi
   "buyer_name": "<buyer_name>",
   "buyer_confirmed": false,
   "buyer_identified": false,
+  "products": [
+    "<products>"
+  ],
   "contact": {
     "id": "0195f0c2-7a3e-7c41-9b1d-2f4e6a8c0d12",
     "full_name": "<full_name>",
@@ -3426,6 +3456,9 @@ D65 (#113 rule 3): take one channel over or all (`channels` None). The AI is qui
   "buyer_name": "<buyer_name>",
   "buyer_confirmed": false,
   "buyer_identified": false,
+  "products": [
+    "<products>"
+  ],
   "contact": {
     "id": "0195f0c2-7a3e-7c41-9b1d-2f4e6a8c0d12",
     "full_name": "<full_name>",
@@ -3538,6 +3571,9 @@ D65 (#113 rule 6): the deal's salesperson, the manager or the MD resumes the AI 
   "buyer_name": "<buyer_name>",
   "buyer_confirmed": false,
   "buyer_identified": false,
+  "products": [
+    "<products>"
+  ],
   "contact": {
     "id": "0195f0c2-7a3e-7c41-9b1d-2f4e6a8c0d12",
     "full_name": "<full_name>",
@@ -3632,6 +3668,9 @@ D63 (#98): the salesperson, manager or MD stops the AI's follow-ups on this deal
   "buyer_name": "<buyer_name>",
   "buyer_confirmed": false,
   "buyer_identified": false,
+  "products": [
+    "<products>"
+  ],
   "contact": {
     "id": "0195f0c2-7a3e-7c41-9b1d-2f4e6a8c0d12",
     "full_name": "<full_name>",
@@ -3726,6 +3765,9 @@ D63: clears the pause and starts a new day 2/5/10/17/24 sequence from now for th
   "buyer_name": "<buyer_name>",
   "buyer_confirmed": false,
   "buyer_identified": false,
+  "products": [
+    "<products>"
+  ],
   "contact": {
     "id": "0195f0c2-7a3e-7c41-9b1d-2f4e6a8c0d12",
     "full_name": "<full_name>",
@@ -3836,6 +3878,9 @@ D64 (#100): "keep refreshing this quote". Off (default): one re-quote on expiry 
   "buyer_name": "<buyer_name>",
   "buyer_confirmed": false,
   "buyer_identified": false,
+  "products": [
+    "<products>"
+  ],
   "contact": {
     "id": "0195f0c2-7a3e-7c41-9b1d-2f4e6a8c0d12",
     "full_name": "<full_name>",
@@ -4091,6 +4136,9 @@ D64 (#100): "keep refreshing this quote". Off (default): one re-quote on expiry 
   "buyer_name": "<buyer_name>",
   "buyer_confirmed": false,
   "buyer_identified": false,
+  "products": [
+    "<products>"
+  ],
   "contact": {
     "id": "0195f0c2-7a3e-7c41-9b1d-2f4e6a8c0d12",
     "full_name": "<full_name>",
@@ -4185,6 +4233,9 @@ D64 (#100): "keep refreshing this quote". Off (default): one re-quote on expiry 
   "buyer_name": "<buyer_name>",
   "buyer_confirmed": false,
   "buyer_identified": false,
+  "products": [
+    "<products>"
+  ],
   "contact": {
     "id": "0195f0c2-7a3e-7c41-9b1d-2f4e6a8c0d12",
     "full_name": "<full_name>",
@@ -4479,6 +4530,9 @@ D64 (#100): "keep refreshing this quote". Off (default): one re-quote on expiry 
   "buyer_name": "<buyer_name>",
   "buyer_confirmed": false,
   "buyer_identified": false,
+  "products": [
+    "<products>"
+  ],
   "contact": {
     "id": "0195f0c2-7a3e-7c41-9b1d-2f4e6a8c0d12",
     "full_name": "<full_name>",
@@ -4589,6 +4643,9 @@ D64 (#100): "keep refreshing this quote". Off (default): one re-quote on expiry 
   "buyer_name": "<buyer_name>",
   "buyer_confirmed": false,
   "buyer_identified": false,
+  "products": [
+    "<products>"
+  ],
   "contact": {
     "id": "0195f0c2-7a3e-7c41-9b1d-2f4e6a8c0d12",
     "full_name": "<full_name>",
@@ -4873,6 +4930,9 @@ D64 (#100): "keep refreshing this quote". Off (default): one re-quote on expiry 
   "buyer_name": "<buyer_name>",
   "buyer_confirmed": false,
   "buyer_identified": false,
+  "products": [
+    "<products>"
+  ],
   "contact": {
     "id": "0195f0c2-7a3e-7c41-9b1d-2f4e6a8c0d12",
     "full_name": "<full_name>",
@@ -4967,6 +5027,9 @@ D64 (#100): "keep refreshing this quote". Off (default): one re-quote on expiry 
   "buyer_name": "<buyer_name>",
   "buyer_confirmed": false,
   "buyer_identified": false,
+  "products": [
+    "<products>"
+  ],
   "contact": {
     "id": "0195f0c2-7a3e-7c41-9b1d-2f4e6a8c0d12",
     "full_name": "<full_name>",
@@ -5061,6 +5124,9 @@ End an MD or manager takeover: the salesperson can edit and approve again (§3).
   "buyer_name": "<buyer_name>",
   "buyer_confirmed": false,
   "buyer_identified": false,
+  "products": [
+    "<products>"
+  ],
   "contact": {
     "id": "0195f0c2-7a3e-7c41-9b1d-2f4e6a8c0d12",
     "full_name": "<full_name>",
@@ -8834,6 +8900,7 @@ CRM-15: the buyer's company named on the deal page and the contact (SRS §20 ite
 | `buyer_name` | string or null | no |  |
 | `buyer_confirmed` | boolean | no | default `false` |
 | `buyer_identified` | boolean | no | default `false` |
+| `products` | list of string | no |  |
 | `contact` | `ContactOut` | yes |  |
 | `requirements` | list of `RequirementOut` | yes |  |
 | `missing_fields` | list of string | yes |  |
@@ -8875,6 +8942,7 @@ One of: `NEW`, `QUALIFIED`, `QUOTATION`, `NEGOTIATION`, `READY_TO_CLOSE`, `WON`,
 | `buyer_name` | string or null | no |  |
 | `buyer_confirmed` | boolean | no | default `false` |
 | `buyer_identified` | boolean | no | default `false` |
+| `products` | list of string | no |  |
 
 ### `DecisionIn`
 
@@ -10094,6 +10162,8 @@ A message template as the admin writes it (§20.11).
 | `actor_type` | string | yes |  |
 | `actor_id` | string or null | yes |  |
 | `at` | string (date-time) | yes |  |
+| `ref_type` | string or null | no |  |
+| `ref_id` | string or null | no |  |
 
 ### `TokenOut`
 

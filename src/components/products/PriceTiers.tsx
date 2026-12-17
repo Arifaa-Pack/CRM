@@ -3,6 +3,7 @@
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { type PriceTier, type Product, addPriceTier, editPriceTier, removePriceTier, usePriceTiers } from "@/lib/api/catalogue";
+import type { ApiError } from "@/lib/api/client";
 import { formatCount, formatDate, formatMoney } from "@/lib/format";
 import { DatePicker, INPUT } from "@/components/forms";
 import { Button } from "@/components/ui";
@@ -52,6 +53,8 @@ export function PriceTiers({ product, canEdit }: { product: Product; canEdit: bo
   const { data: tiers } = usePriceTiers(product.id, showOld);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<TierDraft>(EMPTY_DRAFT);
+  // #212: the tier a save overlapped (422 tier_overlap names it), marked until the next save
+  const [overlapId, setOverlapId] = useState<string | null>(null);
 
   const startEdit = (id: string, next: TierDraft) => {
     setEditingId(id);
@@ -62,7 +65,11 @@ export function PriceTiers({ product, canEdit }: { product: Product; canEdit: bo
   const save = async () => {
     const values = { min_qty: draft.minQty, max_qty: draft.maxQty || null, list_price: draft.listPrice, min_price: draft.minPrice || null };
     const tier = tiers?.find((item) => item.id === editingId);
-    const result = tier ? await editPriceTier(tier, values) : await addPriceTier(product, { ...values, valid_from: draft.validFrom ? new Date(`${draft.validFrom}T00:00:00`).toISOString() : null });
+    setOverlapId(null);
+    const markOverlap = (error: ApiError) => setOverlapId(error.reason === "tier_overlap" && error.details.tier_id ? String(error.details.tier_id) : null);
+    const result = tier
+      ? await editPriceTier(tier, values, markOverlap)
+      : await addPriceTier(product, { ...values, valid_from: draft.validFrom ? new Date(`${draft.validFrom}T00:00:00`).toISOString() : null }, markOverlap);
     if (result) stopEdit();
   };
 
@@ -100,8 +107,11 @@ export function PriceTiers({ product, canEdit }: { product: Product; canEdit: bo
                 {editActions}
               </tr>
             ) : (
-              <tr key={tier.id} className={`group ${tier.status === "superseded" ? "text-neutral-400" : ""}`}>
-                <td className="px-2 py-2.5 tabular-nums">{formatCount(tier.min_qty)}</td>
+              <tr key={tier.id} className={`group ${tier.status === "superseded" ? "text-neutral-400" : ""} ${tier.id === overlapId ? "bg-black/[0.06] outline-2 outline-black" : ""}`}>
+                <td className="px-2 py-2.5 tabular-nums">
+                  {formatCount(tier.min_qty)}
+                  {tier.id === overlapId && <span className="block text-xs font-semibold">Overlaps the tier you saved</span>}
+                </td>
                 <td className="px-2 py-2.5 tabular-nums">{tier.max_qty ? formatCount(tier.max_qty) : "and up"}</td>
                 <td className="px-2 py-2.5 font-medium tabular-nums">{formatMoney(tier.list_price, tier.currency)}</td>
                 <td className="px-2 py-2.5 tabular-nums">{tier.min_price ? formatMoney(tier.min_price, tier.currency) : "—"}</td>

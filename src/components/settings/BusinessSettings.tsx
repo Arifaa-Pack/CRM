@@ -21,6 +21,7 @@ const KNOWN: Record<string, { label: string; unit?: string }> = {
   quote_validity_days: { label: "Quote valid for", unit: "days" },
   business_hours: { label: "Business hours" },
   opt_out_keywords: { label: "Opt-out words" },
+  "quote.extra_terms": { label: "Extra terms on every quotation" },
   "features.scraping": { label: "Price scraper" },
   "features.news_digest": { label: "News digest" },
   "features.voice_calls": { label: "AI voice calls" },
@@ -31,6 +32,17 @@ const nameOf = (key: string) => KNOWN[key]?.label ?? humanize(key.replace(FLAG_P
 type Value = Setting["value"];
 const isList = (value: Value): value is (string | number)[] => Array.isArray(value);
 const isGroup = (value: Value): value is Record<string, string | number> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** #219 (16 Dec): `quote.extra_terms`, an English and an Arabic text printed last on every quotation (no amounts). */
+function TermsInput({ value, disabled, onChange }: { value: Record<string, string>; disabled: boolean; onChange: (value: Record<string, string>) => void }) {
+  const box = "glass min-h-20 w-full rounded-3xl px-4 py-2.5 text-sm shadow-sm outline-none focus:border-black disabled:opacity-60";
+  return (
+    <div className="grid w-full grid-cols-1 gap-2">
+      <textarea aria-label="Extra terms in English" placeholder="English (printed last; no amounts)" value={value.en ?? ""} disabled={disabled} maxLength={2000} onChange={(event) => onChange({ ...value, en: event.target.value })} className={box} />
+      <textarea aria-label="Extra terms in Arabic" placeholder="العربية" dir="rtl" value={value.ar ?? ""} disabled={disabled} maxLength={2000} onChange={(event) => onChange({ ...value, ar: event.target.value })} className={box} />
+    </div>
+  );
+}
 
 function SettingRow({ setting, canEdit }: { setting: Setting; canEdit: boolean }) {
   const [draft, setDraft] = useState<Value>(setting.value);
@@ -45,7 +57,9 @@ function SettingRow({ setting, canEdit }: { setting: Setting; canEdit: boolean }
     void (setting.key.startsWith(FLAG_PREFIX) && typeof value === "boolean" ? setFeatureFlag(setting.key.slice(FLAG_PREFIX.length), value) : saveSetting(setting.key, value));
 
   const control =
-    typeof setting.value === "boolean" ? (
+    setting.key === "quote.extra_terms" ? (
+      <TermsInput value={(isGroup(draft) ? draft : {}) as Record<string, string>} disabled={isDisabled} onChange={setDraft} />
+    ) : typeof setting.value === "boolean" ? (
       <Toggle checked={setting.value} label={label} disabled={isDisabled} onChange={save} />
     ) : isList(draft) ? (
       <PillList values={draft} unit={unit} isNumber={typeof (setting.value as unknown[])[0] === "number"} label={label} disabled={isDisabled} onChange={setDraft} />
@@ -81,8 +95,8 @@ function SettingRow({ setting, canEdit }: { setting: Setting; canEdit: boolean }
 }
 
 /**
- * §20.11 the feature switches, each with its real state (GET /v1/feature-flags). The description comes from the
- * matching "features.<key>" setting when the backend has one.
+ * §20.11 the feature switches, each with its real state (GET /v1/feature-flags). #264 (16 Dec): each says its own
+ * purpose and its default (the matching "features.<key>" setting's description for an older backend).
  */
 function FeatureSwitches({ canEdit, settings }: { canEdit: boolean; settings: Setting[] }) {
   const { data: flags, error } = useFeatureFlags();
@@ -96,13 +110,14 @@ function FeatureSwitches({ canEdit, settings }: { canEdit: boolean; settings: Se
         {flags.map((flag) => {
           const key = `${FLAG_PREFIX}${flag.key}`;
           const label = nameOf(key);
-          const description = settings.find((setting) => setting.key === key)?.description;
+          const description = flag.purpose || settings.find((setting) => setting.key === key)?.description;
           return (
             <li key={flag.key} className="flex items-center gap-4 py-5" title={`Changed ${formatDateTime(flag.updated_at)}`}>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">{label}</p>
                 {/* The switch says On or Off itself. */}
                 {description && <p className="text-xs text-neutral-500">{description.replace(/\s*\(v2\)/i, " (coming later)")}</p>}
+                {typeof flag.default === "boolean" && <p className="text-[11px] text-neutral-400">Default: {flag.default ? "on" : "off"}{flag.enabled !== flag.default ? " · changed" : ""}</p>}
               </div>
               <Toggle checked={flag.enabled} label={label} disabled={!canEdit} onChange={(enabled) => void setFeatureFlag(flag.key, enabled)} />
             </li>

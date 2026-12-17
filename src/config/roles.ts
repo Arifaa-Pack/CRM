@@ -55,10 +55,13 @@ export type Permission =
   | "SEE_UNPRICED"
   | "DELETE_RECORDS"
   | "DELETE_USERS"
-  | "SEE_DELETED";
+  | "SEE_DELETED"
+  | "EDIT_BUYER_DETAILS";
 
 const PERMISSIONS: Record<Permission, Role[]> = {
   SEE_ALL_DEALS: ["manager", "md", "admin"],
+  // #216 / #217 / #297 (16 Dec): a buyer's phone, email or Telegram id, corrected by staff (Admin / IT: 403)
+  EDIT_BUYER_DETAILS: ["sales", "manager", "md"],
   LIST_STAFF: ["manager", "md", "admin"],
   REASSIGN_DEALS: ["manager", "md"],
   APPROVE_QUOTES: ["sales", "manager", "md"],
@@ -66,7 +69,7 @@ const PERMISSIONS: Record<Permission, Role[]> = {
   // POST /v1/deals/{id}/ai (D65): pausing the AI takes over every buyer channel. "The salesperson, manager or MD" (and admin).
   TOGGLE_AI: ["sales", "manager", "md", "admin"],
   REOPEN_DEALS: ["manager", "md"],
-  TAKE_OVER_DEALS: ["md"],
+  TAKE_OVER_DEALS: ["manager", "md"], // #168 (16 Dec): the manager too; hand back: the one who took it, or the MD
   // Payment and WON are human, MFA steps (§15): not for admin.
   CONFIRM_PAYMENT: ["sales", "manager", "md"],
   // PATCH /v1/deals/orders/{id} "Who: sales, manager, md": the deal's salesperson updates their own orders (the
@@ -85,7 +88,7 @@ const PERMISSIONS: Record<Permission, Role[]> = {
   DECIDE_MATERIAL_PRICES: ["manager", "md"],
   // CRM_API.md "Who: admin, md" for add, edit, reset-mfa and unlock (/v1/users).
   MANAGE_USERS: ["admin", "manager", "md"], // 4 Dec: the manager manages users (not the admin's or MD's account)
-  EDIT_CHANNELS: ["admin"],
+  EDIT_CHANNELS: ["admin", "manager", "md"], // #168 (16 Dec): the manager too (with the two-step sign-in)
   SET_KILL_SWITCH: ["admin", "manager", "md"], // #168 / #278 (16 Dec): the manager too
   // 18 Nov (§12, §5.1–5.3).
   SET_SPECIAL_PRICE: ["manager", "md"],

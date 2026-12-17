@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { hasMfaSession } from "@/lib/api/client";
-import { type DeletedItem, type DeletedKind, KIND_LABEL, restoreDeleted, useDeletedHistory, useDeletedItems } from "@/lib/api/deleted";
+import { type DeletedItem, type DeletedKind, KIND_LABEL, restoreDeleted, useDeletedDetail, useDeletedItems } from "@/lib/api/deleted";
 import { formatDateTime, humanize } from "@/lib/format";
 import { type Column, DataTable } from "@/components/DataTable";
 import { Button, ErrorState, LoadingState, SegmentedControl } from "@/components/ui";
@@ -13,34 +13,92 @@ const kindLabel = (kind: string) => KIND_LABEL[kind as DeletedKind] ?? humanize(
 /** The person, or how a system job deleted it. */
 const deletedBy = (item: DeletedItem) => item.deleted_by_name ?? humanize(item.how ?? "system");
 
-/** Every delete and restore of the opened item (the audit trail). */
-function ItemHistory({ item, onClose }: { item: DeletedItem; onClose: () => void }) {
-  const { data: entries } = useDeletedHistory(item);
+/** A stored value as text: dates and numbers as they are, an object or a list as compact JSON. */
+const shown = (value: unknown) => (value === null || value === undefined || value === "" ? "—" : typeof value === "object" ? JSON.stringify(value) : String(value));
+/** "stage: QUALIFIED → LOST" for each field an entry changed. */
+const changesOf = (before: Record<string, unknown> | null | undefined, after: Record<string, unknown> | null | undefined) =>
+  [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])].filter((key) => key !== "reason").map((key) => `${humanize(key)}: ${shown(before?.[key])} → ${shown(after?.[key])}`);
+
+/** #317 (16 Dec): the opened record in full (every field), who deleted it, when and why, and its whole history. */
+function ItemDetails({ item, onClose }: { item: DeletedItem; onClose: () => void }) {
+  const { data: detail, error } = useDeletedDetail(item);
   return (
-    <div className="animate-enter space-y-3 rounded-3xl border border-neutral-200 bg-white/60 p-5">
+    <div className="animate-enter space-y-4 rounded-3xl border border-neutral-200 bg-white/60 p-5">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-sm font-semibold">History · {item.label}</p>
+        <div>
+          <p className="text-sm font-semibold">
+            {kindLabel(item.kind)} · {item.label}
+          </p>
+          <p className="text-xs text-neutral-500">
+            Deleted by {deletedBy(item)}, {formatDateTime(item.deleted_at)}
+            {item.reason && ` · “${item.reason}”`}
+          </p>
+        </div>
         <button type="button" onClick={onClose} className="press rounded-full px-3 py-1 text-xs text-neutral-500 hover:bg-black/5 hover:text-black">
           Close
         </button>
       </div>
-      {!entries ? (
+      {error && !detail ? (
+        <p className="text-sm">{error.message}</p>
+      ) : !detail ? (
         <div className="h-12 animate-pulse rounded-2xl bg-neutral-100" />
       ) : (
-        <ul className="divide-y divide-dashed divide-neutral-200 text-sm">
-          {entries.map((entry) => (
-            <li key={`${entry.action}-${entry.at}`} className="flex flex-wrap justify-between gap-2 py-2">
-              <span>
-                <span className="font-medium">{humanize(entry.action)}</span> by {entry.actor}
-                {typeof entry.after?.reason === "string" && <span className="text-neutral-500"> · “{entry.after.reason}”</span>}
-              </span>
-              <span className="text-xs text-neutral-500">{formatDateTime(entry.at)}</span>
-            </li>
-          ))}
-          {entries.length === 0 && <li className="py-2 text-neutral-500">No history recorded.</li>}
-        </ul>
+        <>
+          <details className="rounded-2xl bg-black/[0.03] px-4 py-3">
+            <summary className="cursor-pointer text-sm font-medium">The record ({Object.keys(detail.details).length} fields)</summary>
+            <dl className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1 text-xs sm:grid-cols-[12rem_1fr]">
+              {Object.entries(detail.details).map(([key, value]) => (
+                <div key={key} className="contents">
+                  <dt className="text-neutral-500">{humanize(key)}</dt>
+                  <dd className="break-words">{shown(value)}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+          <ol className="divide-y divide-dashed divide-neutral-200 text-sm">
+            {detail.history.map((entry, index) => (
+              <li key={`${entry.action}-${entry.at}-${index}`} className="space-y-0.5 py-2">
+                <p className="flex flex-wrap justify-between gap-2">
+                  <span>
+                    <span className="font-medium">{humanize(entry.action)}</span> by {entry.actor_name ?? entry.actor}
+                    {typeof entry.after?.reason === "string" && <span className="text-neutral-500"> · “{entry.after.reason}”</span>}
+                  </span>
+                  <span className="text-xs text-neutral-500">{formatDateTime(entry.at)}</span>
+                </p>
+                {changesOf(entry.before, entry.after).map((change) => (
+                  <p key={change} className="text-xs break-words text-neutral-500">
+                    {change}
+                  </p>
+                ))}
+              </li>
+            ))}
+            {detail.history.length === 0 && <li className="py-2 text-neutral-500">No history recorded.</li>}
+          </ol>
+          <div>
+            <RestoreButton item={item} />
+          </div>
+        </>
       )}
     </div>
+  );
+}
+
+/** Restore needs the two-step sign-in (MFA); the button says so instead of failing on click. */
+function RestoreButton({ item }: { item: DeletedItem }) {
+  const hasMfa = hasMfaSession();
+  return (
+    <Button
+      variant="secondary"
+      className="h-8 px-3 text-xs"
+      disabled={!hasMfa}
+      title={hasMfa ? undefined : "Needs the two-step sign-in"}
+      onClick={(event) => {
+        event.stopPropagation();
+        void restoreDeleted(item);
+      }}
+    >
+      Restore
+    </Button>
   );
 }
 
@@ -56,20 +114,7 @@ export function DeletedItems() {
   const keyOf = (item: DeletedItem) => `${item.kind}:${item.id}`;
   const openItem = items?.find((item) => keyOf(item) === openKey) ?? null;
 
-  const restoreButton = (item: DeletedItem) => (
-    <Button
-      variant="secondary"
-      className="h-8 px-3 text-xs"
-      disabled={!hasMfa}
-      title={hasMfa ? undefined : "Needs the authenticator app sign-in"}
-      onClick={(event) => {
-        event.stopPropagation();
-        void restoreDeleted(item);
-      }}
-    >
-      Restore
-    </Button>
-  );
+  const restoreButton = (item: DeletedItem) => <RestoreButton item={item} />;
   const columns: Column<DeletedItem>[] = [
     { label: "What", cell: (item) => item.label, sub: (item) => kindLabel(item.kind) },
     { label: "Deleted by", cell: deletedBy, width: "18%" },
@@ -83,8 +128,8 @@ export function DeletedItems() {
       <div className="scroll-thin -mx-1 flex overflow-x-auto px-1">
         <SegmentedControl options={FILTERS} value={kind} onChange={setKind} label="Type" />
       </div>
-      {!hasMfa && <p className="px-1 text-xs font-medium">Restoring needs the authenticator app sign-in.</p>}
-      {openItem && <ItemHistory item={openItem} onClose={() => setOpenKey(null)} />}
+      {!hasMfa && <p className="px-1 text-xs font-medium">Restoring needs the two-step sign-in (the authenticator app or the emailed code).</p>}
+      {openItem && <ItemDetails item={openItem} onClose={() => setOpenKey(null)} />}
       {error && !items ? (
         <ErrorState message={error.message} />
       ) : items ? (
@@ -109,7 +154,7 @@ export function DeletedItems() {
               <div className="flex shrink-0 flex-col items-end gap-1">
                 {restoreButton(item)}
                 <button type="button" onClick={() => setOpenKey(keyOf(item))} className="press rounded-full px-3 py-1 text-xs text-neutral-500 hover:bg-black/5 hover:text-black">
-                  History
+                  Details
                 </button>
               </div>
             </div>
