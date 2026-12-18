@@ -2,43 +2,47 @@ import { isClosedStage, nextStageOf } from "@/config/stages";
 import type { DealStage } from "@/lib/api/client";
 import type { BuyerCard, Deal } from "@/lib/api/crm";
 
-export type PipelineSort = "DEFAULT" | "DUE" | "UPDATED";
-
+/**
+ * The pipeline's filters (usability review, 18 Dec): each view has its own. Table: product (the backend applies it)
+ * and buyer; Board: deal, stage and buyer; By buyer: the last activity's date range. Search and owner apply everywhere.
+ */
 export interface PipelineFilters {
   search: string;
   ownerId: string;
-  sort: PipelineSort;
+  productId: string;
+  buyerId: string;
+  dealId: string;
+  stage: DealStage | "";
+  /** "YYYY-MM-DD", inclusive. */
+  from: string;
+  to: string;
 }
 
-export const EMPTY_FILTERS: PipelineFilters = { search: "", ownerId: "", sort: "DEFAULT" };
+export const EMPTY_FILTERS: PipelineFilters = { search: "", ownerId: "", productId: "", buyerId: "", dealId: "", stage: "", from: "", to: "" };
 
 export function hasActiveFilters(filters: PipelineFilters): boolean {
-  return Boolean(filters.search || filters.ownerId);
+  return Object.values(filters).some(Boolean);
 }
-
-const SORTERS: Record<PipelineSort, ((a: Deal, b: Deal) => number) | null> = {
-  DEFAULT: null,
-  // Deals without a next action go last.
-  DUE: (a, b) => (a.next_action_at ?? "~").localeCompare(b.next_action_at ?? "~"),
-  UPDATED: (a, b) => b.updated_at.localeCompare(a.updated_at),
-};
 
 export function applyFilters(deals: Deal[], filters: PipelineFilters, ownerName: (id: string | null) => string): Deal[] {
   const needle = filters.search.trim().toLowerCase();
-  const filtered = deals.filter(
+  return deals.filter(
     (deal) =>
       (!filters.ownerId || deal.owner_user_id === filters.ownerId) &&
+      (!filters.buyerId || deal.contact_id === filters.buyerId) &&
+      (!filters.dealId || deal.id === filters.dealId) &&
+      (!filters.stage || deal.stage === filters.stage) &&
       (!needle || `${deal.number} ${deal.buyer_name ?? ""} ${(deal.products ?? []).join(" ")} ${ownerName(deal.owner_user_id)}`.toLowerCase().includes(needle)),
   );
-  const sorter = SORTERS[filters.sort];
-  return sorter ? filtered.sort(sorter) : filtered;
 }
 
-/** #180: the buyer cards the search and owner filters leave: a card whose buyer matches the search keeps all their
- *  (owner-filtered) deals; otherwise only the deals that match it; a card with none left is hidden. */
+/** #180: the buyer cards the filters leave: a card whose buyer matches the search keeps all their (owner-filtered)
+ *  deals; otherwise only the deals that match it; a card with none left, or last active outside the dates, is hidden. */
 export function filterBuyerCards(cards: BuyerCard[], filters: PipelineFilters, ownerName: (id: string | null) => string): BuyerCard[] {
   const needle = filters.search.trim().toLowerCase();
   return cards.flatMap((card) => {
+    const day = new Date(card.last_activity_at).toLocaleDateString("en-CA"); // the local day, as YYYY-MM-DD
+    if ((filters.from && day < filters.from) || (filters.to && day > filters.to)) return [];
     const buyerMatches = !needle || [card.name, card.company?.name, card.phone, card.email].some((value) => value?.toLowerCase().includes(needle));
     const deals = applyFilters(card.deals, buyerMatches ? { ...filters, search: "" } : filters, ownerName);
     return deals.length ? [{ ...card, deals }] : [];

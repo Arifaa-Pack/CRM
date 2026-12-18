@@ -29,10 +29,6 @@ export function formatDateTime(iso: string): string {
 
 export const formatHour = (ms: number) => new Date(ms).toLocaleTimeString(LOCALE, { hour: "numeric" });
 
-export function formatToday(ms: number): string {
-  const date = new Date(ms);
-  return `${date.toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short" })} · ${date.toLocaleTimeString(LOCALE, { hour: "numeric", minute: "2-digit" })}`;
-}
 
 /** "in 2h", "3d ago", "now", relative to `now`. */
 export function formatRelative(iso: string, now: number): string {
@@ -44,6 +40,14 @@ export function formatRelative(iso: string, now: number): string {
   const hours = Math.round(distance / MS_PER_HOUR);
   const amount = minutes < 60 ? `${minutes}m` : hours < 24 ? `${hours}h` : `${Math.round(distance / MS_PER_DAY)}d`;
   return difference > 0 ? `in ${amount}` : `${amount} ago`;
+}
+
+/**
+ * A person's name as people write it: every word starts with a capital ("riss kumar" → "Riss Kumar"). Real data has
+ * names typed in lowercase (usability review, 18 Dec); the rest of each word is kept as typed ("McDonald" stays).
+ */
+export function personName(name: string): string {
+  return name.replace(/(^|[\s-])(\p{L})/gu, (_, before: string, letter: string) => before + letter.toUpperCase());
 }
 
 /** "pending_approval" → "Pending approval", for backend codes shown as text. */

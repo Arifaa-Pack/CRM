@@ -2,19 +2,16 @@
 
 import { Columns3, List, SlidersHorizontal, UsersRound, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { type PipelineFilters, type PipelineSort, hasActiveFilters } from "@/lib/pipeline-cards";
+import { STAGES } from "@/config/stages";
+import type { DealStage } from "@/lib/api/client";
+import { type PipelineFilters, hasActiveFilters } from "@/lib/pipeline-cards";
 import { SegmentedControl } from "@/components/ui";
+import { DatePicker } from "@/components/DatePicker";
 import { Dropdown } from "@/components/Dropdown";
 import { SearchBox } from "@/components/DataTable";
 
 /** #180: by buyer (the default), the stage board, or the table. */
 export type PipelineView = "BUYERS" | "BOARD" | "TABLE";
-
-const SORT_LABEL: Record<PipelineSort, string> = {
-  DEFAULT: "Sort: Default",
-  DUE: "Sort: Due soonest",
-  UPDATED: "Sort: Recently updated",
-};
 
 const VIEWS = [
   { id: "BUYERS", label: "By buyer", icon: UsersRound },
@@ -22,55 +19,56 @@ const VIEWS = [
   { id: "TABLE", label: "Table", icon: List },
 ] as const;
 
+/** Usability review (18 Dec): each view has only the filters the team asked for. */
+const VIEW_FILTERS: Record<PipelineView, (keyof PipelineFilters)[]> = {
+  TABLE: ["productId", "buyerId"],
+  BOARD: ["dealId", "stage", "buyerId"],
+  BUYERS: ["from", "to"],
+};
+
+/** The filters a view doesn't have, cleared when switching to it, so nothing hidden keeps filtering. */
+export const keepViewFilters = (filters: PipelineFilters, view: PipelineView): PipelineFilters =>
+  Object.fromEntries(Object.entries(filters).map(([key, value]) => [key, ["search", "ownerId", ...VIEW_FILTERS[view]].includes(key) ? value : ""])) as unknown as PipelineFilters;
+
 // Filter controls read like the search box's placeholder: semibold, slightly spaced, dark grey (usability review, 18 Dec).
 const CONTROL = "glass h-10 rounded-full text-sm font-semibold tracking-wide text-neutral-600 shadow-sm transition-[background-color,box-shadow,border-color] outline-none hover-white hover:shadow-md focus:border-black";
+const PICKER = `${CONTROL} min-w-0 flex-1 px-4 sm:flex-none`;
 
-/** Filters the backend applies (§20.3 / §7A.3): country, product, value range, and the team board's flags. */
-export interface ServerFilters {
-  country: string;
-  productId: string;
-  minValue: string;
-  maxValue: string;
-  unassigned: boolean;
-  escalated: boolean;
-  optedOut: boolean;
-}
-
-export const EMPTY_SERVER_FILTERS: ServerFilters = { country: "", productId: "", minValue: "", maxValue: "", unassigned: false, escalated: false, optedOut: false };
-export const hasServerFilters = (filters: ServerFilters) => Object.entries(filters).some(([, value]) => Boolean(value));
+type Option = { id: string; name: string };
 
 interface PipelineToolbarProps {
+  view: PipelineView;
   /** Whether the extra filters are shown (owned by the page, so it survives a reload). */
   areFiltersOpen: boolean;
   onToggleFilters: () => void;
   filters: PipelineFilters;
-  serverFilters: ServerFilters;
   /** Salespeople to filter by; empty hides the filter. */
-  owners: { id: string; name: string }[];
-  products: { id: string; name: string }[];
-  /** Unassigned and escalated are the team board's filters (manager, MD). */
-  canSeeTeamFlags: boolean;
+  owners: Option[];
+  products: Option[];
+  buyers: Option[];
+  deals: Option[];
   onFiltersChange: (filters: PipelineFilters) => void;
-  onServerFiltersChange: (filters: ServerFilters) => void;
   onClear: () => void;
 }
 
-function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
-  return (
-    <button type="button" aria-pressed={checked} onClick={() => onChange(!checked)} className={`press h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm transition-colors ${checked ? "bg-black text-white" : "glass text-neutral-600 hover-white"}`}>
-      {label}
-    </button>
-  );
-}
-
 /**
- * Search and owner stay in view; everything else (sort, country, product, value range, team flags) sits behind one
- * "Filters" button with a count, so the board starts right under the toolbar, also on a phone.
+ * Search and owner stay in view; the view's own filters sit behind one "Filters" button with a count, so the board
+ * starts right under the toolbar, also on a phone.
  */
-export function PipelineToolbar({ areFiltersOpen, onToggleFilters, filters, serverFilters, owners, products, canSeeTeamFlags, onFiltersChange, onServerFiltersChange, onClear }: PipelineToolbarProps) {
+export function PipelineToolbar({ view, areFiltersOpen, onToggleFilters, filters, owners, products, buyers, deals, onFiltersChange, onClear }: PipelineToolbarProps) {
   const update = (patch: Partial<PipelineFilters>) => onFiltersChange({ ...filters, ...patch });
-  const updateServer = (patch: Partial<ServerFilters>) => onServerFiltersChange({ ...serverFilters, ...patch });
-  const hiddenCount = Object.values(serverFilters).filter(Boolean).length + (filters.sort === "DEFAULT" ? 0 : 1);
+  const hiddenCount = VIEW_FILTERS[view].filter((key) => filters[key]).length;
+  const has = (key: keyof PipelineFilters) => VIEW_FILTERS[view].includes(key);
+  const picker = (key: "productId" | "buyerId" | "dealId", label: string, allLabel: string, options: Option[]) =>
+    has(key) && (
+      <Dropdown
+        label={label}
+        value={filters[key]}
+        options={[{ value: "", label: allLabel }, ...options.map((option) => ({ value: option.id, label: option.name }))]}
+        onChange={(next) => update({ [key]: next })}
+        className={`${PICKER} ${filters[key] ? "text-black" : ""}`}
+      />
+    );
 
   // The bar stays at the top while the cards scroll under it (usability review, 18 Dec). Only then does it get the
   // page's grey and a shadow, so the cards' text never shows through; at rest it has no background of its own.
@@ -87,7 +85,7 @@ export function PipelineToolbar({ areFiltersOpen, onToggleFilters, filters, serv
     <>
     <div ref={marker} aria-hidden className="h-px" />
     <div className={`animate-enter sticky top-0 z-20 -mx-1 mb-4 flex flex-wrap items-center gap-2 rounded-b-3xl px-1 py-2.5 transition-[background-color,box-shadow] duration-300 md:-mx-4 md:px-4 ${isStuck ? "bg-background/95 shadow-[0_12px_24px_-18px_rgb(0_0_0/0.35)] backdrop-blur-md" : ""}`}>
-      <SearchBox value={filters.search} onChange={(search) => update({ search })} placeholder="Search Deals" />
+      <SearchBox value={filters.search} onChange={(search) => update({ search })} placeholder="Search" />
 
       {owners.length > 0 && (
         <Dropdown
@@ -108,7 +106,7 @@ export function PipelineToolbar({ areFiltersOpen, onToggleFilters, filters, serv
         <SlidersHorizontal className="size-4" /> Filters{hiddenCount ? ` (${hiddenCount})` : ""}
       </button>
 
-      {(hasActiveFilters(filters) || hasServerFilters(serverFilters)) && (
+      {hasActiveFilters(filters) && (
         <button onClick={onClear} className="press flex h-10 items-center gap-1 rounded-full px-4 text-sm text-neutral-500 transition-colors hover-white hover:text-black">
           <X className="size-3.5" /> Clear
         </button>
@@ -116,34 +114,20 @@ export function PipelineToolbar({ areFiltersOpen, onToggleFilters, filters, serv
 
       {areFiltersOpen && (
         <div className="animate-enter flex w-full flex-wrap items-center gap-2">
-          <Dropdown
-            label="Sort deals"
-            value={filters.sort}
-            options={Object.entries(SORT_LABEL).map(([sort, label]) => ({ value: sort, label }))}
-            onChange={(next) => update({ sort: next as PipelineSort })}
-            className={`${CONTROL} min-w-0 flex-1 px-4 text-neutral-600 sm:flex-none`}
-          />
-          <input
-            value={serverFilters.country}
-            onChange={(event) => updateServer({ country: event.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2) })}
-            placeholder="Country (e.g. AE)"
-            aria-label="Country code, 2 letters (e.g. AE)"
-            className={`${CONTROL} w-40 px-4 placeholder:font-semibold placeholder:tracking-wide placeholder:text-neutral-600`}
-          />
-          {products.length > 0 && (
+          {picker("productId", "Product", "All products", products)}
+          {picker("dealId", "Deal", "All deals", deals)}
+          {has("stage") && (
             <Dropdown
-              label="Product"
-              value={serverFilters.productId}
-              options={[{ value: "", label: "All products" }, ...products.map((product) => ({ value: product.id, label: product.name }))]}
-              onChange={(next) => updateServer({ productId: next })}
-              className={`${CONTROL} min-w-0 flex-1 px-4 sm:flex-none ${serverFilters.productId ? "text-black" : ""}`}
+              label="Stage"
+              value={filters.stage}
+              options={[{ value: "", label: "All stages" }, ...STAGES.map((stage) => ({ value: stage.id, label: stage.label }))]}
+              onChange={(next) => update({ stage: next as DealStage | "" })}
+              className={`${PICKER} ${filters.stage ? "text-black" : ""}`}
             />
           )}
-          <input type="number" min="0" value={serverFilters.minValue} onChange={(event) => updateServer({ minValue: event.target.value })} placeholder="Min AED" aria-label="Minimum value in AED" className={`${CONTROL} w-32 px-4 placeholder:font-semibold placeholder:tracking-wide placeholder:text-neutral-600`} />
-          <input type="number" min="0" value={serverFilters.maxValue} onChange={(event) => updateServer({ maxValue: event.target.value })} placeholder="Max AED" aria-label="Maximum value in AED" className={`${CONTROL} w-32 px-4 placeholder:font-semibold placeholder:tracking-wide placeholder:text-neutral-600`} />
-          {canSeeTeamFlags && <Toggle label="Unassigned" checked={serverFilters.unassigned} onChange={(unassigned) => updateServer({ unassigned })} />}
-          {canSeeTeamFlags && <Toggle label="Escalated" checked={serverFilters.escalated} onChange={(escalated) => updateServer({ escalated })} />}
-          <Toggle label="Opted out" checked={serverFilters.optedOut} onChange={(optedOut) => updateServer({ optedOut })} />
+          {picker("buyerId", "Buyer", "All buyers", buyers)}
+          {has("from") && <DatePicker label="From" placeholder="From date" value={filters.from} max={filters.to || undefined} onChange={(from) => update({ from })} className={`${PICKER} sm:w-44`} />}
+          {has("to") && <DatePicker label="To" placeholder="To date" value={filters.to} min={filters.from || undefined} onChange={(to) => update({ to })} className={`${PICKER} sm:w-44`} />}
         </div>
       )}
     </div>

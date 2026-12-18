@@ -1,10 +1,12 @@
 "use client";
 
-import { BarChart3, Boxes, FilePen, Inbox, LayoutDashboard, Package, Settings, SquareKanban, Truck, Users } from "lucide-react";
+import { BarChart3, Boxes, FilePen, Inbox, LayoutDashboard, Menu, Package, Settings, SquareKanban, Truck, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, useEffect, useRef } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { type Permission, can } from "@/config/roles";
+import { useDismiss } from "@/hooks/useDismiss";
 import { useSession } from "@/store/session";
 import { BrandMark } from "@/components/BrandMark";
 import { ProfileMenu } from "@/components/ProfileMenu";
@@ -23,27 +25,27 @@ const NAV_ITEMS: { href: string; label: string; icon: typeof Inbox; matches: str
   { href: "/settings", label: "Settings", icon: Settings, matches: ["/settings"], permission: "OPEN_SETTINGS" },
 ];
 
-function NavLinks({ activePath }: { activePath: string | null }) {
+function NavLinks({ activePath, onNavigate }: { activePath: string | null; onNavigate?: () => void }) {
   const { role } = useSession();
   // The page's item stays in view when the sidebar has scrolled (usability review, 18 Dec).
   useEffect(() => {
     document.querySelector('aside nav [aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [activePath]);
   return (
-    <nav className="scroll-thin flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
+    <nav className="flex flex-col gap-1">
       {NAV_ITEMS.filter((item) => !item.permission || can(role, item.permission)).map((item) => {
         const isActive = activePath === item.href || (activePath !== null && item.matches.some((path) => activePath.startsWith(path)));
         return (
           <Link
             key={item.href}
             href={item.href}
-            aria-label={item.label}
+            onClick={onNavigate}
             aria-current={isActive ? "page" : undefined}
             // No grow on hover: inside the scrolling sidebar it was clipped and jumped; only the colours fade.
-            className={`flex shrink-0 items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-medium transition-colors duration-200 md:rounded-xl md:py-2 ${isActive ? "bg-black text-white shadow-md" : "text-neutral-500 hover:bg-neutral-200 hover:text-black"}`}
+            className={`flex shrink-0 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors duration-200 md:py-2 ${isActive ? "bg-black text-white shadow-md" : "text-neutral-500 hover:bg-neutral-200 hover:text-black"}`}
           >
             <item.icon className="size-4" strokeWidth={1.75} />
-            <span className="hidden md:inline">{item.label}</span>
+            {item.label}
           </Link>
         );
       })}
@@ -51,8 +53,51 @@ function NavLinks({ activePath }: { activePath: string | null }) {
   );
 }
 
-function ActiveNavLinks() {
-  return <NavLinks activePath={usePathname()} />;
+function ActiveNavLinks({ onNavigate }: { onNavigate?: () => void }) {
+  return <NavLinks activePath={usePathname()} onNavigate={onNavigate} />;
+}
+
+/**
+ * Phone (usability review, 18 Dec): the row of small icons at the top was hard to use, so the top bar shows only the
+ * logo and the person; a tap on the logo slides the full menu in from the left, with every page's name. A tap on a
+ * page, outside the menu or Escape closes it.
+ */
+function PhoneMenu() {
+  const [isOpen, setIsOpen] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setIsOpen(false), []);
+  useDismiss(panelRef, isOpen, close);
+  return (
+    <div className="md:hidden">
+      {/* ☰ first, on the far left, then the logo: a tap on either opens the menu. */}
+      <button type="button" onClick={() => setIsOpen(true)} aria-label="Open the menu" aria-expanded={isOpen} className="press flex items-center gap-2.5 rounded-full py-0.5 pr-3 pl-1">
+        <Menu className="size-5 shrink-0" strokeWidth={2} />
+        <BrandMark size={40} />
+        <span className="text-xl leading-none font-bold tracking-tight">Arifaa</span>
+      </button>
+      {/* Drawn on the page body: inside the glass top bar (backdrop-filter) a fixed menu would be trapped in the bar. */}
+      {isOpen &&
+        createPortal(
+        <div className="fixed inset-0 z-[60] bg-black/25 backdrop-blur-[2px]">
+          <div ref={panelRef} role="dialog" aria-label="Menu" className="animate-enter scroll-thin flex h-full w-72 max-w-[85vw] flex-col overflow-y-auto rounded-r-[2rem] bg-white p-4 pt-5 shadow-2xl">
+            <div className="mb-5 flex items-center justify-between border-b border-neutral-200 px-2 pb-4">
+              <span className="flex items-center gap-2.5">
+                <BrandMark size={36} />
+                <span className="text-xl leading-none font-bold tracking-tight">Arifaa</span>
+              </span>
+              <button type="button" onClick={close} aria-label="Close the menu" className="press grid size-9 place-items-center rounded-full hover:bg-neutral-100">
+                <X className="size-4" />
+              </button>
+            </div>
+            <Suspense fallback={<NavLinks activePath={null} onNavigate={close} />}>
+              <ActiveNavLinks onNavigate={close} />
+            </Suspense>
+          </div>
+        </div>,
+          document.body,
+        )}
+    </div>
+  );
 }
 
 export function Sidebar() {
@@ -60,12 +105,13 @@ export function Sidebar() {
   useSmoothScroll(scroller);
   return (
     <aside className="panel relative z-50 flex items-center justify-between gap-3 px-3 py-2.5 md:sticky md:top-4 md:h-[calc(100vh-2rem)] md:w-56 md:shrink-0 md:flex-col md:items-stretch md:justify-start md:p-4 md:pt-6">
-      <Link href="/" className="group flex shrink-0 items-center gap-3 md:items-end md:border-b md:border-neutral-200 md:px-3 md:pb-5">
+      <PhoneMenu />
+      <Link href="/" className="group hidden shrink-0 items-end gap-3 border-b border-neutral-200 px-3 pb-5 md:flex">
         <BrandMark size={40} className="transition-transform duration-500 group-hover:-rotate-6" />
-        <span className="hidden text-xl leading-none font-bold tracking-tight md:inline">Arifaa</span>
+        <span className="text-xl leading-none font-bold tracking-tight">Arifaa</span>
       </Link>
-      {/* On short screens the links scroll here, so the person card (with Log out) stays in view. */}
-      <div ref={scroller} className="sidebar-scroll min-w-0 flex-1 md:-mx-1 md:mt-6 md:min-h-0 md:overflow-y-auto md:px-1 md:py-3">
+      {/* Laptop / tablet: on short screens the links scroll here, so the person card (with Log out) stays in view. */}
+      <div ref={scroller} className="sidebar-scroll hidden min-h-0 flex-1 md:-mx-1 md:mt-6 md:block md:overflow-y-auto md:px-1 md:py-3">
         {/* One steady box for the smooth scroll to move. Deal pages are created at runtime, so reading the URL waits inside Suspense. */}
         <div>
           <Suspense fallback={<NavLinks activePath={null} />}>

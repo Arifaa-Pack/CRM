@@ -1,15 +1,21 @@
 "use client";
 
+import { Maximize2, Minimize2 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { STAGES } from "@/config/stages";
+import type { DealStage } from "@/lib/api/client";
 import { type DealDetail, type TimelineEvent, useTimeline } from "@/lib/api/crm";
 import { channelLabel, humanize } from "@/lib/format";
+import { useDismiss } from "@/hooks/useDismiss";
 import { useNow } from "@/hooks/useNow";
 import { useStaffNames } from "@/hooks/useStaffNames";
-import { Section } from "@/components/ui";
+import { CAPS_LABEL, Section } from "@/components/ui";
 
 const DAY = 86_400_000;
 const LOCALE = "en-AE";
+const FLASH_MS = 1600;
 
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString(LOCALE, { hour: "numeric", minute: "2-digit" });
 const dayKey = (iso: string) => new Date(iso).toDateString();
@@ -27,21 +33,75 @@ function dayLabel(iso: string, now: number | null) {
 const isMessage = (event: TimelineEvent) => event.kind === "message" || event.channel !== null;
 const isFromBuyer = (event: TimelineEvent) => event.direction === "in" || event.actor_type === "buyer";
 
-/** §20.4 the deal's history as a chat: the buyer on the left, the AI and staff on the right, oldest at the top. */
+/**
+ * The stage a note moved the deal to, read from its words ("Moved to negotiation", "stage: QUOTATION → NEGOTIATION"):
+ * the timeline has no stage field. The last stage named wins, as it is the one moved to.
+ */
+function stageMovedTo(event: TimelineEvent): DealStage | null {
+  if (isMessage(event) || !/moved|stage|→/i.test(event.summary)) return null;
+  let found: { stage: DealStage; at: number } | null = null;
+  for (const { id, label } of STAGES) {
+    for (const word of new Set([label, id.replaceAll("_", " "), id])) {
+      const matches = [...event.summary.matchAll(new RegExp(`\\b${word}\\b`, "gi"))];
+      const at = matches.at(-1)?.index ?? -1;
+      if (at >= 0 && (!found || at > found.at)) found = { stage: id, at };
+    }
+  }
+  return found?.stage ?? null;
+}
+
+/** Where each stage starts in the chat: the deal is New from its first entry, then each move marks its stage once. */
+function stageStarts(history: TimelineEvent[]): Map<DealStage, number> {
+  const starts = new Map<DealStage, number>();
+  if (history[0]) starts.set("NEW", history[0].id);
+  for (const event of history) {
+    const stage = stageMovedTo(event);
+    if (stage && !starts.has(stage)) starts.set(stage, event.id);
+  }
+  return starts;
+}
+
+/**
+ * §20.4 the deal's history as a chat: the buyer on the left, the AI and staff on the right, oldest at the top.
+ * Usability review (18 Dec): the stages above it jump to where each one started, and the chat opens full screen.
+ */
 export function ActivityChat({ deal, className }: { deal: DealDetail; className?: string }) {
   const { data: events } = useTimeline(deal.id);
   const { nameOf } = useStaffNames();
   const now = useNow();
   const scroller = useRef<HTMLDivElement>(null);
+  const fullView = useRef<HTMLDivElement>(null);
+  const [isMaximized, setIsMaximized] = useState(false);
+  const [flashId, setFlashId] = useState<number | null>(null);
+  const minimize = useCallback(() => setIsMaximized(false), []);
+  useDismiss(fullView, isMaximized, minimize);
+
   // The API answers newest first; a chat reads oldest first.
   const history = [...(events ?? [])].reverse();
   const newestId = history.at(-1)?.id;
+  const starts = stageStarts(history);
+  const stageAt = new Map([...starts].map(([stage, id]) => [id, stage]));
+  const shownStages = STAGES.filter((stage) => stage.id !== "LOST" || starts.has("LOST") || deal.stage === "LOST");
 
-  // Open at the latest message, and follow new ones as they arrive.
+  // Open at the latest message (also when the full view opens), and follow new ones as they arrive.
   useEffect(() => {
     const element = scroller.current;
     if (element) element.scrollTop = element.scrollHeight;
-  }, [newestId]);
+  }, [newestId, isMaximized]);
+
+  useEffect(() => {
+    if (flashId === null) return;
+    const timer = setTimeout(() => setFlashId(null), FLASH_MS);
+    return () => clearTimeout(timer);
+  }, [flashId]);
+
+  const jumpTo = (stage: DealStage) => {
+    const id = starts.get(stage);
+    const target = scroller.current?.querySelector<HTMLElement>(`[data-event="${id}"]`);
+    if (!scroller.current || !target) return;
+    scroller.current.scrollTo({ top: target.offsetTop - 8, behavior: "smooth" });
+    setFlashId(id ?? null);
+  };
 
   const senderOf = (event: TimelineEvent) => {
     if (event.actor_type === "staff") return nameOf(event.actor_id);
@@ -49,19 +109,66 @@ export function ActivityChat({ deal, className }: { deal: DealDetail; className?
     return event.actor_type === "ai" ? "AI" : humanize(event.actor_type);
   };
 
-  return (
-    <Section title="Activity" index={5} className={className}>
+  const sizeButton = (
+    <button
+      type="button"
+      onClick={() => setIsMaximized((value) => !value)}
+      aria-label={isMaximized ? "Minimize" : "Maximize"}
+      title={isMaximized ? "Minimize" : "Maximize"}
+      className="press -my-1.5 grid size-8 shrink-0 place-items-center rounded-full text-black hover:bg-black/5"
+    >
+      {isMaximized ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+    </button>
+  );
+
+  // Stages not in the chat yet are greyed; the deal's stage now is filled black.
+  const stageBar = history.length > 0 && (
+    <div className="mb-3 flex shrink-0 flex-wrap gap-1.5" aria-label="Jump to a stage">
+      {shownStages.map(({ id, label }) => {
+        const isReached = starts.has(id);
+        const isCurrent = deal.stage === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            disabled={!isReached}
+            onClick={() => jumpTo(id)}
+            className={`press rounded-full border px-3 py-1 text-xs font-semibold tracking-wide transition-colors disabled:cursor-default ${
+              isCurrent ? "border-black bg-black text-white" : isReached ? "border-neutral-300 bg-white text-black hover:border-black" : "border-neutral-200 text-neutral-400"
+            }`}
+          >
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const chat = (
+    <>
       {!events && <div className="h-24 animate-pulse rounded-2xl bg-neutral-100" />}
       {events?.length === 0 && <p className="text-sm text-neutral-400">No activity yet</p>}
+      {stageBar}
       {history.length > 0 && (
-        <div ref={scroller} className="scroll-thin max-h-[30rem] min-h-0 flex-1 space-y-2 overflow-y-auto rounded-3xl bg-black/[0.035] p-3 lg:max-h-none">
+        <div
+          ref={scroller}
+          className={`scroll-thin relative min-h-0 flex-1 space-y-2 overflow-y-auto rounded-3xl bg-black/[0.035] p-3 ${isMaximized ? "" : "max-h-[30rem] lg:max-h-none"}`}
+        >
           {history.map((event, index) => {
             const isNewDay = index === 0 || dayKey(history[index - 1].at) !== dayKey(event.at);
             const fromBuyer = isFromBuyer(event);
+            const startsStage = stageAt.get(event.id);
             return (
-              <div key={event.id} className="space-y-2">
+              <div key={event.id} data-event={event.id} className={`space-y-2 rounded-2xl transition-shadow duration-500 ${flashId === event.id ? "ring-2 ring-black ring-offset-4 ring-offset-neutral-100" : ""}`}>
                 {isNewDay && (
                   <p className="mx-auto w-fit rounded-full bg-white px-3 py-1 text-[11px] font-medium text-neutral-500 shadow-sm">{dayLabel(event.at, now)}</p>
+                )}
+                {startsStage && (
+                  <p className="flex items-center gap-2 py-1 text-[10px] font-bold tracking-wide text-black uppercase">
+                    <span className="h-px flex-1 bg-neutral-300" />
+                    {STAGES.find((stage) => stage.id === startsStage)?.label}
+                    <span className="h-px flex-1 bg-neutral-300" />
+                  </p>
                 )}
                 {isMessage(event) ? (
                   <div className={`flex ${fromBuyer ? "justify-start" : "justify-end"}`}>
@@ -102,6 +209,27 @@ export function ActivityChat({ deal, className }: { deal: DealDetail; className?
           })}
         </div>
       )}
+    </>
+  );
+
+  return (
+    <Section title="Activity" action={sizeButton} index={5} className={className}>
+      {isMaximized ? <p className="text-sm text-neutral-500">Open in full screen</p> : chat}
+      {/* Full screen on every device; drawn on the page body so the glass cards (backdrop-filter) can't trap it.
+          A tap outside, Escape or the minimize button closes it. */}
+      {isMaximized &&
+        createPortal(
+          <div className="fixed inset-0 z-[60] flex bg-black/25 p-2 backdrop-blur-[2px] sm:p-4 md:p-6">
+            <div ref={fullView} role="dialog" aria-label="Activity" className="animate-enter mx-auto flex w-full max-w-5xl flex-col rounded-[1.75rem] bg-white p-4 shadow-2xl sm:p-5">
+              <div className="mb-4 flex shrink-0 items-center justify-between gap-3">
+                <h2 className={CAPS_LABEL}>Activity</h2>
+                {sizeButton}
+              </div>
+              {chat}
+            </div>
+          </div>,
+          document.body,
+        )}
     </Section>
   );
 }

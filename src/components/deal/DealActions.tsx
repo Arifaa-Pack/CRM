@@ -134,9 +134,9 @@ function SpecialPriceForm({ deal, onClose }: { deal: DealDetail; onClose: () => 
   );
 }
 
-/** Move forward, mark lost (with a reason from the list), or reopen a lost deal (manager / MD). */
+/** Move forward, mark lost (with a reason from the list), or reopen a lost deal. */
 export function StageActions({ deal }: { deal: DealDetail }) {
-  const { role, user } = useSession();
+  const { role } = useSession();
   const [mode, setMode] = useState<"IDLE" | "LOST" | "REOPEN" | "WON" | "OFFER" | "MOVE">("IDLE");
   const [lostReason, setLostReason] = useState<LostReason | "">("");
   const [text, setText] = useState("");
@@ -197,15 +197,19 @@ export function StageActions({ deal }: { deal: DealDetail }) {
   // WON is a human step with its own details, the advance among them (§15; no PAYMENT stage since 16 Dec, #321).
   const needsForm = nextStage === "WON";
   const canMove = nextStage && (!needsForm || can(role, "CONFIRM_PAYMENT"));
+  // The real backend leaves WON out of next_stages ("Mark WON" is its own step, POST /won), so Ready to close always
+  // offers it here; any other move the backend lists (back to Negotiation) stays beside it.
+  const canWin = deal.stage === "READY_TO_CLOSE" && nextStage !== "WON";
   const canTakeOver = can(role, "TAKE_OVER_DEALS");
-  // #168: the deal goes back by the person who took it over, or by the MD
-  const canHandBack = Boolean(deal.taken_over_by) && (role === "md" || deal.taken_over_by === user?.id);
+  const canHandBack = Boolean(deal.taken_over_by);
 
   return (
     <div className="flex flex-wrap gap-2">
       {/* The next step comes first and is the only black button, so it stands out from the extra actions. */}
+      {canWin && <Button onClick={() => setMode("WON")}>Move to Won</Button>}
       {canMove && (
         <Button
+          variant={canWin ? "secondary" : undefined}
           onClick={() => {
             if (needsForm) setMode("WON");
             // Moving to Quotation needs no reason: one click moves it.
@@ -353,10 +357,13 @@ export function AiCard({ deal, now }: { deal: DealDetail; now: number | null }) 
           <p className="text-xs text-neutral-400">AI</p>
           <p className="mt-0.5 text-lg font-light tracking-tight">{deal.ai_enabled ? "On" : `Paused${deal.ai_paused_reason ? ` · ${humanize(deal.ai_paused_reason)}` : ""}`}</p>
         </div>
-        {canToggle && (
-          <div className="flex shrink-0 flex-col items-end gap-1.5">
+      </div>
+      {/* Usability review (18 Dec): the buttons sit on their own line under "AI On", so in a narrow card or on a phone
+          the text is never squeezed to one letter per line and the buttons never run out of the card. */}
+      {canToggle && (
+          <div className="flex flex-wrap items-center gap-1.5">
             {/* Every channel at once; one channel at a time is in the Controls panel. #215: two separate buttons. */}
-            <div className="flex gap-1.5">
+            <div className="flex flex-wrap gap-1.5">
               <button disabled={!deal.ai_enabled} onClick={() => void setAiEnabled(deal, false)} className="press rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-neutral-200 disabled:opacity-40">
                 Take over all chats
               </button>
@@ -371,8 +378,7 @@ export function AiCard({ deal, now }: { deal: DealDetail; now: number | null }) 
               </button>
             )}
           </div>
-        )}
-      </div>
+      )}
       {deal.ai_summary && (
         <div className="border-t border-white/15 pt-4">
           <p className="text-sm leading-relaxed text-neutral-200 wrap-anywhere">{deal.ai_summary}</p>

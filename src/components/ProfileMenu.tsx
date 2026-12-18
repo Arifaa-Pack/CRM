@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useCallback, useRef, useState } from "react";
 import { ROLE_LABEL } from "@/config/roles";
 import { useDismiss } from "@/hooks/useDismiss";
+import { personName } from "@/lib/format";
 import { useSession } from "@/store/session";
 import { Avatar } from "@/components/ui";
 import { POPOVER_SPRING } from "@/config/motion";
@@ -16,7 +17,7 @@ export function ProfileMenu() {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   useDismiss(containerRef, isOpen, useCallback(() => setIsOpen(false), []));
-  const name = user?.full_name ?? "";
+  const name = personName(user?.full_name ?? "");
 
   return (
     <div ref={containerRef} className="relative">
@@ -52,7 +53,8 @@ export function ProfileMenu() {
         onClick={() => setIsOpen((open) => !open)}
         aria-haspopup="menu"
         aria-expanded={isOpen}
-        className={`press relative z-40 flex w-full items-center rounded-full p-1 hover-white md:flex-col md:gap-2 md:rounded-3xl md:py-4 ${isOpen ? "bg-neutral-100" : ""}`}
+        // In the sidebar it is always a white card, not only on hover (usability review, 18 Dec).
+        className={`press relative z-40 flex w-full items-center rounded-full p-1 hover-white md:flex-col md:gap-2 md:rounded-3xl md:bg-white md:py-4 md:shadow-sm ${isOpen ? "bg-neutral-100 md:ring-1 md:ring-black/10" : ""}`}
       >
         <span className="md:hidden">
           <Avatar name={name} size="md" inverted />

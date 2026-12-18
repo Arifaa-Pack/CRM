@@ -31,6 +31,9 @@ function localTimeOf(zone: string, now: number | null): string {
   }
 }
 
+/** "in 2h" → "In 2h": a card's value starts with a capital (usability review, 18 Dec). */
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /** Requirement fields as people say them, for the "Missing:" line; any other code is humanized. */
 const MISSING_FIELD_LABEL: Record<string, string> = {
   product_id: "Product",
@@ -139,7 +142,7 @@ export function DealDetail({ id }: { id: string }) {
       )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard index={3} icon={Clock} label={isOverdue ? "Overdue" : "Next action"} value={deal.next_action_at && now !== null ? formatRelative(deal.next_action_at, now) : "—"} />
+        <StatCard index={3} icon={Clock} label={isOverdue ? "Overdue" : "Next action"} value={deal.next_action_at && now !== null ? capitalize(formatRelative(deal.next_action_at, now)) : "—"} />
         <StatCard index={4} icon={Package} label="Quantity" value={moreLines > 0 ? `${deal.requirements.length} lines` : firstRequirement?.quantity ? formatCount(firstRequirement.quantity) : "—"} />
         <StatCard index={5} icon={CalendarDays} label="Needed by" value={firstRequirement?.needed_by ? formatDate(firstRequirement.needed_by) : "—"} />
         <StatCard index={6} icon={UserRound} label="Salesperson" value={<OwnerValue deal={deal} />} />
@@ -147,12 +150,14 @@ export function DealDetail({ id }: { id: string }) {
 
       {/* Usability review (18 Dec): rows like Overview, the cards of a row the same height and lined up. On a phone or
           tablet it is one column, the buyer's reply box first. */}
-      {/* Row 1: the conversation. The chat fills its card and scrolls inside it. */}
-      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:h-[28rem] lg:grid-cols-3">
-        <div id="activity" className="flex min-h-0 scroll-mt-20 flex-col lg:col-span-2">
-          <ActivityChat deal={deal} className="min-h-0 flex-1" />
+      {/* Row 1: the conversation. The AI and Buyer cards keep their full size (the Buyer card never scrolls inside,
+          usability review 18 Dec); the row is as tall as that column (at least 28rem) and the chat fills the same
+          height, scrolling inside its card. */}
+      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:min-h-[28rem] lg:grid-cols-3">
+        <div id="activity" className="relative scroll-mt-20 lg:col-span-2">
+          <ActivityChat deal={deal} className="lg:absolute lg:inset-0" />
         </div>
-        <div className="order-first flex min-h-0 flex-col gap-4 md:gap-5 lg:order-none [&>*:last-child]:min-h-0 [&>*:last-child]:flex-1">
+        <div className="order-first flex flex-col gap-4 md:gap-5 lg:order-none [&>*:last-child]:flex-1">
           <AiCard deal={deal} now={now} />
           <BuyerConversation deal={deal} />
         </div>
@@ -164,7 +169,9 @@ export function DealDetail({ id }: { id: string }) {
       <DealOrder deal={deal} />
 
       {/* Rows 3 and 4: two cards side by side, each stretched to the taller one. */}
-      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:h-[26rem] lg:grid-cols-3">
+      {/* A form opened in a card (edit a line, revise the quote, delete…) makes its row grow to fit, so the form never
+          scrolls inside the small fixed card (usability review, 18 Dec). */}
+      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:h-[26rem] lg:grid-cols-3 lg:has-[form]:h-auto">
         <div className="flex min-h-0 flex-col lg:col-span-2 [&>*]:min-h-0 [&>*]:flex-1">
           <QuotePanel deal={deal} />
         </div>
@@ -172,7 +179,7 @@ export function DealDetail({ id }: { id: string }) {
           <DealControlsCard deal={deal} now={now} />
         </div>
       </div>
-      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:h-[22rem] lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:h-[22rem] lg:grid-cols-3 lg:has-[form]:h-auto">
         <div className="flex min-h-0 flex-col lg:col-span-2 [&>*]:min-h-0 [&>*]:flex-1">
           <DealLines deal={deal} />
         </div>

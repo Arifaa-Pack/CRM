@@ -7,7 +7,6 @@ import type { BuyerCard } from "@/lib/api/crm";
 import { formatRelative } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
 import { type Column, DataTable } from "@/components/DataTable";
-import { Avatar } from "@/components/ui";
 
 /** "650 ml container", or "650 ml container +1" when the deal has more lines. */
 export function productsLine(products: string[] | undefined): string {
@@ -22,6 +21,9 @@ const latestDeal = (card: BuyerCard) => [...card.deals].sort((a, b) => b.updated
 
 const stageOf = (deal: BuyerCard["deals"][number]) => (deal.quotation_in_progress ? "Quotation in progress" : stageLabel(deal.stage));
 
+/** Buyers A to Z by name (usability review, 18 Dec); website visitors not identified yet come last. */
+const byName = (a: BuyerCard, b: BuyerCard) => Number(!a.identified) - Number(!b.identified) || nameOf(a).localeCompare(nameOf(b), undefined, { sensitivity: "base" });
+
 /**
  * #180 (16 Dec): the pipeline by buyer, as a clean table like the reference (usability review, 18 Dec): one line per
  * buyer, one fact per column. A website visitor nobody can reach yet shows as "Website visitor (not identified)";
@@ -35,8 +37,7 @@ export function BuyerBoard({ cards, ownerName }: { cards: BuyerCard[]; ownerName
     {
       label: "Buyer",
       cell: (card) => (
-        <span className="flex min-w-0 items-center gap-2.5">
-          <Avatar name={card.identified && card.name ? card.name : "?"} inverted={!card.identified} />
+        <span className="flex min-w-0 items-center gap-2">
           <span className="truncate">{nameOf(card)}</span>
           {card.confirmed && <CheckCheck className="size-4 shrink-0" aria-label="Confirmed by the buyer" />}
         </span>
@@ -62,7 +63,7 @@ export function BuyerBoard({ cards, ownerName }: { cards: BuyerCard[]; ownerName
 
   return (
     <DataTable
-      rows={cards}
+      rows={[...cards].sort(byName)}
       columns={columns}
       rowKey={(card) => card.contact_id}
       onRowClick={(card) => {
@@ -71,12 +72,11 @@ export function BuyerBoard({ cards, ownerName }: { cards: BuyerCard[]; ownerName
       }}
       minWidth={1080}
       emptyText="No buyers match"
-      // Phone / tablet: one compact line per buyer, like a contact list: avatar, name, company · phone, stage and time.
+      // Phone / tablet: one compact line per buyer, like a contact list: name, company · phone, stage and time.
       mobileCard={(card) => {
         const deal = latestDeal(card);
         return (
           <div className="flex items-center gap-3">
-            <Avatar name={card.identified && card.name ? card.name : "?"} inverted={!card.identified} />
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-1.5 text-sm font-semibold">
                 <span className="truncate">{nameOf(card)}</span>

@@ -16,26 +16,15 @@ import { BuyerBoard } from "@/components/pipeline/BuyerBoard";
 import { KanbanBoard } from "@/components/pipeline/KanbanBoard";
 import { NewDealForm } from "@/components/pipeline/NewDealForm";
 import { PipelineTable } from "@/components/pipeline/PipelineTable";
-import { EMPTY_SERVER_FILTERS, type PipelineView, PipelineToolbar, type ServerFilters, ViewToggle } from "@/components/pipeline/PipelineToolbar";
+import { type PipelineView, PipelineToolbar, ViewToggle, keepViewFilters } from "@/components/pipeline/PipelineToolbar";
 import { Button, ErrorState, LoadingState, PageHeader } from "@/components/ui";
 
-/** The backend's query for the toolbar's server filters; unset ones are left out. */
-function toDealFilters(server: ServerFilters, ownerId: string): DealFilters {
-  return {
-    owner_user_id: ownerId || undefined,
-    country: server.country.length === 2 ? server.country : undefined,
-    product_id: server.productId || undefined,
-    min_value_aed: server.minValue || undefined,
-    max_value_aed: server.maxValue || undefined,
-    unassigned: server.unassigned || undefined,
-    escalated: server.escalated || undefined,
-    opted_out: server.optedOut || undefined,
-  };
-}
+/** The filters the backend applies (owner, product); unset ones are left out. */
+const toDealFilters = (filters: PipelineFilters): DealFilters => ({ owner_user_id: filters.ownerId || undefined, product_id: filters.productId || undefined });
 
 /** The last search, filters and view, so they are still set when the person comes back to the Pipeline (until a reload). */
 // #180 (16 Dec): the pipeline shows the buyer first
-const remembered: { filters: PipelineFilters; server: ServerFilters; view: PipelineView } = { filters: EMPTY_FILTERS, server: EMPTY_SERVER_FILTERS, view: "BUYERS" };
+const remembered: { filters: PipelineFilters; view: PipelineView } = { filters: EMPTY_FILTERS, view: "BUYERS" };
 
 /** useState that also keeps its value in `remembered`. */
 function useRemembered<K extends keyof typeof remembered>(key: K) {
@@ -51,17 +40,13 @@ export function PipelineScreen() {
   const { role } = useSession();
   const { nameOf, staff } = useStaffNames();
   const { data: products } = useProducts();
-  const [savedFilters, setFilters] = useRemembered("filters");
-  const [serverFilters, setServerFilters] = useRemembered("server");
+  const [filters, setFilters] = useRemembered("filters");
   const [view, setView] = useRemembered("view");
   // Kept here, not in the toolbar: a filter change reloads the deals, and the toolbar is re-created after that.
   const [areFiltersOpen, setFiltersOpen] = useState(false);
   const [isAddingDeal, setIsAddingDeal] = useState(false);
 
-  // A sales person only sees their own deals, so the owner filter is for the roles that see everyone's.
-  const canFilterByOwner = can(role, "SEE_ALL_DEALS");
-  const filters = canFilterByOwner ? savedFilters : { ...savedFilters, ownerId: "" };
-  const dealFilters = toDealFilters(serverFilters, filters.ownerId);
+  const dealFilters = toDealFilters(filters);
   const { data: deals, error } = useFilteredDeals(dealFilters);
   const { data: buyers, error: buyersError } = useBuyers(view === "BUYERS" ? dealFilters : null);
   const requestsByDeal = useRequestsByDeal();
@@ -70,10 +55,16 @@ export function PipelineScreen() {
   if (!deals) return <LoadingState />;
 
   const visibleDeals = applyFilters(deals, filters, nameOf);
-  const clearFilters = () => {
-    setFilters({ ...EMPTY_FILTERS, sort: filters.sort });
-    setServerFilters(EMPTY_SERVER_FILTERS);
+  const clearFilters = () => setFilters(EMPTY_FILTERS);
+  const switchView = (next: PipelineView) => {
+    setFilters(keepViewFilters(filters, next));
+    setView(next);
   };
+  // The Buyer and Deal filters list what this page has: one entry per buyer, A to Z; deals newest first, as the API sends them.
+  const buyerOptions = [...new Map(deals.filter((deal) => deal.contact_id).map((deal) => [deal.contact_id!, deal.buyer_name || "Unnamed buyer"])).entries()]
+    .map(([id, name]) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+  const dealOptions = deals.map((deal) => ({ id: deal.id, name: deal.buyer_name ? `${deal.number} · ${deal.buyer_name}` : deal.number }));
 
   const emptyState = (
     <div className="animate-enter lift panel flex flex-col items-center py-16 text-center">
@@ -111,7 +102,7 @@ export function PipelineScreen() {
       <PageHeader title="Leads">
         <div className="flex flex-wrap items-center gap-2">
           <ExportButtons entity="deals" />
-          <ViewToggle view={view} onViewChange={setView} />
+          <ViewToggle view={view} onViewChange={switchView} />
           {can(role, "CREATE_DEALS") && !isAddingDeal && (
             <Button onClick={() => setIsAddingDeal(true)}>
               <Plus className="size-4" /> New deal
@@ -122,16 +113,16 @@ export function PipelineScreen() {
       {isAddingDeal && <NewDealForm onClose={() => setIsAddingDeal(false)} />}
 
       <PipelineToolbar
+        view={view}
         areFiltersOpen={areFiltersOpen}
         onToggleFilters={() => setFiltersOpen((open) => !open)}
         filters={filters}
-        serverFilters={serverFilters}
         onFiltersChange={setFilters}
-        onServerFiltersChange={setServerFilters}
         onClear={clearFilters}
-        owners={canFilterByOwner ? (staff ?? []).filter((member) => member.role === "sales").map((member) => ({ id: member.id, name: member.full_name })) : []}
+        owners={(staff ?? []).filter((member) => member.role === "sales").map((member) => ({ id: member.id, name: member.full_name }))}
         products={(products ?? []).map((product) => ({ id: product.id, name: product.name }))}
-        canSeeTeamFlags={canFilterByOwner}
+        buyers={buyerOptions}
+        deals={dealOptions}
       />
 
       {view === "BUYERS" ? (

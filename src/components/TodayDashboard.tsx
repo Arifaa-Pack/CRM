@@ -7,12 +7,14 @@ import { STAGES, isClosedStage } from "@/config/stages";
 import { useSalespersonBoard } from "@/lib/api/admin";
 import { type Deal, type InboxItem, useDeals, useInbox } from "@/lib/api/crm";
 import { inboxTabLabel, inboxTabOf } from "@/lib/api/tasks";
+import { personName } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
 import { type ChartPoint, ColumnChart, DonutChart, LineChart } from "@/components/charts/OverviewCharts";
 import { FollowUpsPanel, groupFollowUps } from "@/components/FollowUpsPanel";
 import { EmptyRow, InboxRow, Panel } from "@/components/lists";
+import { PageTitle } from "@/components/PageTitle";
 import { CAPS_LABEL, ErrorState, LoadingState, StatCard, enterDelay } from "@/components/ui";
 
 const LIST_LIMIT = 6;
@@ -97,7 +99,7 @@ export function TodayDashboard() {
 
   const openDeals = deals.filter((deal) => !isClosedStage(deal.stage));
   const followUps = groupFollowUps(deals, now);
-  const firstName = user?.full_name.split(" ")[0];
+  const firstName = user && personName(user.full_name).split(" ")[0];
   const won = deals.filter((deal) => deal.stage === "WON").length;
   const lost = deals.filter((deal) => deal.stage === "LOST").length;
   const winRate = won + lost > 0 ? `${Math.round((won / (won + lost)) * 100)}%` : "—";
@@ -107,10 +109,10 @@ export function TodayDashboard() {
 
   return (
     <div className="space-y-4 md:space-y-5">
-      <h1 className="animate-enter text-4xl font-light tracking-tight md:text-5xl">
+      <PageTitle>
         {greetingFor(now)}
         {firstName ? `, ${firstName}` : ""}
-      </h1>
+      </PageTitle>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {/* Each number opens its work. "Inbox overdue" is the Inbox's overdue items, apart from the overdue follow-ups below. */}

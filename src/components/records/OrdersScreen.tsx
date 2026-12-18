@@ -79,7 +79,7 @@ export function OrdersScreen() {
         <ExportButtons entity="orders" />
       </PageHeader>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <SearchBox value={search} onChange={setSearch} placeholder="Search Order Or Deal Number" />
+        <SearchBox value={search} onChange={setSearch} placeholder="Search" />
         <div className="max-w-full overflow-x-auto">
           <SegmentedControl options={tabs} value={status} onChange={setStatus} label="Status" />
         </div>

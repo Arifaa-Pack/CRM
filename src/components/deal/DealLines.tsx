@@ -127,7 +127,7 @@ export function DealLines({ deal }: { deal: DealDetail }) {
               <div className="min-w-0 flex-1">
                 <DetailList
                   items={[
-                    ["Product", <span key="product">{line.product_text ?? item?.name ?? "—"}{item && <span className="block text-xs font-normal text-neutral-500">{item.sku}</span>}</span>],
+                    ["Product", line.product_text ?? item?.name ?? "—"],
                     [
                       "Quantity",
                       line.quantity && (

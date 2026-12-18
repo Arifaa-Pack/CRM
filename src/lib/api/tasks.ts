@@ -26,6 +26,13 @@ const INBOX_KIND_LABEL: Record<string, string> = {
 /** Bug 14: final quotes are listed under Pricing approvals, so the two share one tab. */
 export const inboxTabOf = (kind: string) => (kind === "final_quote_needed" ? "pricing_needed" : kind);
 
+/** A buyer waiting for a price: the team's most important item, shown as an alert and listed first (usability review, 18 Dec). */
+export const isPricingNeeded = (kind: string) => kind === "pricing_needed";
+
+/** Pricing needed first, then overdue, then by due time (no deadline last). */
+export const byAttention = (a: { kind: string; overdue: boolean; due_at: string | null }, b: typeof a) =>
+  Number(isPricingNeeded(b.kind)) - Number(isPricingNeeded(a.kind)) || Number(b.overdue) - Number(a.overdue) || (a.due_at ?? "~").localeCompare(b.due_at ?? "~");
+
 /** The name shown for an inbox type, on the tabs and the rows. */
 export const inboxKindLabel = (kind: string) => INBOX_KIND_LABEL[kind] ?? TASK_LABEL[kind] ?? humanize(kind);
 /** The tab name: team names as given, other types in the plural ("Change requests"). */

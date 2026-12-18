@@ -5,8 +5,8 @@ import { useState } from "react";
 import { useInbox } from "@/lib/api/crm";
 import { useOrders } from "@/lib/api/records";
 import { useNow } from "@/hooks/useNow";
-import { inboxKindLabel, inboxTabLabel, inboxTabOf, isClosableTask } from "@/lib/api/tasks";
-import { EmptyRow, InboxRow } from "@/components/lists";
+import { byAttention, inboxKindLabel, inboxTabLabel, inboxTabOf, isClosableTask, isPricingNeeded } from "@/lib/api/tasks";
+import { EmptyRow, InboxRow, PricingNeededAlert } from "@/components/lists";
 import { SearchBox } from "@/components/DataTable";
 import { TaskActions } from "@/components/TaskActions";
 import { OrderHistoryList } from "@/components/records/OrderHistoryScreen";
@@ -20,11 +20,16 @@ const ORDER_HISTORY = "order_history";
 /** Items without Mark done (approvals, buyer requests…) are finished on the deal page: say so. */
 const DonePageHint = () => <p className="text-xs text-neutral-500">Done on the deal page</p>;
 
-/** The list split by urgency, like the Overview's Follow-ups (usability review, 18 Dec). Items keep their order inside. */
-function groupByUrgency(items: InboxItem[], now: number): { title: string; items: InboxItem[] }[] {
+/**
+ * The list split by urgency, like the Overview's Follow-ups (usability review, 18 Dec), with Pricing needed as its
+ * own group on top. Items keep their order inside.
+ */
+function groupByUrgency(allItems: InboxItem[], now: number): { title: string; items: InboxItem[] }[] {
   const endOfToday = new Date(now).setHours(23, 59, 59, 999);
   const dueMs = (item: InboxItem) => (item.due_at ? new Date(item.due_at).getTime() : null);
+  const items = allItems.filter((item) => !isPricingNeeded(item.kind));
   return [
+    { title: "Pricing needed", items: allItems.filter((item) => isPricingNeeded(item.kind)) },
     { title: "Overdue", items: items.filter((item) => item.overdue) },
     { title: "Due today", items: items.filter((item) => !item.overdue && dueMs(item) !== null && dueMs(item)! <= endOfToday) },
     { title: "Later", items: items.filter((item) => !item.overdue && dueMs(item) !== null && dueMs(item)! > endOfToday) },
@@ -52,7 +57,8 @@ export function InboxScreen() {
   const items = inbox
     .filter((item) => kind === ALL || inboxTabOf(item.kind) === kind)
     .filter((item) => !query || `${item.title} ${item.deal_number} ${inboxKindLabel(item.kind)}`.toLowerCase().includes(query))
-    .sort((a, b) => Number(b.overdue) - Number(a.overdue) || (a.due_at ?? "~").localeCompare(b.due_at ?? "~"));
+    .sort(byAttention);
+  const pricingCount = inbox.filter((item) => isPricingNeeded(item.kind)).length;
 
   return (
     <>
@@ -65,8 +71,10 @@ export function InboxScreen() {
       // The same card as the Overview's lists: the rows grouped by urgency under bold capitals headings.
       <>
       {/* The search sits above the card, like on Contacts, Catalog and Inventory (usability review, 18 Dec). */}
-      <div className="mb-4">
-        <SearchBox value={search} onChange={setSearch} placeholder="Search By Deal Or Task" />
+      <div className="mb-4 space-y-3">
+        {/* Buyers waiting for a price come first, as an alert (usability review, 18 Dec); a tap shows only them. */}
+        <PricingNeededAlert count={pricingCount} onShow={kind === "pricing_needed" ? undefined : () => setKind("pricing_needed")} />
+        <SearchBox value={search} onChange={setSearch} placeholder="Search" />
       </div>
       <section className="animate-enter panel">
         {/* A new list per tab: switching shows it at once; only an item finished in place fades out. */}

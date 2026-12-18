@@ -1,13 +1,13 @@
 "use client";
 
 /** Rows and panels shared by Today and the Inbox page. */
-import { ArrowRight, CircleAlert, CircleCheck } from "lucide-react";
+import { ArrowRight, CircleAlert, CircleCheck, TriangleAlert } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { LAYOUT_SPRING } from "@/config/motion";
 import type { InboxItem } from "@/lib/api/crm";
-import { inboxKindLabel } from "@/lib/api/tasks";
+import { inboxKindLabel, isPricingNeeded } from "@/lib/api/tasks";
 import { formatRelative } from "@/lib/format";
 import { ApprovalTimerRing } from "@/components/charts/ApprovalTimerRing";
 import { CAPS_LABEL, enterDelay } from "@/components/ui";
@@ -23,6 +23,34 @@ export function Panel({ title, count, index, children }: { title: string; count?
       </header>
       <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">{children}</div>
     </section>
+  );
+}
+
+/** The black alert tag a Pricing needed item wears, wherever it is listed (usability review, 18 Dec). */
+export function PricingNeededTag() {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-black px-2 py-0.5 text-[10px] font-bold tracking-wide whitespace-nowrap text-white uppercase">
+      <TriangleAlert className="size-3" /> Pricing needed
+    </span>
+  );
+}
+
+/** The alert above a list when buyers wait for a price; a click shows only those items. Nothing when there are none. */
+export function PricingNeededAlert({ count, onShow }: { count: number; onShow?: () => void }) {
+  if (count === 0) return null;
+  return (
+    <button
+      type="button"
+      onClick={onShow}
+      disabled={!onShow}
+      className="press animate-enter flex w-full items-center gap-3 rounded-3xl bg-black px-4 py-3 text-left text-white shadow-sm disabled:cursor-default"
+    >
+      <TriangleAlert className="size-5 shrink-0" />
+      <span className="min-w-0 flex-1 text-sm font-semibold">
+        {count} {count === 1 ? "buyer needs" : "buyers need"} pricing
+      </span>
+      {onShow && <ArrowRight className="size-4 shrink-0" />}
+    </button>
   );
 }
 
@@ -102,14 +130,18 @@ export function InboxRow({ item, now, showKind = true, footer }: { item: InboxIt
       detail={item.deal_number}
       trailing={
         <span className="flex flex-col items-end gap-0.5 text-right">
-          {showKind && <span className="font-medium text-neutral-600">{inboxKindLabel(item.kind)}</span>}
+          {isPricingNeeded(item.kind) ? <PricingNeededTag /> : showKind && <span className="font-medium text-neutral-600">{inboxKindLabel(item.kind)}</span>}
           <span>{dueText(item, now)}</span>
         </span>
       }
-      isUrgent={item.overdue}
+      isUrgent={item.overdue || isPricingNeeded(item.kind)}
       footer={footer}
       leading={
-        item.overdue ? (
+        isPricingNeeded(item.kind) ? (
+          <span className="grid size-8 place-items-center rounded-full bg-black text-white" aria-label="Pricing needed">
+            <TriangleAlert className="size-4" />
+          </span>
+        ) : item.overdue ? (
           <span className="grid size-8 place-items-center" aria-label="Overdue">
             <CircleAlert className="size-6" />
           </span>

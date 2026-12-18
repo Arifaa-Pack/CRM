@@ -82,7 +82,7 @@ export function OrderHistoryList() {
   return (
     <>
       <div className="mb-4">
-        <SearchBox value={search} onChange={setSearch} placeholder="Search Order" />
+        <SearchBox value={search} onChange={setSearch} placeholder="Search" />
       </div>
       <DataTable
         rows={shown}

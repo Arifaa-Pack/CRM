@@ -169,7 +169,7 @@ const withLines = <T extends QuoteVersion | undefined>(listed: T, loaded: QuoteV
 
 /** The newest quote version (the backend builds every price) and the earlier versions under it. */
 export function QuotePanel({ deal }: { deal: DealDetail }) {
-  const { user, role } = useSession();
+  const { role } = useSession();
   const { data: quotes } = useQuotes(deal.id);
   const [compareId, setCompareId] = useState<string | null>(null);
   // CRM-02: the list may come without lines; each shown version is loaded on its own (GET /v1/quote-versions/{id}).
@@ -251,7 +251,7 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
 
   // Never show (or revise) a quote without its lines while the full version is still loading.
   const isLoadingLines = currentQuote.lines.length === 0 && loadedCurrent?.id !== currentQuote.id;
-  const openApproval = can(role, "APPROVE_QUOTES") ? findOpenApproval(currentQuote, deal.id, approvals, inbox, { userId: user?.id, role, canListApprovals: can(role, "LIST_APPROVALS") }) : null;
+  const openApproval = findOpenApproval(currentQuote, deal.id, approvals, inbox);
   const listedCompared = olderQuotes.find((quote) => quote.id === compareId);
   const comparedQuote = withLines(listedCompared, loadedCompared);
   // #138: after a quote was sent, in Quotation or Negotiation, and not a final quote already.

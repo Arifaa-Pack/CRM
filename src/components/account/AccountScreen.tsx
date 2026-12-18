@@ -5,6 +5,7 @@ import { useState } from "react";
 import { changeMyPassword, confirmAuthenticator, setAvailability, startAuthenticatorSetup, telegramAlertLink, useStaffAccounts } from "@/lib/api/admin";
 import { MIN_PASSWORD_LENGTH } from "@/lib/api/auth";
 import { hasAuthenticator } from "@/lib/api/client";
+import { personName } from "@/lib/format";
 import { useSession } from "@/store/session";
 import { ROLE_LABEL, can } from "@/config/roles";
 import { FormCard, Select, TextInput } from "@/components/forms";
@@ -72,7 +73,7 @@ function Availability({ userId, isAway }: { userId: string; isAway: boolean }) {
   return (
     <div className="flex flex-wrap items-end gap-2">
       {backups.length > 0 && (
-        <Select label="Who covers" value={backupId} onChange={(event) => setBackupId(event.target.value)} options={[{ value: "", label: "Choose later" }, ...backups.map((member) => ({ value: member.id, label: member.full_name }))]} className="w-56" />
+        <Select label="Who covers" value={backupId} onChange={(event) => setBackupId(event.target.value)} options={[{ value: "", label: "Choose later" }, ...backups.map((member) => ({ value: member.id, label: personName(member.full_name) }))]} className="w-56" />
       )}
       <Button variant="secondary" onClick={() => void setAvailability(userId, true, backupId || null)}>
         I&apos;m away
@@ -121,7 +122,7 @@ export function AccountScreen() {
   return (
     // The full width, with the same side space as Overview and every other page (usability review, 18 Dec).
     <div className="space-y-4 md:space-y-5">
-      <PageHeader title={user.full_name} subtitle={`${ROLE_LABEL[role]} · ${user.email}`} />
+      <PageHeader title={personName(user.full_name)} subtitle={`${ROLE_LABEL[role]} · ${user.email}`} />
       <Section title="Sign-in" index={1}>
         <div className="flex flex-wrap items-start gap-3">
           <PasswordForm />

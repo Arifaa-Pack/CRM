@@ -28,9 +28,11 @@ const OPEN_REQUEST_LABEL: Record<NonNullable<DealDetail["open_request"]>, string
 
 /** One line of the controls: what it is, its state, and its button. */
 function ControlRow({ label, state, children }: { label: string; state: string; children?: React.ReactNode }) {
+  // Usability review (18 Dec): when the card is narrow (a phone, or the 1/3 column) the buttons wrap under the label
+  // instead of squeezing it to one letter per line.
   return (
-    <li className="flex items-center gap-3 py-3">
-      <span className="min-w-0 flex-1">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+      <span className="min-w-32 flex-1">
         <span className="block text-sm font-medium">{label}</span>
         <span className="block text-xs text-neutral-500">{state}</span>
       </span>
@@ -88,7 +90,7 @@ export function DealControlsCard({ deal, now }: { deal: DealDetail; now: number 
           return (
             <ControlRow key={channel} label={CHANNEL_LABEL[channel]} state={isMine ? "A person answers" : "The AI answers"}>
               {/* #215 (16 Dec): two separate buttons, never one that switches meaning */}
-              <span className="flex gap-1.5">
+              <span className="flex flex-wrap gap-1.5">
                 <button type="button" disabled={isMine} onClick={() => void takeOverChannels(deal, [channel])} className={`${SMALL_BUTTON} bg-black/5 hover:bg-black/10 disabled:opacity-40`}>
                   Take over chat
                 </button>

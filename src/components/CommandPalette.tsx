@@ -101,7 +101,7 @@ function PaletteDialog() {
             aria-controls="command-results"
             aria-expanded={results.length > 0}
             aria-activedescendant={results.length > 0 ? `command-result-${selectedIndex}` : undefined}
-            placeholder="Search By Deal Number Or Buyer Name"
+            placeholder="Search"
             // The popup is only this field, so the site-wide keyboard ring would just box the text; the caret shows focus.
             className="h-14 flex-1 bg-transparent text-[15px] outline-none! placeholder:text-neutral-400"
           />

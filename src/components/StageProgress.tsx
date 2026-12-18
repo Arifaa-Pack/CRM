@@ -9,7 +9,14 @@ export function StageProgress({ stage }: { stage: DealStage }) {
   const isLost = stage === "LOST";
 
   return (
-    // One column per stage, so the bar always fills the card (7 fixed columns left an empty slot once Payment went, #321).
+    <>
+    {/* On a phone the stage names under the bar don't fit, so the current one is written above it (usability review,
+        18 Dec): "QUOTATION · Step 3 of 6", or "LOST". */}
+    <p className="mb-3 flex items-baseline justify-between gap-2 sm:hidden">
+      <span className="text-xs font-bold tracking-wide text-black uppercase">{isLost ? "Lost" : (OPEN_STAGES[currentIndex]?.label ?? stage)}</span>
+      {!isLost && currentIndex >= 0 && <span className="text-xs font-semibold text-neutral-600">Step {currentIndex + 1} of {OPEN_STAGES.length}</span>}
+    </p>
+    {/* One column per stage, so the bar always fills the card (7 fixed columns left an empty slot once Payment went, #321). */}
     <ol className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${OPEN_STAGES.length}, minmax(0, 1fr))` }} aria-label="Deal progress">
       {OPEN_STAGES.map((item, index) => {
         const isDone = !isLost && index <= currentIndex;
@@ -24,5 +31,6 @@ export function StageProgress({ stage }: { stage: DealStage }) {
         );
       })}
     </ol>
+    </>
   );
 }

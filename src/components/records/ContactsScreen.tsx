@@ -6,7 +6,7 @@ import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { ROLE_LABEL, can, toRole } from "@/config/roles";
 import { type StaffMember, useStaff } from "@/lib/api/crm";
 import { type Company, type Contact, latestDealIdOf, useCompanies, useCompany, useContact, useContacts } from "@/lib/api/records";
-import { channelLabel, countryName, formatDate, humanize } from "@/lib/format";
+import { channelLabel, countryName, formatDate, humanize, personName } from "@/lib/format";
 import { useDebounced } from "@/hooks/useDebounced";
 import { useSession } from "@/store/session";
 import { showToast } from "@/components/Toaster";
@@ -138,12 +138,12 @@ export function ContactsScreen() {
     { label: "Added", cell: (contact) => formatDate(contact.created_at), sub: (contact) => contact.source && humanize(contact.source), width: "18%" },
   ];
   const teamColumns: Column<StaffMember>[] = [
-    { label: "Name", cell: (member) => member.full_name, sub: (member) => member.email, width: "40%" },
+    { label: "Name", cell: (member) => personName(member.full_name), sub: (member) => member.email, width: "40%" },
     { label: "Role", cell: (member) => ROLE_LABEL[toRole(member.role)], width: "30%" },
     { label: "Status", cell: staffStatus, width: "30%" },
   ];
   const teamRows = staff.data?.filter((member) => !query || member.full_name.toLowerCase().includes(query.toLowerCase()));
-  const nameOf = (person: Person) => (person.kind === "staff" ? person.member.full_name : (person.contact.full_name ?? "—"));
+  const nameOf = (person: Person) => (person.kind === "staff" ? personName(person.member.full_name) : (person.contact.full_name ?? "—"));
   const allColumns: Column<Person>[] = [
     { label: "Name", cell: nameOf, sub: (person) => (person.kind === "staff" ? staffStatus(person.member) : person.contact.company?.name), width: "28%" },
     { label: "Type", cell: (person) => (person.kind === "staff" ? "Internal team" : "Client"), sub: (person) => (person.kind === "staff" ? ROLE_LABEL[toRole(person.member.role)] : undefined), width: "18%" },
@@ -190,7 +190,7 @@ export function ContactsScreen() {
       )}
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <SearchBox value={search} onChange={setSearch} placeholder={listsClients ? "Search Name, Email Or Phone" : showTeam ? "Search Name" : "Search Company, City Or Country"} />
+        <SearchBox value={search} onChange={setSearch} placeholder="Search" />
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {tab === "companies" && (
             <Button
@@ -245,7 +245,7 @@ export function ContactsScreen() {
                 <ContactCard contact={person.contact} />
               ) : (
                 <>
-                  <p className="font-medium">{person.member.full_name}</p>
+                  <p className="font-medium">{personName(person.member.full_name)}</p>
                   <p className="text-xs text-neutral-500">{["Internal team", ROLE_LABEL[toRole(person.member.role)], staffStatus(person.member)].join(" · ")}</p>
                 </>
               )
@@ -269,7 +269,7 @@ export function ContactsScreen() {
             emptyText="No staff found"
             mobileCard={(member) => (
               <>
-                <p className="font-medium">{member.full_name}</p>
+                <p className="font-medium">{personName(member.full_name)}</p>
                 <p className="text-xs text-neutral-500">{[ROLE_LABEL[toRole(member.role)], staffStatus(member)].join(" · ")}</p>
               </>
             )}

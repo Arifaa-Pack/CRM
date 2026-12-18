@@ -130,7 +130,7 @@ export function StockScreen() {
         {stock && <SegmentedControl options={tabs} value={kind} onChange={setKind} label="Kind" />}
       </PageHeader>
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <SearchBox value={search} onChange={setSearch} placeholder="Search Item" />
+        <SearchBox value={search} onChange={setSearch} placeholder="Search" />
       </div>
       {error && !stock ? (
         <ErrorState message={error.message} />

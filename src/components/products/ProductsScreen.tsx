@@ -290,7 +290,7 @@ export function ProductsScreen() {
           <UnpricedProducts onOpen={setOpenId} />
 
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            <SearchBox value={search} onChange={setSearch} placeholder="Search Name, SKU Or Category" />
+            <SearchBox value={search} onChange={setSearch} placeholder="Search" />
             <Dropdown
               label="Category"
               value={category}

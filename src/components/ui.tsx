@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
+import { PageTitle } from "@/components/PageTitle";
 import { stageLabel } from "@/config/stages";
 import type { DealStage } from "@/lib/api/client";
 import type { Deal } from "@/lib/api/crm";
@@ -24,16 +25,19 @@ export function Button({ variant = "primary", className = "", ...props }: Button
 /** Stagger index for the `animate-enter` utility. */
 export const enterDelay = (index: number) => ({ "--enter-index": index }) as CSSProperties;
 
+/** The title goes up into the top bar (usability review, 18 Dec); the row here keeps only the subtitle and the actions. */
 export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: string; children?: ReactNode }) {
   return (
-    // Above the content below, so a menu opened from the header (Products → Import / export) isn't hidden behind it.
-    <header className="animate-enter relative z-20 mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="text-4xl font-light tracking-tight md:text-5xl">{title}</h1>
-        {subtitle && <p className="mt-2 text-sm text-neutral-500">{subtitle}</p>}
-      </div>
-      {children}
-    </header>
+    <>
+      <PageTitle>{title}</PageTitle>
+      {(subtitle || children) && (
+        // Above the content below, so a menu opened from the header (Products → Import / export) isn't hidden behind it.
+        <header className="animate-enter relative z-20 mb-4 flex flex-wrap items-center justify-between gap-4">
+          <div>{subtitle && <p className="text-sm text-neutral-500">{subtitle}</p>}</div>
+          {children}
+        </header>
+      )}
+    </>
   );
 }
 
@@ -84,7 +88,9 @@ export function SegmentedControl<T extends string>({
   fill?: boolean;
 }) {
   return (
-    <div className={`flex max-w-full rounded-full bg-black/5 ${fill ? "w-full gap-1 overflow-hidden p-1.5" : "scroll-thin overflow-x-auto p-1"}`} role="group" aria-label={label}>
+    // Phone (usability review, 18 Dec): tabs that don't fit wrap onto a second line (every tab visible and tappable)
+    // instead of hiding in a pill that has to be swiped sideways; from a tablet up they sit on one line.
+    <div className={`flex max-w-full bg-black/5 ${fill ? "w-full gap-1 overflow-hidden rounded-full p-1.5" : "scroll-thin flex-wrap gap-y-1 rounded-3xl p-1 sm:flex-nowrap sm:overflow-x-auto sm:rounded-full"}`} role="group" aria-label={label}>
       {options.map((option) => (
         <button
           key={option.id}
@@ -139,10 +145,13 @@ export function DealFlag({ deal }: { deal: Pick<Deal, "opted_out_at" | "ai_enabl
 
 /** A card with a heading in black bold capitals, like Overview's (usability review, 18 Dec). It is a column, so a card
  * stretched to its row's height (className "h-full") can let one part fill the rest. */
-export function Section({ title, children, index = 0, className = "" }: { title: string; children: ReactNode; index?: number; className?: string }) {
+export function Section({ title, action, children, index = 0, className = "" }: { title: string; action?: ReactNode; children: ReactNode; index?: number; className?: string }) {
   return (
     <section className={`animate-enter lift panel flex flex-col p-5 ${className}`} style={enterDelay(index)}>
-      <h2 className={`mb-4 shrink-0 ${CAPS_LABEL}`}>{title}</h2>
+      <div className="mb-4 flex shrink-0 items-center justify-between gap-3">
+        <h2 className={CAPS_LABEL}>{title}</h2>
+        {action}
+      </div>
       {/* "section-body": a page that gives its cards a fixed height (the deal page) lets this part scroll inside the card,
           like Overview's lists. The -mx-2 / px-2 keeps rows' hover and focus rings from being cut at the sides. */}
       <div className="section-body scroll-thin -mx-2 flex min-h-0 flex-1 flex-col px-2">{children}</div>
