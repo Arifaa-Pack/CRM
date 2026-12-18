@@ -10,16 +10,18 @@ import type { InboxItem } from "@/lib/api/crm";
 import { inboxKindLabel } from "@/lib/api/tasks";
 import { formatRelative } from "@/lib/format";
 import { ApprovalTimerRing } from "@/components/charts/ApprovalTimerRing";
-import { enterDelay } from "@/components/ui";
+import { CAPS_LABEL, enterDelay } from "@/components/ui";
 
 export function Panel({ title, count, index, children }: { title: string; count?: number; index: number; children: ReactNode }) {
   return (
-    <section className="animate-enter lift panel" style={enterDelay(index)}>
-      <header className="flex items-center justify-between px-6 pt-5 pb-3">
-        <h2 className="text-lg font-medium tracking-tight">{title}</h2>
+    // Fills the height it is given; a long list scrolls inside, under a fixed heading (usability review, 18 Dec).
+    <section className="animate-enter lift panel flex h-full flex-col" style={enterDelay(index)}>
+      {/* The same heading as every Overview card: small, bold, capitals. */}
+      <header className="flex items-center justify-between px-5 pt-5 pb-3">
+        <h2 className={CAPS_LABEL}>{title}</h2>
         {count !== undefined && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-black px-2 text-xs font-semibold text-white tabular-nums transition-transform hover:scale-110">{count}</span>}
       </header>
-      {children}
+      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">{children}</div>
     </section>
   );
 }
@@ -37,7 +39,7 @@ interface DealRowProps {
   title: string;
   /** Second line; left out when there is nothing worth saying. */
   detail?: string;
-  /** Right-hand text (a time); inbox rows put their time under the title instead. */
+  /** Right-hand text: a time, or (inbox rows) the type above the time. */
   trailing?: ReactNode;
   isUrgent?: boolean;
   leading?: ReactNode;
@@ -59,9 +61,10 @@ export function DealRow({ href, title, detail, trailing, isUrgent = false, leadi
         <div className={`min-w-0 flex-1 ${leading ? "" : "pl-3"}`}>
           {/* Two lines on a phone, so the action in a long title stays readable. */}
           <p className="line-clamp-2 text-sm font-medium sm:line-clamp-none sm:truncate">{title}</p>
-          {detail && <p className="line-clamp-2 text-xs text-neutral-500 sm:line-clamp-none sm:truncate">{detail}</p>}
+          {/* A step under the black title: a little bolder than plain grey, not black (usability review, 18 Dec). */}
+          {detail && <p className="line-clamp-2 text-xs font-medium text-neutral-600 sm:line-clamp-none sm:truncate">{detail}</p>}
         </div>
-        {trailing && <span className={`shrink-0 text-xs tabular-nums transition-opacity ${isUrgent ? "font-semibold" : "text-neutral-500"} ${action ? "group-hover:opacity-0 [@media(hover:none)]:invisible" : ""}`}>{trailing}</span>}
+        {trailing && <span className={`shrink-0 text-xs tabular-nums transition-opacity font-bold text-black ${action ? "group-hover:opacity-0 [@media(hover:none)]:invisible" : ""}`}>{trailing}</span>}
         <ArrowRight className="size-4 shrink-0 -translate-x-1 text-neutral-400 opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100" />
       </Link>
       {action && (
@@ -94,7 +97,15 @@ export function InboxRow({ item, now, showKind = true, footer }: { item: InboxIt
       href={`/deals/${item.deal_id}`}
       // #323 (16 Dec): a buyer message in another language also shows its English translation.
       title={item.title_en ? `${item.title} (English: ${item.title_en})` : item.title}
-      detail={[item.deal_number, showKind ? inboxKindLabel(item.kind) : null, dueText(item, now)].filter(Boolean).join(" · ")}
+      // Usability review (18 Dec): the line under the title keeps only the deal number; the type and the time sit in
+      // the right-hand corner, the type above in grey, the time below in black bold.
+      detail={item.deal_number}
+      trailing={
+        <span className="flex flex-col items-end gap-0.5 text-right">
+          {showKind && <span className="font-medium text-neutral-600">{inboxKindLabel(item.kind)}</span>}
+          <span>{dueText(item, now)}</span>
+        </span>
+      }
       isUrgent={item.overdue}
       footer={footer}
       leading={

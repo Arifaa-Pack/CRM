@@ -6,7 +6,7 @@ import type { QuoteVersion } from "@/lib/api/crm";
 import { INCOTERMS, type QuoteEdits } from "@/lib/api/deal-work";
 import { formatCount, formatMoney } from "@/lib/format";
 import { isFreight } from "@/components/quote/quoteStatus";
-import { FormCard, INPUT, Select, TextArea, TextInput } from "@/components/forms";
+import { FIELD_LABEL, FormCard, INPUT, Select, TextArea, TextInput } from "@/components/forms";
 
 /** A box filled in from the buyer's request: marked so the salesperson sees what was taken from the request. */
 const PREFILLED = "ring-2 ring-black";
@@ -105,7 +105,7 @@ export function QuoteEditForm({
   };
 
   return (
-    <FormCard title={title} submitLabel={isSaving ? "Sending…" : "Send for approval"} canSubmit={hasChanges && linesValid && !isSaving} onSubmit={() => void submit()} onCancel={onCancel}>
+    <FormCard title={title} submitLabel={isSaving ? "Sending…" : "Approve"} canSubmit={hasChanges && linesValid && !isSaving} onSubmit={() => void submit()} onCancel={onCancel}>
       {prefill && (prefill.quantity || prefill.unitPrice || prefill.delivery) && <p className="text-xs text-neutral-500">Filled in from the buyer&apos;s request (marked). Change them if needed.</p>}
       <div className="space-y-3">
         {lines.map((line, index) => {
@@ -116,11 +116,11 @@ export function QuoteEditForm({
               <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_8rem_8rem_8rem]">
                 <p className="truncate px-1 pb-2.5 text-sm">{line.description}</p>
                 <label className="block">
-                  <span className="mb-1.5 block px-1 text-xs text-neutral-500">Quantity</span>
+                  <span className={`mb-1.5 block px-1 ${FIELD_LABEL}`}>Quantity</span>
                   <input type="number" min="1" step="any" value={line.quantity} onChange={(event) => editLine(line.lineNo, { quantity: event.target.value })} className={`${INPUT} ${isFirst && isFirstPrefilled("quantity") ? PREFILLED : ""}`} />
                 </label>
                 <label className="block">
-                  <span className="mb-1.5 block px-1 text-xs text-neutral-500">Unit price ({version.currency})</span>
+                  <span className={`mb-1.5 block px-1 ${FIELD_LABEL}`}>Unit price ({version.currency})</span>
                   <input type="number" min="0.01" step="any" value={line.unitPrice} onChange={(event) => editLine(line.lineNo, { unitPrice: event.target.value })} className={`${INPUT} ${isFirst && isFirstPrefilled("unitPrice") ? PREFILLED : ""}`} />
                 </label>
                 <p className="px-1 pb-2.5 text-right text-sm font-medium tabular-nums">{formatMoney(Number(line.unitPrice) * Number(line.quantity), version.currency)}</p>

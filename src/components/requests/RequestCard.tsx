@@ -103,14 +103,14 @@ export function RequestCard({ request, dealNumber, index = 0 }: { request: Chang
             </Link>
           )}
         </div>
-        {dueText && <span className={`shrink-0 text-xs tabular-nums ${isOverdue ? "font-semibold" : "text-neutral-500"}`}>{dueText}</span>}
+        {dueText && <span className={`shrink-0 text-sm font-semibold tabular-nums ${isOverdue ? "text-black" : "text-neutral-700"}`}>{dueText}</span>}
       </header>
 
       {/* The new quantity, on its own row so it isn't missed (issue 1). */}
       {requestedQuantity && (
         <p className="rounded-2xl border border-black px-4 py-3 text-sm">
           <span className="font-semibold">Requested quantity: {requestedQuantity.requested}</span>
-          {requestedQuantity.current && <span className="text-neutral-500"> (was {requestedQuantity.current})</span>}
+          {requestedQuantity.current && <span className="font-semibold text-neutral-700"> (was {requestedQuantity.current})</span>}
         </p>
       )}
 
@@ -124,17 +124,18 @@ export function RequestCard({ request, dealNumber, index = 0 }: { request: Chang
           {otherFields.map((field, fieldIndex) => {
             const { label, change } = describeField(field);
             return (
-              <div key={fieldIndex} className="flex flex-wrap justify-between gap-x-4 text-sm">
-                <dt className="text-neutral-500">{label}</dt>
-                <dd className="font-medium">{change}</dd>
+              // Usability review (18 Dec): label and change in the same font and weight, dark enough to read at a glance.
+              <div key={fieldIndex} className="flex flex-wrap justify-between gap-x-4 text-sm font-semibold">
+                <dt className="text-neutral-700">{label}</dt>
+                <dd className="text-black">{change}</dd>
               </div>
             );
           })}
         </dl>
       )}
 
-      {request.ai_notes && <p className="text-xs text-neutral-500">AI note: {request.ai_notes}</p>}
-      {footer && <p className="text-xs text-neutral-500">{footer}</p>}
+      {request.ai_notes && <p className="text-sm font-semibold text-neutral-700">AI note: {request.ai_notes}</p>}
+      {footer && <p className="text-sm font-semibold text-neutral-700">{footer}</p>}
       {request.decline_reason && <p className="text-sm">Declined: {request.decline_reason}</p>}
       {/* Shown as soon as the backend sends closed_at (being added to ChangeRequestOut). */}
       {hasResult && <RequestResult request={request} />}

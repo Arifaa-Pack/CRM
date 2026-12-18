@@ -5,8 +5,9 @@ import { useState } from "react";
 import { type PriceTier, type Product, addPriceTier, editPriceTier, removePriceTier, usePriceTiers } from "@/lib/api/catalogue";
 import type { ApiError } from "@/lib/api/client";
 import { formatCount, formatDate, formatMoney } from "@/lib/format";
-import { DatePicker, INPUT } from "@/components/forms";
-import { Button } from "@/components/ui";
+import { DatePicker } from "@/components/DatePicker";
+import { INPUT } from "@/components/forms";
+import { TABLE_BODY, TABLE_CARD, TABLE_HEAD_ROW } from "@/components/DataTable";
 
 interface TierDraft {
   minQty: string;
@@ -41,7 +42,7 @@ function TierInputs({ draft, isNew, onChange }: { draft: TierDraft; isNew: boole
       <td className="px-1 py-1.5">{field("minPrice", "Maximum")}</td>
       {/* Only a new tier takes a start date (PriceTierIn.valid_from; empty = now); an edited tier keeps its own. */}
       <td className="px-1 py-1.5">
-        {isNew ? <DatePicker value={draft.validFrom} onChange={(event) => onChange({ ...draft, validFrom: event.target.value })} aria-label="Valid From (empty = now)" title="Valid From (empty = now)" /> : <span className="px-2 text-neutral-400">—</span>}
+        {isNew ? <DatePicker value={draft.validFrom} onChange={(validFrom) => onChange({ ...draft, validFrom })} label="Valid From (empty = now)" placeholder="Now" className={INPUT} /> : <span className="px-2 text-neutral-400">—</span>}
       </td>
     </>
   );
@@ -76,30 +77,34 @@ export function PriceTiers({ product, canEdit }: { product: Product; canEdit: bo
   if (!tiers) return <div className="h-20 animate-pulse rounded-2xl bg-neutral-100" />;
 
   const editActions = (
-    <td className="px-1 py-1.5 text-right whitespace-nowrap">
-      <Button className="h-9 px-4" disabled={!isValid(draft)} onClick={() => void save()}>
-        Save
-      </Button>
-      <button onClick={stopEdit} className="press ml-1 rounded-full px-3 py-2 text-xs text-neutral-500 hover-white hover:text-black">
-        Cancel
-      </button>
+    // Usability review (18 Dec): small buttons stacked in the column, so Save and Cancel never run past the table's edge.
+    <td className="px-1 py-1.5">
+      <div className="flex flex-col items-stretch gap-1">
+        <button disabled={!isValid(draft)} onClick={() => void save()} className="press h-8 rounded-full bg-black px-3 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">
+          Save
+        </button>
+        <button onClick={stopEdit} className="press h-8 rounded-full px-3 text-xs font-bold text-neutral-600 hover-white hover:text-black">
+          Cancel
+        </button>
+      </div>
     </td>
   );
 
   return (
-    <div className="overflow-x-auto">
+    <div>
+      <div className={TABLE_CARD}>
       <table className="table-hover w-full min-w-[560px] table-fixed text-sm">
         <thead>
-          <tr className="text-left text-xs text-neutral-500">
-            <th className="px-2 py-2 font-medium">From</th>
-            <th className="px-2 py-2 font-medium">To</th>
-            <th className="px-2 py-2 font-medium">Minimum</th>
-            <th className="px-2 py-2 font-medium">Maximum</th>
-            <th className="px-2 py-2 font-medium">Valid From</th>
-            <th className="w-28 px-2 py-2" />
+          <tr className={TABLE_HEAD_ROW}>
+            <th className="px-3 py-3">From</th>
+            <th className="px-3 py-3">To</th>
+            <th className="px-3 py-3">Minimum</th>
+            <th className="px-3 py-3">Maximum</th>
+            <th className="px-3 py-3">Valid From</th>
+            <th className="w-24 px-3 py-3" />
           </tr>
         </thead>
-        <tbody className="divide-y divide-dashed divide-neutral-200">
+        <tbody className={TABLE_BODY}>
           {tiers.map((tier) =>
             editingId === tier.id ? (
               <tr key={tier.id}>
@@ -108,20 +113,20 @@ export function PriceTiers({ product, canEdit }: { product: Product; canEdit: bo
               </tr>
             ) : (
               <tr key={tier.id} className={`group ${tier.status === "superseded" ? "text-neutral-400" : ""} ${tier.id === overlapId ? "bg-black/[0.06] outline-2 outline-black" : ""}`}>
-                <td className="px-2 py-2.5 tabular-nums">
+                <td className="px-3 py-3 tabular-nums">
                   {formatCount(tier.min_qty)}
                   {tier.id === overlapId && <span className="block text-xs font-semibold">Overlaps the tier you saved</span>}
                 </td>
-                <td className="px-2 py-2.5 tabular-nums">{tier.max_qty ? formatCount(tier.max_qty) : "and up"}</td>
-                <td className="px-2 py-2.5 font-medium tabular-nums">{formatMoney(tier.list_price, tier.currency)}</td>
-                <td className="px-2 py-2.5 tabular-nums">{tier.min_price ? formatMoney(tier.min_price, tier.currency) : "—"}</td>
+                <td className="px-3 py-3 tabular-nums">{tier.max_qty ? formatCount(tier.max_qty) : "and up"}</td>
+                <td className="px-3 py-3 font-medium tabular-nums">{formatMoney(tier.list_price, tier.currency)}</td>
+                <td className="px-3 py-3 tabular-nums">{tier.min_price ? formatMoney(tier.min_price, tier.currency) : "—"}</td>
                 {/* The whole tier's start date, not just the minimum's. */}
-                <td className="px-2 py-2.5 whitespace-nowrap text-neutral-500">
+                <td className="px-3 py-3 whitespace-nowrap text-neutral-500">
                   {formatDate(tier.valid_from)}
                   {/* CRM-14: which version of the price list the tier belongs to. */}
                   {tier.status && tier.status !== "current" && <span className={`block text-xs whitespace-nowrap ${tier.status === "scheduled" ? "font-semibold text-black" : ""}`}>{TIER_STATUS[tier.status]}</span>}
                 </td>
-                <td className="px-2 py-2.5 text-right">
+                <td className="px-3 py-3 text-right">
                   {canEdit && tier.status !== "superseded" && (
                     <span className="whitespace-nowrap">
                       <button onClick={() => startEdit(tier.id, draftOf(tier))} aria-label="Edit tier" className="press rounded-full p-2 hover-white">
@@ -144,7 +149,8 @@ export function PriceTiers({ product, canEdit }: { product: Product; canEdit: bo
           )}
         </tbody>
       </table>
-      {tiers.length === 0 && editingId !== "new" && <p className="px-2 py-4 text-sm text-neutral-400">No price tiers yet</p>}
+      {tiers.length === 0 && editingId !== "new" && <p className="px-3 py-4 text-sm text-neutral-500">No price tiers yet</p>}
+      </div>
       <div className="mt-2 flex flex-wrap items-center gap-1">
         {canEdit && editingId === null && (
           <button onClick={() => startEdit("new", EMPTY_DRAFT)} className="press flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">

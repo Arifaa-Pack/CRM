@@ -1,6 +1,7 @@
 import type { QuoteVersion } from "@/lib/api/crm";
 import { formatCount, formatMoney } from "@/lib/format";
 import { isFreight } from "@/components/quote/quoteStatus";
+import { TABLE_HEAD_ROW } from "@/components/DataTable";
 
 type Line = QuoteVersion["lines"][number];
 
@@ -49,11 +50,11 @@ export function QuoteLines({ quote }: { quote: QuoteVersion }) {
       </ul>
       <table className="table-hover hidden w-full text-sm sm:table">
         <thead>
-          <tr className="text-left text-xs text-neutral-500">
-            <th className="py-2 pr-3 font-medium">Item</th>
-            <th className="py-2 pr-3 text-right font-medium">Qty</th>
-            <th className="py-2 pr-3 text-right font-medium">Unit price</th>
-            <th className="py-2 text-right font-medium">Total</th>
+          <tr className={TABLE_HEAD_ROW}>
+            <th className="py-2 pr-3">Item</th>
+            <th className="py-2 pr-3 text-right">Qty</th>
+            <th className="py-2 pr-3 text-right">Unit price</th>
+            <th className="py-2 text-right">Total</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-dashed divide-neutral-200">

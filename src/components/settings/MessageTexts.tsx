@@ -74,10 +74,10 @@ function TextEditor({ text, canEdit, onClose }: { text: TextOut; canEdit: boolea
   const isEdited = text.en !== text.builtin_en;
 
   return (
-    <div className="animate-enter space-y-4 rounded-3xl border border-neutral-200 bg-white/70 p-5">
+    <div className="animate-enter panel space-y-4 p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="text-sm font-semibold">{humanize(text.key.split(".").at(-1) ?? text.key)}</p>
+          <p className="text-sm font-bold tracking-wide text-black uppercase">{humanize(text.key.split(".").at(-1) ?? text.key)}</p>
           <p className="text-xs text-neutral-500">{text.note}</p>
         </div>
         <button onClick={onClose} className="press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover-white hover:text-black">

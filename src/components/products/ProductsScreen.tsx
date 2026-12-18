@@ -9,7 +9,7 @@ import { useErpItems } from "@/lib/api/erp";
 import { formatCount, formatMoney, humanize, tidyCategory } from "@/lib/format";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
-import { type Column, DataTable, SearchBox } from "@/components/DataTable";
+import { type Column, DataTable, SearchBox, TABLE_HEAD_ROW } from "@/components/DataTable";
 import { ExportButtons } from "@/components/ExportButtons";
 import { ChangeHistory } from "@/components/products/ChangeHistory";
 import { ProductDrawer, ProductPanel } from "@/components/products/ProductPanel";
@@ -37,17 +37,12 @@ const moqOf = (product: Product, stock: StockOnHand | undefined) => {
 const columnsFor = (stockOf: (productId: string) => StockOnHand | undefined, categoryOf: (product: Product) => string): Column<Product>[] => [
   { label: "Catalog", cell: (product) => product.name, sub: productNotes, width: "30%" },
   { label: "Category", cell: categoryOf, width: "16%" },
-  { label: "MOQ", cell: (product) => moqOf(product, stockOf(product.id))?.toLocaleString() ?? "—", sub: (product) => unitText(product), width: "13%" },
+  // Usability review (18 Dec): the MOQ number only, no "1 unit = 500 pcs" line under it.
+  { label: "MOQ", cell: (product) => moqOf(product, stockOf(product.id))?.toLocaleString() ?? "—", width: "13%" },
   { label: "Delivery", cell: deliveryText, width: "13%" },
   { label: "In stock", cell: (product) => stockText(stockOf(product.id)), width: "14%" },
   { label: "Price", cell: (product) => (product.is_quotable ? "Quotable" : "Not quotable"), sub: (product) => (product.is_active ? undefined : "Inactive"), width: "14%" },
 ];
-
-/** #282: "1 unit = 1,000 pcs" (the ERP pack; never "carton", which is only the shipping carton). */
-const unitText = (product: Product) => {
-  const pieces = product.pieces_per_unit ?? product.carton_qty;
-  return pieces ? `1 unit = ${pieces.toLocaleString("en-AE")} ${product.unit}` : undefined;
-};
 
 /** SKU, custom printing, and the website state only when it needs attention (hidden). */
 const productNotes = (product: Product) => [product.sku, product.custom_printing && "custom printing", !product.cms_published && "hidden on website"].filter(Boolean).join(" · ");
@@ -83,12 +78,12 @@ function PriceListPreview({ preview, confirmed, onConfirm }: { preview: ImportRe
       <div className="overflow-x-auto">
         <table className="table-hover w-full min-w-[640px] text-sm">
           <thead>
-            <tr className="text-left text-xs text-neutral-500">
-              <th className="py-1.5 pr-3 font-medium">Item</th>
-              <th className="py-1.5 pr-3 font-medium">Quantity</th>
-              <th className="py-1.5 pr-3 text-right font-medium">List price</th>
-              <th className="py-1.5 pr-3 text-right font-medium">Minimum</th>
-              <th className="py-1.5 text-right font-medium">Move</th>
+            <tr className={TABLE_HEAD_ROW}>
+              <th className="py-1.5 pr-3">Item</th>
+              <th className="py-1.5 pr-3">Quantity</th>
+              <th className="py-1.5 pr-3 text-right">List price</th>
+              <th className="py-1.5 pr-3 text-right">Minimum</th>
+              <th className="py-1.5 text-right">Move</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-dashed divide-neutral-200">
@@ -262,7 +257,7 @@ export function ProductsScreen() {
 
   return (
     <>
-      <PageHeader title="Catalog" subtitle={products ? `${products.length} items` : undefined}>
+      <PageHeader title="Catalog">
         <div className="flex flex-wrap gap-2">
           <ProductToolsMenu canUseWorkbook={canUseWorkbook} onOpen={setTool} />
           <ExportButtons entity="products" />
@@ -301,13 +296,14 @@ export function ProductsScreen() {
               value={category}
               options={[{ value: "", label: "All categories" }, ...categories.map((code) => ({ value: code, label: humanize(code) }))]}
               onChange={setCategory}
-              className="glass h-10 rounded-full px-4 text-sm shadow-sm outline-none hover-white"
+              // The same type as the search placeholder and the Leads filters: semibold, slightly spaced, dark grey.
+              className={`glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white ${category ? "text-black" : "text-neutral-600"}`}
             />
             <button
               type="button"
               aria-pressed={isQuotableOnly}
               onClick={() => setIsQuotableOnly((only) => !only)}
-              className={`press h-10 rounded-full px-4 text-sm shadow-sm transition-colors ${isQuotableOnly ? "bg-black font-medium text-white" : "glass text-neutral-600 hover-white"}`}
+              className={`press h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm transition-colors ${isQuotableOnly ? "bg-black text-white" : "glass text-neutral-600 hover-white"}`}
             >
               Quotable only
             </button>
@@ -344,7 +340,6 @@ export function ProductsScreen() {
               activeKey={openId}
               onRowClick={(product) => setOpenId(product.id)}
               emptyText="No products found"
-              capsHeaders
               mobileCard={(product) => (
                 <>
                   <p className="text-sm font-semibold">{product.name}</p>

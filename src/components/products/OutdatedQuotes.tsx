@@ -6,7 +6,7 @@ import { can } from "@/config/roles";
 import { hasMfaSession } from "@/lib/api/client";
 import { type RepriceResult, repriceQuotes, useOutdatedQuotes } from "@/lib/api/outdated-quotes";
 import { useSession } from "@/store/session";
-import { Button } from "@/components/ui";
+import { Button, CAPS_LABEL } from "@/components/ui";
 
 const DIRECTION_LABEL = { down: "Prices down", up: "Prices up", mixed: "Some up, some down" } as const;
 
@@ -46,8 +46,9 @@ export function OutdatedQuotes() {
     <section className="animate-enter panel mb-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-medium tracking-tight">Quotes with outdated prices</h2>
-          <p className="text-xs text-neutral-500">Sent quotes whose catalogue price changed. Re-pricing sends each buyer the updated quote.</p>
+          {/* Usability review (18 Dec): the card heading in black bold capitals, the text dark (like the Requests card). */}
+          <h2 className={CAPS_LABEL}>Quotes with outdated prices</h2>
+          <p className="mt-1 text-sm font-semibold text-neutral-700">Sent quotes whose catalogue price changed. Re-pricing sends each buyer the updated quote.</p>
         </div>
         {!!quotes?.length && (
           <div className="flex flex-wrap gap-2">
@@ -70,15 +71,15 @@ export function OutdatedQuotes() {
             <li key={quote.deal_id} className="flex items-start gap-3 py-3">
               <input type="checkbox" checked={chosen.has(quote.deal_id)} onChange={() => toggle(quote.deal_id)} aria-label={`Choose ${quote.deal_number}`} className="mt-1 size-4 shrink-0 accent-black" />
               <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                <p className="flex flex-wrap items-center gap-2 text-sm font-bold">
                   <Link href={`/deals/${quote.deal_id}`} className="hover:underline">
                     {quote.deal_number}
                   </Link>
-                  <span className="text-xs font-normal text-neutral-500">quote v{quote.version_no}</span>
+                  <span className="font-semibold text-neutral-700">quote v{quote.version_no}</span>
                   <span className="rounded-full bg-black/5 px-2 py-0.5 text-[11px]">{DIRECTION_LABEL[quote.direction]}</span>
                   {quote.negotiated && <span className="rounded-full border border-black px-2 py-0.5 text-[11px]">Negotiated price</span>}
                 </p>
-                <ul className="mt-1 space-y-0.5 text-xs text-neutral-500">
+                <ul className="mt-1 space-y-0.5 text-sm font-semibold text-neutral-700">
                   {quote.changed_lines.map((line) => (
                     <li key={line}>{line}</li>
                   ))}

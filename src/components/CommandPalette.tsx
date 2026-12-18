@@ -47,7 +47,7 @@ function PaletteDialog() {
   const results: SearchResult[] = (deals ?? [])
     .filter((deal) => `${deal.number} ${deal.buyer_name ?? ""}`.toLowerCase().includes(needle))
     .slice(0, DEAL_RESULT_LIMIT)
-    .map((deal) => ({ key: deal.id, title: deal.number, subtitle: deal.buyer_name ?? "", trailing: stageLabel(deal.stage), href: `/deals/${deal.id}` }));
+    .map((deal) => ({ key: deal.id, title: deal.number, subtitle: deal.buyer_name ?? "", trailing: deal.stage === "READY_TO_CLOSE" ? "Ready" : stageLabel(deal.stage), href: `/deals/${deal.id}` }));
   const selectedIndex = Math.min(activeIndex, results.length - 1);
 
   const openResult = (result: SearchResult | undefined) => {
@@ -124,7 +124,7 @@ function PaletteDialog() {
                 <p className="truncate text-xs text-neutral-600">{result.subtitle}</p>
               </div>
               {/* Plain text in one fixed-width column, left-aligned, so every stage (New, Qualified, Quotation…) starts at the same place. */}
-              <span className="w-[5.5rem] shrink-0 truncate text-left text-xs text-neutral-500">{result.trailing}</span>
+              <span className="w-[4.75rem] shrink-0 truncate text-left text-xs font-bold text-black">{result.trailing}</span>
               {index === selectedIndex ? <CornerDownLeft className="size-4 shrink-0 text-neutral-400" /> : <ArrowRight className="size-4 shrink-0 text-neutral-300" />}
             </li>
           ))}

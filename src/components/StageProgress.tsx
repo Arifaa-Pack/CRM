@@ -9,7 +9,8 @@ export function StageProgress({ stage }: { stage: DealStage }) {
   const isLost = stage === "LOST";
 
   return (
-    <ol className="grid grid-cols-7 gap-1.5" aria-label="Deal progress">
+    // One column per stage, so the bar always fills the card (7 fixed columns left an empty slot once Payment went, #321).
+    <ol className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${OPEN_STAGES.length}, minmax(0, 1fr))` }} aria-label="Deal progress">
       {OPEN_STAGES.map((item, index) => {
         const isDone = !isLost && index <= currentIndex;
         const isCurrent = !isLost && index === currentIndex;

@@ -59,11 +59,22 @@ export function ErpItems() {
     { label: "For sale", cell: (item) => (canSwitch ? <ForSaleSwitch item={item} /> : item.for_sale ? "Yes" : "No"), sub: saleSource, width: "14%" },
   ];
   const columns: Column<ErpItem>[] = fileHeaders.length
-    ? [...fileHeaders.map((header): Column<ErpItem> => ({ label: header, cell: (item) => item.excel?.[header] || "—", sub: header === fileHeaders[0] ? (item) => item.sku : undefined })), ...crmColumns]
+    ? [
+        ...fileHeaders.map(
+          (header): Column<ErpItem> => ({
+            label: header,
+            cell: (item) => item.excel?.[header] || "—",
+            sub: header === fileHeaders[0] ? (item) => item.sku : undefined,
+            // Usability review (18 Dec): the full category name ("Plastic container…" was cut off), on two lines if needed.
+            wrap: /categor/i.test(header),
+          }),
+        ),
+        ...crmColumns,
+      ]
     : [
         { label: "Item", cell: (item) => item.description, sub: (item) => [item.sku, item.part_no, item.brand].filter(Boolean).join(" · ") },
         { label: "Packing", cell: (item) => item.packing ?? "—", width: "14%" },
-        { label: "Category", cell: (item) => item.category ?? "—", width: "12%" },
+        { label: "Category", cell: (item) => item.category ?? "—", width: "14%", wrap: true },
         { label: "Stock", cell: stockText, width: "14%" },
         ...crmColumns,
       ];

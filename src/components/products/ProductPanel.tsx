@@ -13,7 +13,8 @@ import { DeleteRecord } from "@/components/DeleteRecord";
 import { TextInput } from "@/components/forms";
 import { ChangeHistory } from "@/components/products/ChangeHistory";
 import { PriceTiers } from "@/components/products/PriceTiers";
-import { Button, DetailList, SegmentedControl } from "@/components/ui";
+import { type Column, DataTable } from "@/components/DataTable";
+import { Button, CAPS_LABEL, SegmentedControl } from "@/components/ui";
 
 const TABS = [
   { id: "quoting", label: "Quoting" },
@@ -26,6 +27,30 @@ type Tab = (typeof TABS)[number]["id"];
 type PackingItem = Schemas["PackingItemOut"];
 
 const toNumber = (value: string) => (value.trim() === "" ? null : Number(value));
+
+type Fact = [label: string, value: ReactNode];
+
+/**
+ * Usability review (18 Dec): the Quoting tab in the same table format as History: DETAIL / VALUE headings, one row
+ * per fact. Empty values are skipped.
+ */
+function FactTable({ facts }: { facts: Fact[] }) {
+  const rows = facts.filter(([, value]) => value !== undefined && value !== null && value !== false && value !== "");
+  const columns: Column<Fact>[] = [
+    { label: "Detail", cell: ([label]) => label, width: "45%" },
+    { label: "Value", cell: ([, value]) => value },
+  ];
+  return <DataTable rows={rows} columns={columns} rowKey={([label]) => label} minWidth={360} emptyText="No details yet" />;
+}
+
+/** 2.9 (#288): the ERP packing items, as a table. */
+const PACKING_COLUMNS: Column<PackingItem>[] = [
+  { label: "Item", cell: (item) => item.description, width: "34%" },
+  { label: "SKU", cell: (item) => item.sku, width: "20%" },
+  { label: "Brand", cell: (item) => item.brand ?? "—", width: "16%" },
+  { label: "Packing", cell: (item) => item.packing ?? "—", width: "15%" },
+  { label: "Category", cell: (item) => (item.category ? tidyCategory(item.category) : "—"), width: "15%" },
+];
 
 /** The product opens beside the list (never off-screen above it); a click outside or Escape closes it. */
 export function ProductDrawer({ children, onClose }: { children: ReactNode; onClose: () => void }) {
@@ -61,11 +86,12 @@ function CrmFields({ product, canEdit }: { product: Product; canEdit: boolean })
   if (!isEditing) {
     return (
       <div className="space-y-4">
-        <DetailList
-          items={[
+        <FactTable
+          facts={[
             ["MOQ", product.moq?.toLocaleString()],
-            ["Pieces per unit", form.pieces_per_unit && `1 unit = ${Number(form.pieces_per_unit).toLocaleString("en-AE")} ${product.unit}`],
-            ["Units per shipping carton", form.units_per_carton && `${form.units_per_carton} units`],
+            // Usability review (18 Dec): plain numbers, like MOQ ("500", not "1 unit = 500 pcs").
+            ["Pieces per unit", form.pieces_per_unit && Number(form.pieces_per_unit).toLocaleString("en-AE")],
+            ["Units per shipping carton", form.units_per_carton && Number(form.units_per_carton).toLocaleString("en-AE")],
             ["Delivery", product.default_lead_days_min !== null && `${product.default_lead_days_min}–${product.default_lead_days_max} days`],
             ["Quotable", product.is_quotable ? "Yes" : "No"],
             ["Active", product.is_active ? "Yes" : "No"],
@@ -169,22 +195,26 @@ export function ProductPanel({ product, onClose }: { product: Product & { erp_ca
           <CrmFields key={product.id} product={product} canEdit={can(role, "EDIT_PRODUCTS")} />
           {specEntries.length > 0 && (
             <div>
-              <h3 className="mb-3 text-sm font-semibold">Specification</h3>
-              <DetailList items={specEntries} />
+              <h3 className={`mb-3 px-1 ${CAPS_LABEL}`}>Specification</h3>
+              <FactTable facts={specEntries} />
             </div>
           )}
           {/* 2.9 (#288): the ERP packing items that name this product's model (outer cartons, lids). */}
           {(product.packing_items ?? []).length > 0 && (
             <div>
-              <h3 className="mb-3 text-sm font-semibold">Packing items</h3>
-              <ul className="space-y-1.5 text-sm">
-                {product.packing_items!.map((item) => (
-                  <li key={item.sku}>
-                    {item.description}
-                    <span className="block text-xs text-neutral-500">{[item.sku, item.brand, item.packing, item.category && tidyCategory(item.category)].filter(Boolean).join(" · ")}</span>
-                  </li>
-                ))}
-              </ul>
+              <h3 className={`mb-3 px-1 ${CAPS_LABEL}`}>Packing items</h3>
+              <DataTable
+                rows={product.packing_items!}
+                columns={PACKING_COLUMNS}
+                rowKey={(item) => item.sku}
+                minWidth={520}
+                mobileCard={(item) => (
+                  <>
+                    <p className="text-sm font-semibold">{item.description}</p>
+                    <p className="truncate text-xs font-medium text-neutral-600">{[item.sku, item.brand, item.packing].filter(Boolean).join(" · ")}</p>
+                  </>
+                )}
+              />
             </div>
           )}
         </div>

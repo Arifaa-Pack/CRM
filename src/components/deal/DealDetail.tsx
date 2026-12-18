@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowLeft, CalendarDays, Clock, Package, UserRound } from "lucide-react";
+import { ArrowLeft, CalendarDays, Clock, Package, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect } from "react";
 import { lostReasonLabel } from "@/config/stages";
@@ -89,15 +89,13 @@ export function DealDetail({ id }: { id: string }) {
   const isOverdue = now !== null && deal.next_action_at !== null && new Date(deal.next_action_at).getTime() < now;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4 md:space-y-5">
+    // Usability review (18 Dec): the full width with the same side space as Overview; on a laptop every row has a fixed
+    // height and a long card scrolls inside itself (like Overview's lists), so no card grows the page.
+    <div className="space-y-4 md:space-y-5 lg:[&_.section-body]:overflow-y-auto">
       <div className="flex items-center justify-between gap-2">
         <Link href="/pipeline" className="group press glass inline-flex h-10 items-center gap-2 rounded-full pr-4 pl-3 text-sm font-medium shadow-sm transition-colors hover-white">
           <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-1" /> Leads
         </Link>
-        {/* On a phone the chat sits at the bottom of the page: one tap jumps there. */}
-        <a href="#buyer-chat" className="press glass inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-medium shadow-sm hover-white lg:hidden">
-          <ArrowDown className="size-4" /> Buyer chat
-        </a>
       </div>
 
       <header className="animate-enter flex flex-wrap items-start justify-between gap-4">
@@ -147,13 +145,38 @@ export function DealDetail({ id }: { id: string }) {
         <StatCard index={6} icon={UserRound} label="Salesperson" value={<OwnerValue deal={deal} />} />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-3">
-        <div className="space-y-4 md:space-y-5 lg:col-span-2">
-          <DealRequests dealId={deal.id} />
-          <WinbackPanel deal={deal} />
+      {/* Usability review (18 Dec): rows like Overview, the cards of a row the same height and lined up. On a phone or
+          tablet it is one column, the buyer's reply box first. */}
+      {/* Row 1: the conversation. The chat fills its card and scrolls inside it. */}
+      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:h-[28rem] lg:grid-cols-3">
+        <div id="activity" className="flex min-h-0 scroll-mt-20 flex-col lg:col-span-2">
+          <ActivityChat deal={deal} className="min-h-0 flex-1" />
+        </div>
+        <div className="order-first flex min-h-0 flex-col gap-4 md:gap-5 lg:order-none [&>*:last-child]:min-h-0 [&>*:last-child]:flex-1">
+          <AiCard deal={deal} now={now} />
+          <BuyerConversation deal={deal} />
+        </div>
+      </div>
+
+      {/* Row 2: what needs an answer or follows the win, full width and only when there is one. */}
+      <DealRequests dealId={deal.id} />
+      <WinbackPanel deal={deal} />
+      <DealOrder deal={deal} />
+
+      {/* Rows 3 and 4: two cards side by side, each stretched to the taller one. */}
+      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:h-[26rem] lg:grid-cols-3">
+        <div className="flex min-h-0 flex-col lg:col-span-2 [&>*]:min-h-0 [&>*]:flex-1">
           <QuotePanel deal={deal} />
-          <DealOrder deal={deal} />
+        </div>
+        <div className="flex min-h-0 flex-col [&>*]:min-h-0 [&>*]:flex-1">
+          <DealControlsCard deal={deal} now={now} />
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:h-[22rem] lg:grid-cols-3">
+        <div className="flex min-h-0 flex-col lg:col-span-2 [&>*]:min-h-0 [&>*]:flex-1">
           <DealLines deal={deal} />
+        </div>
+        <div className="flex min-h-0 flex-col [&>*]:min-h-0 [&>*]:flex-1">
           <Section title="Contact" index={5}>
             <DetailList
               items={[
@@ -180,16 +203,6 @@ export function DealDetail({ id }: { id: string }) {
               Correct the phone, email or Telegram
             </Link>
           </Section>
-        </div>
-        <div className="space-y-4 md:space-y-5">
-          <AiCard deal={deal} now={now} />
-          <DealControlsCard deal={deal} now={now} />
-          <div id="buyer-chat" className="scroll-mt-20">
-            <BuyerConversation deal={deal} />
-          </div>
-          <div id="activity" className="scroll-mt-20">
-            <ActivityChat deal={deal} />
-          </div>
         </div>
       </div>
     </div>

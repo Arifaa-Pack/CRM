@@ -8,6 +8,7 @@ import type { Deal } from "@/lib/api/crm";
 import { formatRelative, humanize } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
 import { productsLine } from "@/components/pipeline/BuyerBoard";
+import { TABLE_HEAD_ROW } from "@/components/DataTable";
 
 /** Fixed widths keep every column lined up, whatever the text length. */
 const COLUMNS = [
@@ -70,9 +71,9 @@ export function PipelineTable({ deals, ownerName }: { deals: Deal[]; ownerName: 
           ))}
         </colgroup>
         <thead>
-          <tr className="text-left text-xs text-neutral-500">
+          <tr className={TABLE_HEAD_ROW}>
             {COLUMNS.map((column) => (
-              <th key={column.label} scope="col" className="px-4 py-3 font-medium">
+              <th key={column.label} scope="col" className="px-4 py-3">
                 {column.label}
               </th>
             ))}

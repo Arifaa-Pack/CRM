@@ -3,7 +3,6 @@
 import { Plus, SearchX } from "lucide-react";
 import { useState } from "react";
 import { can } from "@/config/roles";
-import { isClosedStage } from "@/config/stages";
 import type { DealStage } from "@/lib/api/client";
 import { useProducts } from "@/lib/api/catalogue";
 import { useRequestsByDeal } from "@/lib/api/change-requests";
@@ -71,8 +70,6 @@ export function PipelineScreen() {
   if (!deals) return <LoadingState />;
 
   const visibleDeals = applyFilters(deals, filters, nameOf);
-  const openCount = visibleDeals.filter((deal) => !isClosedStage(deal.stage)).length;
-  const wonCount = visibleDeals.filter((deal) => deal.stage === "WON").length;
   const clearFilters = () => {
     setFilters({ ...EMPTY_FILTERS, sort: filters.sort });
     setServerFilters(EMPTY_SERVER_FILTERS);
@@ -111,7 +108,7 @@ export function PipelineScreen() {
 
   return (
     <>
-      <PageHeader title="Leads" subtitle={`${openCount} open · ${wonCount} won`}>
+      <PageHeader title="Leads">
         <div className="flex flex-wrap items-center gap-2">
           <ExportButtons entity="deals" />
           <ViewToggle view={view} onViewChange={setView} />

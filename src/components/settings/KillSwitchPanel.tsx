@@ -24,6 +24,9 @@ const CHANNELS: { id: KillChannel; label: string }[] = [
 ];
 
 /** The kill switch: the admin, the manager or the MD (two-step sign-in) set the level or a channel; every change is logged. */
+/** Every level and channel box: one height, padding and corner, so the two rows match (usability review, 18 Dec). */
+const BOX = "flex h-28 w-full flex-col justify-start rounded-[1.75rem] p-4 text-left transition-colors disabled:cursor-default";
+
 export function KillSwitchPanel({ canSet }: { canSet: boolean }) {
   const { data: state } = useKillSwitch();
   // A level changes what buyers receive at once, so a click first asks to confirm.
@@ -38,7 +41,9 @@ export function KillSwitchPanel({ canSet }: { canSet: boolean }) {
       <p className="animate-enter px-1 text-sm">
         <span className="font-semibold">Stopped now:</span> {stopped.length ? stopped.join(", ") : "nothing, everything runs normally"}
       </p>
-      <ul className="animate-enter grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      {/* Usability review (18 Dec): both rows fill the full width (5 levels, 6 channels) and every box has the same
+          height, padding and text, so the two rows read as one set. */}
+      <ul className="animate-enter grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {LEVELS.map((level) => {
           const isCurrent = state.level === level.id;
           return (
@@ -47,10 +52,11 @@ export function KillSwitchPanel({ canSet }: { canSet: boolean }) {
                 disabled={!canSet || isCurrent}
                 onClick={() => setAsking(level.id)}
                 aria-pressed={isCurrent}
-                className={`lift h-full w-full rounded-[1.75rem] p-5 text-left transition-colors disabled:cursor-default ${isCurrent ? "panel-dark" : "panel hover-white"}`}
+                title={level.stops}
+                className={`lift ${BOX} ${isCurrent ? "panel-dark" : "panel hover-white"}`}
               >
-                <p className="text-lg font-medium tracking-tight">{level.label}</p>
-                <p className={`mt-1 text-sm ${isCurrent ? "text-neutral-300" : "text-neutral-500"}`}>{level.stops}</p>
+                <p className="font-medium tracking-tight">{level.label}</p>
+                <p className={`mt-1 line-clamp-2 text-sm ${isCurrent ? "text-neutral-300" : "text-neutral-500"}`}>{level.stops}</p>
               </button>
             </li>
           );
@@ -66,7 +72,7 @@ export function KillSwitchPanel({ canSet }: { canSet: boolean }) {
                 disabled={!canSet}
                 onClick={() => setAskingChannel(channel.id)}
                 aria-pressed={isOff}
-                className={`lift h-full w-full rounded-[1.75rem] p-4 text-left transition-colors disabled:cursor-default ${isOff ? "panel-dark" : "panel hover-white"}`}
+                className={`lift ${BOX} ${isOff ? "panel-dark" : "panel hover-white"}`}
               >
                 <p className="font-medium tracking-tight">{channel.label}</p>
                 <p className={`mt-1 text-sm ${isOff ? "text-neutral-300" : "text-neutral-500"}`}>{isOff ? "Off" : "On"}</p>

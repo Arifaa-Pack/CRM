@@ -96,7 +96,7 @@ export function AddProductForm({ categories, onClose }: { categories: string[]; 
         {check("website", "On the website")}
       </div>
       <details className="rounded-3xl border border-neutral-200 p-4">
-        <summary className="cursor-pointer text-sm font-medium">Website text (goes to the CMS as a draft; never a price)</summary>
+        <summary className="cursor-pointer text-xs font-bold tracking-wide text-black uppercase">Website text (goes to the CMS as a draft; never a price)</summary>
         <div className="mt-3 space-y-3">
           <TextInput label="Short description" value={form.shortDescription} onChange={(event) => update({ shortDescription: event.target.value })} maxLength={300} />
           <TextArea label="Description" value={form.descriptionText} onChange={(event) => update({ descriptionText: event.target.value })} maxLength={4000} rows={3} />

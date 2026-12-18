@@ -4,7 +4,8 @@
 import { useState } from "react";
 import { type Order, type OrderStatus, updateOrderStatus } from "@/lib/api/deal-work";
 import { formatDate } from "@/lib/format";
-import { DatePicker, INPUT } from "@/components/forms";
+import { DatePicker } from "@/components/DatePicker";
+import { INPUT } from "@/components/forms";
 import { Button } from "@/components/ui";
 
 // "in_production" is where an order starts; the API only lets you move it to the later steps (OrderStatus).
@@ -98,7 +99,7 @@ export function OrderNextStep({ order, canCancel }: { order: Order; canCancel: b
           </span>
         )}
         <span className="w-48 max-w-full" title="Leave empty for today">
-          <DatePicker value={onDate} onChange={(event) => setOnDate(event.target.value)} aria-label="On date (empty = today)" />
+          <DatePicker value={onDate} onChange={setOnDate} label="On date (empty = today)" placeholder="Today" className={INPUT} />
         </span>
       </div>
       <div className="flex flex-wrap gap-2">

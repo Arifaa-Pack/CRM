@@ -62,7 +62,7 @@ export function Sidebar() {
     <aside className="panel relative z-50 flex items-center justify-between gap-3 px-3 py-2.5 md:sticky md:top-4 md:h-[calc(100vh-2rem)] md:w-56 md:shrink-0 md:flex-col md:items-stretch md:justify-start md:p-4 md:pt-6">
       <Link href="/" className="group flex shrink-0 items-center gap-3 md:items-end md:border-b md:border-neutral-200 md:px-3 md:pb-5">
         <BrandMark size={40} className="transition-transform duration-500 group-hover:-rotate-6" />
-        <span className="hidden text-xl leading-none font-semibold tracking-tight md:inline">Arifaa</span>
+        <span className="hidden text-xl leading-none font-bold tracking-tight md:inline">Arifaa</span>
       </Link>
       {/* On short screens the links scroll here, so the person card (with Log out) stays in view. */}
       <div ref={scroller} className="sidebar-scroll min-w-0 flex-1 md:-mx-1 md:mt-6 md:min-h-0 md:overflow-y-auto md:px-1 md:py-3">

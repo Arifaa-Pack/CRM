@@ -8,7 +8,7 @@ import { countryName, formatDateTime, humanize, languageName } from "@/lib/forma
 import { useProducts } from "@/lib/api/catalogue";
 import { type NewStaff, type StaffAccount, type StaffPatch, createStaff, editStaff, issueOneTimePassword, resetStaffMfa, setAvailability, unlockStaff, useStaffAccounts, useStaffLockouts } from "@/lib/api/admin";
 import { type Column, DataTable } from "@/components/DataTable";
-import { FormCard, Select, TextInput } from "@/components/forms";
+import { FIELD_LABEL, FormCard, Select, TextInput } from "@/components/forms";
 import { Button, ErrorState, LoadingState } from "@/components/ui";
 import { useSession } from "@/store/session";
 
@@ -166,7 +166,7 @@ function UserEditor({ account, staff, canManage, selfId, onClose }: { account: S
             <TextInput label="Countries (2 letters, e.g. AE, IN)" value={countries} onChange={(event) => setCountries(event.target.value)} />
           </div>
           <div>
-            <p className="mb-1.5 px-1 text-xs text-neutral-500">Product categories</p>
+            <p className={`mb-1.5 px-1 ${FIELD_LABEL}`}>Product categories</p>
             <div className="flex flex-wrap gap-2">
               {categoryOptions.map((code) => (
                 <button key={code} type="button" aria-pressed={categories.includes(code)} onClick={() => toggleCategory(code)} className={`press h-8 rounded-full px-3 text-xs shadow-sm transition-colors ${categories.includes(code) ? "bg-black font-medium text-white" : "glass text-neutral-600 hover-white"}`}>

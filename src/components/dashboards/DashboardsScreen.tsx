@@ -152,8 +152,8 @@ function Dashboards({ today }: { today: number }) {
               </button>
             );
           })}
-          <DateInput label="From" value={period.from} max={period.to} onChange={(event) => setPeriod((current) => ({ ...current, from: event.target.value }))} />
-          <DateInput label="To" value={period.to} min={period.from} onChange={(event) => setPeriod((current) => ({ ...current, to: event.target.value }))} />
+          <DateInput label="From" value={period.from} max={period.to} onChange={(from) => setPeriod((current) => ({ ...current, from }))} />
+          <DateInput label="To" value={period.to} min={period.from} onChange={(to) => setPeriod((current) => ({ ...current, to }))} />
         </div>
       </PageHeader>
       {sales.error && !sales.data ? <ErrorState message={sales.error.message} /> : sales.data ? <SalesSection board={sales.data} /> : <LoadingState />}

@@ -23,7 +23,7 @@ export function RequestsScreen() {
 
   return (
     <>
-      <PageHeader title="Requests" subtitle={requests ? `${requests.length} ${status}` : undefined}>
+      <PageHeader title="Requests">
         <SegmentedControl options={tabs} value={status} onChange={setStatus} label="Status" />
       </PageHeader>
 

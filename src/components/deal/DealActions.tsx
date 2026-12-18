@@ -61,8 +61,8 @@ function WonForm({ deal, onClose }: { deal: DealDetail; onClose: () => void }) {
 
   if (order) {
     return (
-      <div className="animate-enter space-y-4 rounded-3xl border border-neutral-200 bg-white/60 p-5">
-        <p className="text-sm font-semibold">
+      <div className="animate-enter panel space-y-4 p-5 sm:p-6">
+        <p className="text-sm font-bold tracking-wide text-black uppercase">
           Won · order {order.number}
           {finalQuote && ` from quote v${finalQuote.version_no}`}
         </p>
@@ -104,11 +104,11 @@ function WonForm({ deal, onClose }: { deal: DealDetail; onClose: () => void }) {
         <TextInput label="Amount" type="number" min="0.01" step="any" value={advance.amount} onChange={(event) => updateAdvance({ amount: event.target.value })} />
         <TextInput label="Currency" value={advance.currency} onChange={(event) => updateAdvance({ currency: event.target.value })} maxLength={3} />
         <TextInput label="Method" placeholder="Bank transfer" value={advance.method} onChange={(event) => updateAdvance({ method: event.target.value })} maxLength={100} />
-        <DateInput label="Paid on" value={advance.paid_on} onChange={(event) => updateAdvance({ paid_on: event.target.value })} />
+        <DateInput label="Paid on" value={advance.paid_on} onChange={(paid_on) => updateAdvance({ paid_on })} />
         <TextInput label="Reference" className="col-span-2" value={advance.reference} onChange={(event) => updateAdvance({ reference: event.target.value })} maxLength={200} />
       </div>
       <TextArea label="Payment note" rows={2} value={advance.note} onChange={(event) => updateAdvance({ note: event.target.value })} maxLength={2000} />
-      <DateInput label="Expected re-order (optional)" value={reorderDate} onChange={(event) => setReorderDate(event.target.value)} />
+      <DateInput label="Expected re-order (optional)" value={reorderDate} onChange={setReorderDate} />
     </FormCard>
   );
 }

@@ -33,7 +33,7 @@ type Step =
   | { name: "RESET" };
 
 const TITLES: Record<Step["name"], string> = {
-  SIGN_IN: "Log in",
+  SIGN_IN: "Login",
   CHOOSE: "Verify it's you",
   CODE: "Verify it's you",
   NEW_PASSWORD: "Set a new password",
@@ -48,7 +48,7 @@ const LINK = "press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-50
 function Field({ label, ...props }: { label: string } & InputHTMLAttributes<HTMLInputElement>) {
   return (
     <label className="block">
-      <span className="mb-1.5 block px-1 text-xs text-neutral-500">{label}</span>
+      <span className="mb-1.5 block px-1 text-sm font-semibold text-black">{label}</span>
       <input required className={INPUT} {...props} />
     </label>
   );
@@ -59,7 +59,7 @@ function PasswordField({ label, ...props }: { label: string } & InputHTMLAttribu
   const [isShown, setIsShown] = useState(false);
   return (
     <label className="block">
-      <span className="mb-1.5 block px-1 text-xs text-neutral-500">{label}</span>
+      <span className="mb-1.5 block px-1 text-sm font-semibold text-black">{label}</span>
       <span className="relative block">
         <input required className={`${INPUT} pr-12`} {...props} type={isShown ? "text" : "password"} />
         <button type="button" onClick={() => setIsShown((shown) => !shown)} aria-label={isShown ? "Hide password" : "Show password"} className="press absolute inset-y-1 right-1 grid w-9 place-items-center rounded-full text-neutral-500 hover-white hover:text-black">
@@ -168,25 +168,28 @@ export function LoginScreen() {
   return (
     <main className="grid min-h-screen place-items-center px-4">
       <GlassBackdrop />
-      <div className="animate-enter panel w-full max-w-sm p-8">
+      {/* Wider, with more room inside; the same card for every step: Login, the code, Forgot Password, all one size on a laptop (one minimum height, the content centred) (usability review, 18 Dec). */}
+      <div className="animate-enter panel flex w-full max-w-md flex-col justify-center p-8 sm:min-h-[29rem] sm:p-10">
         <BrandMark size={56} className="mx-auto block" />
-        <h1 className="mt-4 text-center text-3xl font-light tracking-tight">{TITLES[step.name]}</h1>
+        {/* Usability review (18 Dec): the title, the field labels and "Forgot Password?" are black and bold. */}
+        <h1 className="mt-4 text-center text-3xl font-bold tracking-tight text-black">{TITLES[step.name]}</h1>
 
         {step.name === "SIGN_IN" && (
           <form onSubmit={handleSignIn} className="mt-8 space-y-4">
-            <Field label="Work email" type="email" autoFocus value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" />
+            <Field label="Email" type="email" autoFocus value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" />
             <PasswordField label="Password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" />
             {message && <p className="text-sm font-medium">{message}</p>}
-            <SubmitButton isBusy={isBusy}>Continue</SubmitButton>
-            <button type="button" onClick={() => goTo({ name: "FORGOT" })} className={`${LINK} mx-auto block`}>
-              Forgot password?
+            <SubmitButton isBusy={isBusy}>Login</SubmitButton>
+            {/* Black and bold, so it is easy to find (usability review, 18 Dec). */}
+            <button type="button" onClick={() => goTo({ name: "FORGOT" })} className={`${LINK} mx-auto block text-sm! font-bold! text-black!`}>
+              Forgot Password?
             </button>
           </form>
         )}
 
         {step.name === "CHOOSE" && (
           <div className="mt-8 space-y-3">
-            <p className="text-center text-sm text-neutral-500">How do you want to get your code?</p>
+            <p className="text-center text-sm font-semibold text-black">How do you want to get your code?</p>
             {step.challenge.methods.includes("totp") && (
               <button type="button" disabled={isBusy} onClick={() => goTo({ name: "CODE", challenge: step.challenge, method: "totp" })} className="press h-11 w-full rounded-full bg-black text-sm font-medium text-white shadow-md hover:bg-neutral-800 disabled:bg-neutral-400">
                 Authenticator app
@@ -198,9 +201,8 @@ export function LoginScreen() {
               </button>
             )}
             {/* #333 (17 Dec): the emailed code and the app are both the two-step sign-in, with the same rights. */}
-            <p className="text-center text-sm text-neutral-500">Either code signs you in with every right your role has.</p>
             {message && <p className="text-sm font-medium">{message}</p>}
-            <button type="button" onClick={() => goTo({ name: "SIGN_IN" })} className={`${LINK} mx-auto block`}>
+            <button type="button" onClick={() => goTo({ name: "SIGN_IN" })} className={`${LINK} mx-auto block text-sm! font-bold! text-black!`}>
               Back
             </button>
           </div>
@@ -208,11 +210,11 @@ export function LoginScreen() {
 
         {step.name === "CODE" && (
           <form onSubmit={handleCode(step.challenge, step.method)} className="mt-8 space-y-4">
-            <p className="text-center text-sm text-neutral-500">{step.method === "totp" ? "Enter the code from your authenticator app." : "Enter the code from your email."}</p>
+            <p className="text-center text-sm font-semibold text-black">{step.method === "totp" ? "Enter the code from your authenticator app." : "Enter the code from your email."}</p>
             {step.method === "email" && <p className="text-center text-sm font-medium text-black">An emailed code can’t approve quotes</p>}
             {codeField}
             {message && <p className="text-sm font-medium">{message}</p>}
-            <SubmitButton isBusy={isBusy}>Log in</SubmitButton>
+            <SubmitButton isBusy={isBusy}>Login</SubmitButton>
             <div className="flex justify-center gap-1">
               {step.method === "email" && (
                 <button type="button" disabled={isBusy} onClick={submit(() => askForEmailCode(step.challenge))} className={LINK}>
@@ -220,7 +222,7 @@ export function LoginScreen() {
                 </button>
               )}
               {/* Back to the choice, so the person can switch between the app and the email code. */}
-              <button type="button" onClick={() => goTo({ name: "CHOOSE", challenge: step.challenge })} className={LINK}>
+              <button type="button" onClick={() => goTo({ name: "CHOOSE", challenge: step.challenge })} className={`${LINK} text-sm! font-bold! text-black!`}>
                 Use another way
               </button>
             </div>
@@ -238,10 +240,10 @@ export function LoginScreen() {
 
         {step.name === "FORGOT" && (
           <form onSubmit={handleForgot} className="mt-8 space-y-4">
-            <Field label="Work email" type="email" autoFocus value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" />
+            <Field label="Email" type="email" autoFocus value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" />
             {message && <p className="text-sm font-medium">{message}</p>}
             <SubmitButton isBusy={isBusy}>Send code</SubmitButton>
-            <button type="button" onClick={() => goTo({ name: "SIGN_IN" })} className={`${LINK} mx-auto block`}>
+            <button type="button" onClick={() => goTo({ name: "SIGN_IN" })} className={`${LINK} mx-auto block text-sm! font-bold! text-black!`}>
               Back
             </button>
           </form>
@@ -253,7 +255,7 @@ export function LoginScreen() {
             {codeField}
             {newPasswordField}
             <SubmitButton isBusy={isBusy}>Change password</SubmitButton>
-            <button type="button" onClick={() => goTo({ name: "SIGN_IN" })} className={`${LINK} mx-auto block`}>
+            <button type="button" onClick={() => goTo({ name: "SIGN_IN" })} className={`${LINK} mx-auto block text-sm! font-bold! text-black!`}>
               Back
             </button>
           </form>

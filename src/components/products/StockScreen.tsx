@@ -135,7 +135,7 @@ export function StockScreen() {
       {error && !stock ? (
         <ErrorState message={error.message} />
       ) : stock ? (
-        <DataTable rows={shown} columns={columns} rowKey={(item) => item.id} minWidth={900} emptyText="No stock yet" mobileCard={card} capsHeaders />
+        <DataTable rows={shown} columns={columns} rowKey={(item) => item.id} minWidth={900} emptyText="No stock yet" mobileCard={card} />
       ) : (
         <LoadingState />
       )}

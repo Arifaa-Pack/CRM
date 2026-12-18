@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { QuoteVersion } from "@/lib/api/crm";
 import { formatCount, formatDate, formatMoney, humanize } from "@/lib/format";
 import { decisionText, sentText } from "@/components/quote/quoteStatus";
+import { TABLE_HEAD_ROW } from "@/components/DataTable";
 
 /** The rows compared; a row whose two values differ is shown in bold. */
 function rowsOf(version: QuoteVersion): [label: string, value: string][] {
@@ -25,7 +26,7 @@ export function QuoteCompare({ older, newer, onClose }: { older: QuoteVersion; n
   const newerRows = new Map(rowsOf(newer));
   const labels = [...new Set([...olderRows.keys(), ...newerRows.keys()])];
 
-  const header = (version: QuoteVersion): ReactNode => <th className="px-3 py-2 text-left text-xs font-semibold">Version {version.version_no}</th>;
+  const header = (version: QuoteVersion): ReactNode => <th className="px-3 py-3 text-left">Version {version.version_no}</th>;
 
   return (
     <div className="animate-enter mt-5 overflow-x-auto rounded-3xl border border-neutral-200 bg-white/60 p-3">
@@ -37,7 +38,7 @@ export function QuoteCompare({ older, newer, onClose }: { older: QuoteVersion; n
       </div>
       <table className="table-hover w-full min-w-[480px] table-fixed text-sm">
         <thead>
-          <tr className="text-neutral-500">
+          <tr className={TABLE_HEAD_ROW}>
             <th className="w-1/4 px-3 py-2" />
             {header(older)}
             {header(newer)}

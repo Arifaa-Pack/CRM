@@ -91,7 +91,6 @@ export function OrderHistoryList() {
         activeKey={openId}
         onRowClick={(order) => setOpenId(order.id)}
         emptyText="No delivered orders yet"
-        capsHeaders
         mobileCard={(order) => (
           <>
             <p className="text-sm font-semibold">{order.number}</p>

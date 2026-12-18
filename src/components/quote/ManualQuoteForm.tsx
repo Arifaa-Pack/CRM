@@ -40,7 +40,7 @@ export function ManualQuoteForm({ dealId, currency, initialLines = [], onClose }
   };
 
   return (
-    <FormCard title="Manual quote" submitLabel={isSaving ? "Sending…" : "Send for approval"} canSubmit={isValid && !isSaving} onSubmit={() => void submit()} onCancel={onClose}>
+    <FormCard title="Manual quote" submitLabel={isSaving ? "Sending…" : "Approve"} canSubmit={isValid && !isSaving} onSubmit={() => void submit()} onCancel={onClose}>
       <div className="space-y-3">
         {lines.map((line) => (
           <div key={line.key} className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[1fr_7rem_5rem_8rem_2.5rem]">

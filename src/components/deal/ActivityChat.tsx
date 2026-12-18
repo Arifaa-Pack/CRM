@@ -28,7 +28,7 @@ const isMessage = (event: TimelineEvent) => event.kind === "message" || event.ch
 const isFromBuyer = (event: TimelineEvent) => event.direction === "in" || event.actor_type === "buyer";
 
 /** §20.4 the deal's history as a chat: the buyer on the left, the AI and staff on the right, oldest at the top. */
-export function ActivityChat({ deal }: { deal: DealDetail }) {
+export function ActivityChat({ deal, className }: { deal: DealDetail; className?: string }) {
   const { data: events } = useTimeline(deal.id);
   const { nameOf } = useStaffNames();
   const now = useNow();
@@ -50,11 +50,11 @@ export function ActivityChat({ deal }: { deal: DealDetail }) {
   };
 
   return (
-    <Section title="Activity" index={5}>
+    <Section title="Activity" index={5} className={className}>
       {!events && <div className="h-24 animate-pulse rounded-2xl bg-neutral-100" />}
       {events?.length === 0 && <p className="text-sm text-neutral-400">No activity yet</p>}
       {history.length > 0 && (
-        <div ref={scroller} className="scroll-thin -mx-2 max-h-[30rem] space-y-2 overflow-y-auto rounded-3xl bg-black/[0.035] p-3">
+        <div ref={scroller} className="scroll-thin max-h-[30rem] min-h-0 flex-1 space-y-2 overflow-y-auto rounded-3xl bg-black/[0.035] p-3 lg:max-h-none">
           {history.map((event, index) => {
             const isNewDay = index === 0 || dayKey(history[index - 1].at) !== dayKey(event.at);
             const fromBuyer = isFromBuyer(event);

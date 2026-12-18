@@ -66,7 +66,7 @@ function LineForm({ deal, line, products, onClose }: { deal: DealDetail; line?: 
         <Select label="Unit" value={draft.unit} onChange={(event) => update({ unit: event.target.value })} options={LINE_UNITS} />
         <TextInput label="Country (2 letters)" value={draft.country} onChange={(event) => update({ country: event.target.value })} maxLength={2} />
         <TextInput label="City" value={draft.city} onChange={(event) => update({ city: event.target.value })} />
-        <DateInput label="Needed by" className="col-span-2" value={draft.neededBy} onChange={(event) => update({ neededBy: event.target.value })} />
+        <DateInput label="Needed by" className="col-span-2" value={draft.neededBy} onChange={(neededBy) => update({ neededBy })} />
         {line && (
           <TextInput
             label="Units per shipping carton"

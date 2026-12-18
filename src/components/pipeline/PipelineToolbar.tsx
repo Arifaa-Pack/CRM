@@ -1,10 +1,11 @@
 "use client";
 
-import { Columns3, List, Search, SlidersHorizontal, UsersRound, X } from "lucide-react";
+import { Columns3, List, SlidersHorizontal, UsersRound, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { type PipelineFilters, type PipelineSort, hasActiveFilters } from "@/lib/pipeline-cards";
 import { SegmentedControl } from "@/components/ui";
 import { Dropdown } from "@/components/Dropdown";
+import { SearchBox } from "@/components/DataTable";
 
 /** #180: by buyer (the default), the stage board, or the table. */
 export type PipelineView = "BUYERS" | "BOARD" | "TABLE";
@@ -21,7 +22,8 @@ const VIEWS = [
   { id: "TABLE", label: "Table", icon: List },
 ] as const;
 
-const CONTROL = "glass h-10 rounded-full text-sm shadow-sm transition-[background-color,box-shadow,border-color] outline-none hover-white hover:shadow-md focus:border-black";
+// Filter controls read like the search box's placeholder: semibold, slightly spaced, dark grey (usability review, 18 Dec).
+const CONTROL = "glass h-10 rounded-full text-sm font-semibold tracking-wide text-neutral-600 shadow-sm transition-[background-color,box-shadow,border-color] outline-none hover-white hover:shadow-md focus:border-black";
 
 /** Filters the backend applies (§20.3 / §7A.3): country, product, value range, and the team board's flags. */
 export interface ServerFilters {
@@ -55,7 +57,7 @@ interface PipelineToolbarProps {
 
 function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
   return (
-    <button type="button" aria-pressed={checked} onClick={() => onChange(!checked)} className={`press h-10 rounded-full px-4 text-sm shadow-sm transition-colors ${checked ? "bg-black font-medium text-white" : "glass text-neutral-600 hover-white"}`}>
+    <button type="button" aria-pressed={checked} onClick={() => onChange(!checked)} className={`press h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm transition-colors ${checked ? "bg-black text-white" : "glass text-neutral-600 hover-white"}`}>
       {label}
     </button>
   );
@@ -85,16 +87,7 @@ export function PipelineToolbar({ areFiltersOpen, onToggleFilters, filters, serv
     <>
     <div ref={marker} aria-hidden className="h-px" />
     <div className={`animate-enter sticky top-0 z-20 -mx-1 mb-4 flex flex-wrap items-center gap-2 rounded-b-3xl px-1 py-2.5 transition-[background-color,box-shadow] duration-300 md:-mx-4 md:px-4 ${isStuck ? "bg-background/95 shadow-[0_12px_24px_-18px_rgb(0_0_0/0.35)] backdrop-blur-md" : ""}`}>
-      <label className="relative w-full sm:w-64">
-        <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-neutral-400" />
-        <input
-          type="search"
-          value={filters.search}
-          onChange={(event) => update({ search: event.target.value })}
-          placeholder="Search Deals"
-          className={`${CONTROL} w-full pr-4 pl-10 placeholder:text-neutral-400`}
-        />
-      </label>
+      <SearchBox value={filters.search} onChange={(search) => update({ search })} placeholder="Search Deals" />
 
       {owners.length > 0 && (
         <Dropdown
@@ -102,7 +95,7 @@ export function PipelineToolbar({ areFiltersOpen, onToggleFilters, filters, serv
           value={filters.ownerId}
           options={[{ value: "", label: "All owners" }, ...owners.map((owner) => ({ value: owner.id, label: owner.name }))]}
           onChange={(next) => update({ ownerId: next })}
-          className={`${CONTROL} min-w-0 flex-1 px-4 sm:flex-none ${filters.ownerId ? "border-black font-medium" : "text-neutral-600"}`}
+          className={`${CONTROL} min-w-0 flex-1 px-4 sm:flex-none ${filters.ownerId ? "border-black text-black" : ""}`}
         />
       )}
 
@@ -110,7 +103,7 @@ export function PipelineToolbar({ areFiltersOpen, onToggleFilters, filters, serv
         type="button"
         aria-expanded={areFiltersOpen}
         onClick={onToggleFilters}
-        className={`press flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm shadow-sm transition-colors ${hiddenCount ? "bg-black font-medium text-white" : "glass text-neutral-600 hover-white"}`}
+        className={`press flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm transition-colors ${hiddenCount ? "bg-black text-white" : "glass text-neutral-600 hover-white"}`}
       >
         <SlidersHorizontal className="size-4" /> Filters{hiddenCount ? ` (${hiddenCount})` : ""}
       </button>
@@ -135,7 +128,7 @@ export function PipelineToolbar({ areFiltersOpen, onToggleFilters, filters, serv
             onChange={(event) => updateServer({ country: event.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2) })}
             placeholder="Country (e.g. AE)"
             aria-label="Country code, 2 letters (e.g. AE)"
-            className={`${CONTROL} w-40 px-4 placeholder:text-neutral-400`}
+            className={`${CONTROL} w-40 px-4 placeholder:font-semibold placeholder:tracking-wide placeholder:text-neutral-600`}
           />
           {products.length > 0 && (
             <Dropdown
@@ -143,11 +136,11 @@ export function PipelineToolbar({ areFiltersOpen, onToggleFilters, filters, serv
               value={serverFilters.productId}
               options={[{ value: "", label: "All products" }, ...products.map((product) => ({ value: product.id, label: product.name }))]}
               onChange={(next) => updateServer({ productId: next })}
-              className={`${CONTROL} min-w-0 flex-1 px-4 sm:flex-none ${serverFilters.productId ? "font-medium" : "text-neutral-600"}`}
+              className={`${CONTROL} min-w-0 flex-1 px-4 sm:flex-none ${serverFilters.productId ? "text-black" : ""}`}
             />
           )}
-          <input type="number" min="0" value={serverFilters.minValue} onChange={(event) => updateServer({ minValue: event.target.value })} placeholder="Min AED" aria-label="Minimum value in AED" className={`${CONTROL} w-32 px-4 placeholder:text-neutral-400`} />
-          <input type="number" min="0" value={serverFilters.maxValue} onChange={(event) => updateServer({ maxValue: event.target.value })} placeholder="Max AED" aria-label="Maximum value in AED" className={`${CONTROL} w-32 px-4 placeholder:text-neutral-400`} />
+          <input type="number" min="0" value={serverFilters.minValue} onChange={(event) => updateServer({ minValue: event.target.value })} placeholder="Min AED" aria-label="Minimum value in AED" className={`${CONTROL} w-32 px-4 placeholder:font-semibold placeholder:tracking-wide placeholder:text-neutral-600`} />
+          <input type="number" min="0" value={serverFilters.maxValue} onChange={(event) => updateServer({ maxValue: event.target.value })} placeholder="Max AED" aria-label="Maximum value in AED" className={`${CONTROL} w-32 px-4 placeholder:font-semibold placeholder:tracking-wide placeholder:text-neutral-600`} />
           {canSeeTeamFlags && <Toggle label="Unassigned" checked={serverFilters.unassigned} onChange={(unassigned) => updateServer({ unassigned })} />}
           {canSeeTeamFlags && <Toggle label="Escalated" checked={serverFilters.escalated} onChange={(escalated) => updateServer({ escalated })} />}
           <Toggle label="Opted out" checked={serverFilters.optedOut} onChange={(optedOut) => updateServer({ optedOut })} />

@@ -5,7 +5,8 @@ import { useRef, useState } from "react";
 import { type FieldChange as FieldChangeOut, type TierChange as TierChangeOut, type WorkbookApplied, type WorkbookIssue as IssueOut, type WorkbookPreview, applyWorkbook, downloadWorkbook, previewWorkbook } from "@/lib/api/catalogue";
 import { humanize } from "@/lib/format";
 import { showToast } from "@/components/Toaster";
-import { Button } from "@/components/ui";
+import { Button, CAPS_LABEL } from "@/components/ui";
+import { TABLE_CARD, TABLE_HEAD_ROW } from "@/components/DataTable";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -28,13 +29,13 @@ function Changes({ changes }: { changes: FieldChangeOut[] }) {
 function Issues({ title, issues }: { title: string; issues: IssueOut[] }) {
   return (
     <div className="space-y-2">
-      <p className="text-sm font-semibold">{title}</p>
-      <div className="overflow-x-auto rounded-2xl ring-1 ring-black/5">
-        <table className="table-hover w-full min-w-[480px] text-left text-xs">
-          <thead className="bg-black/5 text-neutral-500">
-            <tr>
+      <p className={CAPS_LABEL}>{title}</p>
+      <div className={TABLE_CARD}>
+        <table className="table-hover w-full min-w-[480px] text-left text-sm">
+          <thead>
+            <tr className={TABLE_HEAD_ROW}>
               {["Sheet", "Row", "Column", "Problem"].map((label) => (
-                <th key={label} className="px-3 py-2 font-medium">
+                <th key={label} className="px-3 py-3">
                   {label}
                 </th>
               ))}
@@ -42,7 +43,7 @@ function Issues({ title, issues }: { title: string; issues: IssueOut[] }) {
           </thead>
           <tbody>
             {issues.map((issue) => (
-              <tr key={`${issue.sheet}-${issue.row}-${issue.column}-${issue.message}`} className="border-t border-dashed border-neutral-200">
+              <tr key={`${issue.sheet}-${issue.row}-${issue.column}-${issue.message}`} className="border-t border-dashed border-neutral-200 first:border-t-0">
                 <td className="px-3 py-2">{issue.sheet}</td>
                 <td className="px-3 py-2">{issue.row}</td>
                 <td className="px-3 py-2">{issue.column}</td>

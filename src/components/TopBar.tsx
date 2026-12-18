@@ -68,7 +68,7 @@ function AttentionBell() {
             className="absolute top-full right-0 z-40 mt-2 w-[26rem] max-w-[calc(100vw-1.5rem)] rounded-3xl bg-white p-3 shadow-2xl ring-1 ring-black/5"
           >
             <div className="px-1 pt-1 pb-3">
-              <SegmentedControl options={tabs} value={shownTab} onChange={setTab} label="Bell" />
+              <SegmentedControl options={tabs} value={shownTab} onChange={setTab} label="Bell" fill />
             </div>
             {shownTab === "NOTIFICATIONS" ? (
               <NotificationList items={notifications?.items ?? []} unread={unread} now={now} onOpen={() => setIsOpen(false)} />

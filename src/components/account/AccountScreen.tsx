@@ -119,7 +119,8 @@ export function AccountScreen() {
   const { user, role } = useSession();
   if (!user) return <LoadingState />;
   return (
-    <div className="mx-auto max-w-3xl space-y-4 md:space-y-5">
+    // The full width, with the same side space as Overview and every other page (usability review, 18 Dec).
+    <div className="space-y-4 md:space-y-5">
       <PageHeader title={user.full_name} subtitle={`${ROLE_LABEL[role]} · ${user.email}`} />
       <Section title="Sign-in" index={1}>
         <div className="flex flex-wrap items-start gap-3">

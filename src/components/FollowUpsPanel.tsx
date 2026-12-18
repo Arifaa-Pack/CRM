@@ -5,6 +5,7 @@ import { isClosedStage, stageLabel } from "@/config/stages";
 import type { Deal } from "@/lib/api/crm";
 import { formatHour, formatRelative } from "@/lib/format";
 import { DealRow, EmptyRow, Panel } from "@/components/lists";
+import { CAPS_LABEL } from "@/components/ui";
 
 const UPCOMING_LIMIT = 5;
 
@@ -29,7 +30,7 @@ function Group({ title, items, total = items.length, ownerName, trailingFor, isU
   if (!items.length) return null;
   return (
     <div className="px-4 pb-3">
-      <p className="px-2 pb-2 text-xs font-medium text-neutral-500">
+      <p className={`px-2 pb-2 ${CAPS_LABEL}`}>
         {title} · {total > items.length ? `${items.length} of ${total}` : items.length}
       </p>
       <ul className="space-y-2">

@@ -1,6 +1,5 @@
 "use client";
 
-import { Search } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { useState } from "react";
 import { useInbox } from "@/lib/api/crm";
@@ -8,9 +7,11 @@ import { useOrders } from "@/lib/api/records";
 import { useNow } from "@/hooks/useNow";
 import { inboxKindLabel, inboxTabLabel, inboxTabOf, isClosableTask } from "@/lib/api/tasks";
 import { EmptyRow, InboxRow } from "@/components/lists";
+import { SearchBox } from "@/components/DataTable";
 import { TaskActions } from "@/components/TaskActions";
 import { OrderHistoryList } from "@/components/records/OrderHistoryScreen";
-import { ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
+import { CAPS_LABEL, ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
+import type { InboxItem } from "@/lib/api/crm";
 
 const ALL = "all";
 /** Bug 16: delivered orders and their messages, as the last tab of the Inbox. */
@@ -18,6 +19,18 @@ const ORDER_HISTORY = "order_history";
 
 /** Items without Mark done (approvals, buyer requests…) are finished on the deal page: say so. */
 const DonePageHint = () => <p className="text-xs text-neutral-500">Done on the deal page</p>;
+
+/** The list split by urgency, like the Overview's Follow-ups (usability review, 18 Dec). Items keep their order inside. */
+function groupByUrgency(items: InboxItem[], now: number): { title: string; items: InboxItem[] }[] {
+  const endOfToday = new Date(now).setHours(23, 59, 59, 999);
+  const dueMs = (item: InboxItem) => (item.due_at ? new Date(item.due_at).getTime() : null);
+  return [
+    { title: "Overdue", items: items.filter((item) => item.overdue) },
+    { title: "Due today", items: items.filter((item) => !item.overdue && dueMs(item) !== null && dueMs(item)! <= endOfToday) },
+    { title: "Later", items: items.filter((item) => !item.overdue && dueMs(item) !== null && dueMs(item)! > endOfToday) },
+    { title: "No deadline", items: items.filter((item) => !item.overdue && dueMs(item) === null) },
+  ].filter((group) => group.items.length > 0);
+}
 
 /** §20.2 My inbox: everything waiting for this person, overdue first, then by due time. */
 export function InboxScreen() {
@@ -40,37 +53,42 @@ export function InboxScreen() {
     .filter((item) => kind === ALL || inboxTabOf(item.kind) === kind)
     .filter((item) => !query || `${item.title} ${item.deal_number} ${inboxKindLabel(item.kind)}`.toLowerCase().includes(query))
     .sort((a, b) => Number(b.overdue) - Number(a.overdue) || (a.due_at ?? "~").localeCompare(b.due_at ?? "~"));
-  const overdueCount = inbox.filter((item) => item.overdue).length;
 
   return (
     <>
-      <PageHeader title="Inbox" subtitle={overdueCount > 0 ? `${inbox.length} waiting · ${overdueCount} overdue` : `${inbox.length} waiting`}>
+      <PageHeader title="Inbox">
         <SegmentedControl options={[...tabs, { id: ORDER_HISTORY, label: `Order history (${delivered?.length ?? 0})` }]} value={kind} onChange={setKind} label="Type" />
       </PageHeader>
       {kind === ORDER_HISTORY ? (
         <OrderHistoryList />
       ) : (
-      <section className="animate-enter panel p-4">
-        <label className="relative mb-3 block sm:w-72">
-          <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-neutral-400" />
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search By Deal Or Task"
-            className="glass h-10 w-full rounded-full pr-4 pl-10 text-sm shadow-sm outline-none placeholder:text-neutral-400 hover-white focus:border-black"
-          />
-        </label>
+      // The same card as the Overview's lists: the rows grouped by urgency under bold capitals headings.
+      <>
+      {/* The search sits above the card, like on Contacts, Catalog and Inventory (usability review, 18 Dec). */}
+      <div className="mb-4">
+        <SearchBox value={search} onChange={setSearch} placeholder="Search By Deal Or Task" />
+      </div>
+      <section className="animate-enter panel">
         {/* A new list per tab: switching shows it at once; only an item finished in place fades out. */}
-        <ul key={kind} className="space-y-2">
-          <AnimatePresence initial={false}>
-            {items.map((item) => (
-              <InboxRow key={`${item.kind}-${item.ref_id}`} item={item} now={now} showKind={kind === ALL || kind === inboxTabOf("final_quote_needed")} footer={isClosableTask(item.kind) ? <TaskActions taskId={item.ref_id} /> : <DonePageHint />} />
-            ))}
-          </AnimatePresence>
-        </ul>
-        {items.length === 0 && <EmptyRow text={query ? "Nothing matches your search" : "Nothing waiting"} />}
+        <div key={kind} className="space-y-4 p-4 pt-5">
+          {groupByUrgency(items, now).map((group) => (
+            <div key={group.title}>
+              <p className={`px-2 pb-2 ${CAPS_LABEL}`}>
+                {group.title} · {group.items.length}
+              </p>
+              <ul className="space-y-2">
+                <AnimatePresence initial={false}>
+                  {group.items.map((item) => (
+                    <InboxRow key={`${item.kind}-${item.ref_id}`} item={item} now={now} showKind={kind === ALL || kind === inboxTabOf("final_quote_needed")} footer={isClosableTask(item.kind) ? <TaskActions taskId={item.ref_id} /> : <DonePageHint />} />
+                  ))}
+                </AnimatePresence>
+              </ul>
+            </div>
+          ))}
+          {items.length === 0 && <EmptyRow text={query ? "Nothing matches your search" : "Nothing waiting"} />}
+        </div>
       </section>
+      </>
       )}
     </>
   );

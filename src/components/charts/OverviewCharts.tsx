@@ -31,8 +31,8 @@ const SHADES = ["#0A0A0A", "#737373", "#A3A3A3", "#D4D4D4", "#E5E5E5"];
 
 /** Vertical bars from one baseline, value above each bar, label below. */
 export function ColumnChart({ points, label }: { points: ChartPoint[]; label: string }) {
-  const [ref, width] = useWidth(420);
-  const height = 160;
+  const [ref, width] = useWidth(300);
+  const height = 112;
   const top = 18;
   const bottom = 26;
   const plotHeight = height - top - bottom;
@@ -41,7 +41,7 @@ export function ColumnChart({ points, label }: { points: ChartPoint[]; label: st
   const barWidth = Math.min(44, slot * 0.45);
 
   return (
-    <svg ref={ref} viewBox={`0 0 ${width} ${height}`} className="h-40 w-full" role="img" aria-label={label}>
+    <svg ref={ref} viewBox={`0 0 ${width} ${height}`} className="h-28 w-full" role="img" aria-label={label}>
       <line x1={0} x2={width} y1={top + plotHeight} y2={top + plotHeight} className="stroke-neutral-300" strokeWidth={1} />
       {points.map((point, index) => {
         const barHeight = (point.value / max) * plotHeight;
@@ -56,8 +56,9 @@ export function ColumnChart({ points, label }: { points: ChartPoint[]; label: st
             <text x={x + barWidth / 2} y={y - 6} textAnchor="middle" className="fill-black text-[11px] font-semibold tabular-nums">
               {point.value}
             </text>
-            <text x={index * slot + slot / 2} y={height - 8} textAnchor="middle" className="fill-neutral-500 text-[10px]">
-              {point.label}
+            {/* In a narrow card a long name ("Ready to close") shows its first word; the hover title has it in full. */}
+            <text x={index * slot + slot / 2} y={height - 8} textAnchor="middle" className="fill-black text-[10px] font-semibold">
+              {point.label.length * 5.5 > slot ? point.label.split(" ")[0] : point.label}
             </text>
           </g>
         );
@@ -75,8 +76,8 @@ export function DonutChart({ points, centerLabel, centerValue }: { points: Chart
   let offset = 0;
 
   return (
-    <div className="flex flex-wrap items-center gap-6">
-      <svg viewBox="0 0 140 140" className="size-36 shrink-0" role="img" aria-label={points.map((point) => `${point.label} ${point.value}`).join(", ")}>
+    <div className="flex items-center gap-4">
+      <svg viewBox="0 0 140 140" className="size-24 shrink-0" role="img" aria-label={points.map((point) => `${point.label} ${point.value}`).join(", ")}>
         <circle cx={70} cy={70} r={radius} fill="none" className="stroke-neutral-100" strokeWidth={16} />
         {total > 0 &&
           points.map((point, index) => {
@@ -108,11 +109,11 @@ export function DonutChart({ points, centerLabel, centerValue }: { points: Chart
           {centerLabel}
         </text>
       </svg>
-      <ul className="min-w-0 flex-1 space-y-2 text-sm">
+      <ul className="min-w-0 flex-1 space-y-1 text-xs">
         {points.map((point, index) => (
           <li key={point.label} className="flex items-center gap-2">
             <span className="size-2.5 shrink-0 rounded-full border border-neutral-300" style={{ background: SHADES[index % SHADES.length] }} />
-            <span className="min-w-0 flex-1 truncate text-neutral-600">{point.label}</span>
+            <span className="min-w-0 flex-1 truncate font-semibold text-black">{point.label}</span>
             <span className="font-semibold tabular-nums">{point.value}</span>
           </li>
         ))}
@@ -123,8 +124,8 @@ export function DonutChart({ points, centerLabel, centerValue }: { points: Chart
 
 /** A line over the last days, with a light area under it, a dot per day and the value on each dot. */
 export function LineChart({ points, label }: { points: ChartPoint[]; label: string }) {
-  const [ref, width] = useWidth(860);
-  const height = 160;
+  const [ref, width] = useWidth(300);
+  const height = 112;
   const top = 22;
   const bottom = 26;
   const side = 24;
@@ -136,7 +137,7 @@ export function LineChart({ points, label }: { points: ChartPoint[]; label: stri
   const area = `${line} L${xy.at(-1)?.[0] ?? side},${top + plotHeight} L${side},${top + plotHeight} Z`;
 
   return (
-    <svg ref={ref} viewBox={`0 0 ${width} ${height}`} className="h-40 w-full" role="img" aria-label={label}>
+    <svg ref={ref} viewBox={`0 0 ${width} ${height}`} className="h-28 w-full" role="img" aria-label={label}>
       <line x1={side} x2={width - side} y1={top + plotHeight} y2={top + plotHeight} className="stroke-neutral-300" strokeWidth={1} />
       <path d={area} className="fill-neutral-200/70" />
       <path d={line} fill="none" className="stroke-black" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
@@ -147,10 +148,13 @@ export function LineChart({ points, label }: { points: ChartPoint[]; label: stri
             <title>{`${point.label}: ${point.value}`}</title>
             <rect x={x - step / 2} y={0} width={step} height={height} fill="transparent" />
             <circle cx={x} cy={y} r={4} className="fill-white stroke-black transition-all group-hover:fill-black" strokeWidth={2} />
-            <text x={x} y={y - 10} textAnchor="middle" className="fill-black text-[11px] font-semibold tabular-nums">
-              {point.value}
-            </text>
-            <text x={x} y={height - 6} textAnchor="middle" className="fill-neutral-500 text-[11px]">
+            {/* A day with nothing shows its dot only, so seven zeros don't crowd the line. */}
+            {point.value > 0 && (
+              <text x={x} y={y - 10} textAnchor="middle" className="fill-black text-[11px] font-semibold tabular-nums">
+                {point.value}
+              </text>
+            )}
+            <text x={x} y={height - 6} textAnchor="middle" className="fill-black text-[11px] font-semibold">
               {point.label}
             </text>
           </g>

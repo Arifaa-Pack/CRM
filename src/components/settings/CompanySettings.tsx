@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { type BankFields, type CompanyFields, type CompanyIn, LOGO_MAX_BYTES, removeLogo, saveCompany, uploadLogo, useCompany } from "@/lib/api/company";
 import { showToast } from "@/components/Toaster";
 import { TextArea, TextInput } from "@/components/forms";
-import { Button, ErrorState, LoadingState, Section } from "@/components/ui";
+import { Button, ErrorState, LoadingState, Section, enterDelay } from "@/components/ui";
 
 const COMPANY_KEYS = ["name", "address", "trn", "phone", "team_mobile", "email"] as const;
 const BANK_KEYS = ["account_name", "bank_name", "iban", "swift"] as const;
@@ -43,7 +43,7 @@ function changesOf(draft: Draft, saved: Draft): CompanyIn {
 function PrintedPreview({ printed, hasLogo }: { printed: CompanyFields; hasLogo: boolean }) {
   const bank = printed.bank;
   return (
-    <div className="space-y-4 rounded-3xl bg-white p-6 text-sm shadow-sm ring-1 ring-black/5">
+    <div className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-5 text-sm">
       <div className="flex items-start justify-between gap-4 border-b border-dashed border-neutral-200 pb-4">
         <div className="min-w-0">
           <p className="text-lg font-semibold tracking-tight">{printed.name || "—"}</p>
@@ -141,11 +141,12 @@ function CompanyForm({ saved, printed, hasLogo, canEdit }: { saved: Draft; print
           else void save();
         }}
       >
-        <Section title="Letterhead" index={1}>
+        {/* Usability review (18 Dec): no "Letterhead" heading; the fields say what they are. */}
+        <section className="animate-enter lift panel space-y-4 p-5" style={enterDelay(1)}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{COMPANY_KEYS.map((key) => field(key, key === "name" || key === "address"))}</div>
           {canEdit && <LogoControls hasLogo={hasLogo} />}
-        </Section>
-        <Section title="Bank details on quotes" index={2}>
+        </section>
+        <Section title="Bank details" index={2}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{BANK_KEYS.map((key) => field(key, key === "iban"))}</div>
         </Section>
 
@@ -174,9 +175,12 @@ function CompanyForm({ saved, printed, hasLogo, canEdit }: { saved: Draft; print
         )}
       </form>
 
+      {/* The preview in the same card as the form beside it, its note inside, so both cards start on one line. */}
       <div className="lg:sticky lg:top-4">
-        <p className="mb-2 px-1 text-xs text-neutral-500">Printed on quotes now · empty fields use the default</p>
-        <PrintedPreview printed={printed} hasLogo={hasLogo} />
+        <Section title="Printed on quotes now" index={3}>
+          <p className="-mt-2 mb-4 text-sm font-semibold text-neutral-700">Empty fields use the default</p>
+          <PrintedPreview printed={printed} hasLogo={hasLogo} />
+        </Section>
       </div>
     </div>
   );

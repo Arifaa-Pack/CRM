@@ -5,7 +5,7 @@ import { overrideFxRate, useFxRates } from "@/lib/api/admin";
 import { formatDate, humanize } from "@/lib/format";
 import { type Column, DataTable } from "@/components/DataTable";
 import { DateInput, FormCard, TextInput } from "@/components/forms";
-import { Button } from "@/components/ui";
+import { Button, CAPS_LABEL } from "@/components/ui";
 
 /** D38: a manual rate for a day replaces that day's rate. */
 function FxOverride({ onClose }: { onClose: () => void }) {
@@ -17,7 +17,7 @@ function FxOverride({ onClose }: { onClose: () => void }) {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <TextInput label="Currency" placeholder="USD" value={currency} onChange={(event) => setCurrency(event.target.value.toUpperCase())} maxLength={3} />
         <TextInput label="1 unit = AED" type="number" min="0" step="any" value={rate} onChange={(event) => setRate(event.target.value)} />
-        <DateInput label="For the day" value={asOf} onChange={(event) => setAsOf(event.target.value)} />
+        <DateInput label="For the day" value={asOf} onChange={setAsOf} placeholder="Today" />
       </div>
     </FormCard>
   );
@@ -28,7 +28,8 @@ const fxSourceLabel = (source: string) => (source.startsWith("auto") ? "Automati
 
 const FX_COLUMNS: Column<{ currency: string; rate_to_aed: string; as_of: string; source: string }>[] = [
   { label: "Currency", cell: (row) => row.currency, width: "25%" },
-  { label: "1 unit in AED", cell: (row) => row.rate_to_aed, width: "25%", alignRight: true },
+  // Usability review (18 Dec): every column starts on the left, so the four sit evenly (a right-aligned rate ran into Day).
+  { label: "1 unit in AED", cell: (row) => <span className="tabular-nums">{row.rate_to_aed}</span>, width: "25%" },
   { label: "Day", cell: (row) => formatDate(row.as_of), width: "25%" },
   { label: "Source", cell: (row) => fxSourceLabel(row.source), width: "25%" },
 ];
@@ -45,7 +46,7 @@ export function PricesSettings({ canSeeFx }: { canSeeFx: boolean }) {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-medium tracking-tight">Currency rates</h2>
+        <h2 className={`px-1 ${CAPS_LABEL}`}>Currency rates</h2>
         {!isSettingFx && (
           <Button variant="secondary" onClick={() => setIsSettingFx(true)}>
             Set a rate
