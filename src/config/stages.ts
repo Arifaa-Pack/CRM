@@ -52,6 +52,11 @@ export function sampleNextStages(stage: DealStage, isQuoteAccepted = false): Dea
   return next ? [next, "LOST"] : ["LOST"];
 }
 
+/** True when the move goes forward in the usual order (team review, 19 Dec: never offer a step back, such as Ready to close → Negotiation). */
+export function isForwardMove(from: DealStage, to: DealStage): boolean {
+  return STAGE_FLOW.indexOf(to) > STAGE_FLOW.indexOf(from);
+}
+
 export function isClosedStage(stage: DealStage): boolean {
   return stage === "WON" || stage === "LOST";
 }

@@ -2,6 +2,7 @@
 
 import { Eye, UserCheck, Percent } from "lucide-react";
 import { useState } from "react";
+import { useStaffNames } from "@/hooks/useStaffNames";
 import { type MdInsights, type SalespersonBoard, useMdInsights } from "@/lib/api/admin";
 import { formatDate, formatMoney } from "@/lib/format";
 import { BarList } from "@/components/dashboards/BarList";
@@ -41,11 +42,19 @@ const TopCard = (row: Ranked) => (
   </>
 );
 
-/** Team review (19 Dec): every salesperson, best first, with a name search; a click opens their deals on Leads. */
+/** A salesperson the team board left out (no work in the period) still shows, with zeros. */
+const emptyRow = (id: string, name: string): SalespersonBoard => ({ user_id: id, name, open_deals_by_stage: {}, waiting_for_me: 0, avg_response_minutes: null, quotes_sent: 0, deals_won: 0 });
+
+/**
+ * Team review (19 Dec): every salesperson, best first, with a name search; a click opens their deals on Leads. The
+ * list starts from the sales staff, so it is never empty when the team board sends no rows; the board adds the numbers.
+ */
 export function TopSalespeople({ salespeople, onPick }: { salespeople: SalespersonBoard[]; onPick?: (userId: string) => void }) {
   const [search, setSearch] = useState("");
+  const { staff } = useStaffNames();
   const needle = search.trim().toLowerCase();
-  const rows = rankSalespeople(salespeople)
+  const missing = (staff ?? []).filter((member) => member.role === "sales" && !salespeople.some((row) => row.user_id === member.id)).map((member) => emptyRow(member.id, member.full_name));
+  const rows = rankSalespeople([...salespeople, ...missing])
     .map((row, index) => ({ ...row, rank: index + 1 }))
     .filter((row) => !needle || row.name.toLowerCase().includes(needle));
   return (

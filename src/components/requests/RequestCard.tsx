@@ -64,7 +64,12 @@ function RequestResult({ request }: { request: ChangeRequest }) {
 type Mode = "VIEW" | "REVISE" | "DECLINE";
 
 /** The §13.2 card: the buyer's words, what changes, and the actions (revise, decline, resolve). */
-export function RequestCard({ request, dealNumber, buyerName, index = 0, isPage = false }: { request: ChangeRequest; dealNumber?: string; buyerName?: string; index?: number; isPage?: boolean }) {
+/**
+ * inDrawer (team review, 19 Dec): inside the Requests side panel, laid out like the Catalog's panel: no card around it,
+ * no repeated title (the panel shows the type and the buyer), just the status line, the buyer's words, the changes and
+ * the buttons.
+ */
+export function RequestCard({ request, dealNumber, buyerName, index = 0, isPage = false, inDrawer = false }: { request: ChangeRequest; dealNumber?: string; buyerName?: string; index?: number; isPage?: boolean; inDrawer?: boolean }) {
   const { nameOf } = useStaffNames();
   const now = useNow();
   const [mode, setMode] = useState<Mode>("VIEW");
@@ -90,7 +95,19 @@ export function RequestCard({ request, dealNumber, buyerName, index = 0, isPage 
   const footer = [request.assigned_to && `Handled by ${nameOf(request.assigned_to)}`, now !== null && `Asked ${formatRelative(request.created_at, now)}`].filter(Boolean).join(" · ");
 
   return (
-    <article className={`animate-enter lift panel flex flex-col gap-4 p-5 ${isOverdue ? "border-black!" : ""}`} style={enterDelay(index)}>
+    <article className={inDrawer ? "flex flex-col gap-5" : `animate-enter lift panel flex flex-col gap-4 p-5 ${isOverdue ? "border-black!" : ""}`} style={inDrawer ? undefined : enterDelay(index)}>
+      {inDrawer ? (
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${isOpen ? "bg-black text-white" : "bg-neutral-200"}`}>{humanize(request.status)}</span>
+            {request.escalated_at && <span className="rounded-full border border-black px-2.5 py-0.5 text-[11px] font-medium">Escalated</span>}
+            {dueText && <span className={`text-sm tabular-nums ${isOverdue ? "font-semibold" : "text-neutral-600"}`}>{dueText}</span>}
+          </div>
+          <Link href={`/deals/${request.deal_id}`} className="press inline-flex h-10 items-center gap-2 rounded-full border border-neutral-300 bg-white px-5 text-sm font-medium hover:border-black">
+            Open deal <ArrowRight className="size-4" />
+          </Link>
+        </header>
+      ) : (
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -112,6 +129,7 @@ export function RequestCard({ request, dealNumber, buyerName, index = 0, isPage 
         </div>
         {dueText && <span className={`shrink-0 text-sm font-semibold tabular-nums ${isOverdue ? "text-black" : "text-neutral-700"}`}>{dueText}</span>}
       </header>
+      )}
 
       {/* The new quantity, on its own row so it isn't missed (issue 1). */}
       {requestedQuantity && (
@@ -121,13 +139,13 @@ export function RequestCard({ request, dealNumber, buyerName, index = 0, isPage 
         </p>
       )}
 
-      <blockquote className="rounded-2xl bg-black/[0.03] px-4 py-3 text-sm">
+      <blockquote className={`rounded-2xl px-4 py-3 text-sm ${inDrawer ? "panel" : "bg-black/[0.03]"}`}>
         “{request.buyer_text}”
         {request.buyer_text_en && request.buyer_text_en !== request.buyer_text && <p className="mt-1.5 text-xs text-neutral-500">{request.buyer_text_en}</p>}
       </blockquote>
 
       {otherFields.length > 0 && (
-        <dl className="space-y-1.5">
+        <dl className={inDrawer ? "panel space-y-2 p-5" : "space-y-1.5"}>
           {otherFields.map((field, fieldIndex) => {
             const { label, change } = describeField(field);
             return (

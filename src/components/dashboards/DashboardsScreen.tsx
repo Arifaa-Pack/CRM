@@ -1,6 +1,6 @@
 "use client";
 
-import { AlarmClock, BadgeCheck, BotOff, Clock, FileClock, Inbox, ListTodo, Megaphone, Send, ShieldAlert, Trophy } from "lucide-react";
+import { AlarmClock, BadgeCheck, BotOff, FileClock, Inbox, ListTodo, Megaphone, Send, ShieldAlert, Trophy } from "lucide-react";
 import { useState } from "react";
 import { can } from "@/config/roles";
 import { type ManagerBoard, type MdBoard, type Period, type SalespersonBoard, useDashboardSummary, useEscalatedCount, useManagerBoard, useMdBoard, useSalespersonBoard } from "@/lib/api/admin";
@@ -15,7 +15,6 @@ import { ErrorState, LoadingState, PageHeader, StatCard } from "@/components/ui"
 
 const DAY = 86_400_000;
 const isoDate = (ms: number) => localIsoDate(ms);
-const minutes = (value: number | null) => (value === null ? "—" : value < 60 ? `${Math.round(value)} min` : `${(value / 60).toFixed(1)} h`);
 const sortedEntries = (map: Record<string, number>, label = humanize): [string, number][] =>
   Object.entries(map)
     .sort(([, a], [, b]) => b - a)
@@ -25,11 +24,10 @@ const sortedEntries = (map: Record<string, number>, label = humanize): [string, 
 function SalesSection({ board }: { board: SalespersonBoard }) {
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <StatCard index={1} icon={Inbox} label="Waiting for me" value={board.waiting_for_me} />
-        <StatCard index={2} icon={Clock} label="Average response" value={minutes(board.avg_response_minutes)} />
-        <StatCard index={3} icon={Send} label="Quotes sent" value={board.quotes_sent} />
-        <StatCard index={4} icon={Trophy} label="Deals won" value={board.deals_won} />
+        <StatCard index={2} icon={Send} label="Quotes sent" value={board.quotes_sent} />
+        <StatCard index={3} icon={Trophy} label="Deals won" value={board.deals_won} />
       </div>
     </>
   );
@@ -75,7 +73,7 @@ function MdSection({ board, team }: { board: MdBoard; team: ManagerBoard | undef
         <StatCard index={3} icon={ShieldAlert} label="Waiting for takeover" value={board.takeover_queue.length} />
         <StatCard index={4} icon={Megaphone} label="Escalated to manager" value={escalated ?? "—"} />
       </div>
-      {team && <TopSalespeople salespeople={team.salespeople} onPick={open.bySalesperson} />}
+      <TopSalespeople salespeople={team?.salespeople ?? []} onPick={open.bySalesperson} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <BarList title="Deals by country" entries={sortedEntries(board.deals_by_country, countryName)} searchable />
         <BarList title="Deals by category" entries={sortedEntries(board.deals_by_category)} searchable />

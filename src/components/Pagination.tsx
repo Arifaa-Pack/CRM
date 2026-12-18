@@ -18,9 +18,12 @@ export function usePaging<Item>(items: Item[], pageSize = PAGE_SIZE) {
     setSeenLength(items.length);
     setPage(1);
   }
-  const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
+  // pageSize Infinity (a short list shown whole): one page. Its start must stay 0, as 0 × Infinity is not a number
+  // and would cut every row.
+  const isOnePage = !Number.isFinite(pageSize);
+  const pageCount = isOnePage ? 1 : Math.max(1, Math.ceil(items.length / pageSize));
   const current = Math.min(page, pageCount);
-  const start = (current - 1) * pageSize;
+  const start = isOnePage ? 0 : (current - 1) * pageSize;
   return {
     pageItems: items.slice(start, start + pageSize),
     page: current,

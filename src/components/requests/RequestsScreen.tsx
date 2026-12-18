@@ -131,7 +131,7 @@ export function RequestsScreen() {
 
       {openRequest && (
         <SideDrawer title={humanize(openRequest.type)} subtitle={buyerLine(openRequest)} onClose={() => setOpenId(null)}>
-          <RequestCard request={openRequest} dealNumber={dealOf(openRequest.deal_id)?.number} buyerName={buyerOf(openRequest.deal_id)} isPage />
+          <RequestCard request={openRequest} dealNumber={dealOf(openRequest.deal_id)?.number} buyerName={buyerOf(openRequest.deal_id)} isPage inDrawer />
         </SideDrawer>
       )}
     </>

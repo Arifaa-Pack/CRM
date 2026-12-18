@@ -4,18 +4,19 @@ import { Bot, Check, ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { can } from "@/config/roles";
-import { LOST_REASONS, type LostReason, isClosedStage, nextStageOf, stageLabel } from "@/config/stages";
+import { LOST_REASONS, type LostReason, isClosedStage, isForwardMove, nextStageOf, stageLabel } from "@/config/stages";
 import { type DealDetail, isAcceptedQuote, moveDeal, reassignDeal, reopenDeal, setAiEnabled, useQuotes } from "@/lib/api/crm";
 import { setSpecialPrice, setTakeover, useQuoteVersion } from "@/lib/api/deal-work";
 import { formatRelative, pauseReasonLabel } from "@/lib/format";
 import { useDismiss } from "@/hooks/useDismiss";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
-import { DateInput, FormCard, TextArea, TextInput } from "@/components/forms";
+import { DateInput, FormCard, TextInput } from "@/components/forms";
 import { QuoteValues } from "@/components/deal/QuotePanel";
 import { ConfirmButton, ConfirmDialog } from "@/components/ConfirmButton";
 import { Button, enterDelay } from "@/components/ui";
 import { Dropdown } from "@/components/Dropdown";
+import { SideDrawer } from "@/components/SideDrawer";
 
 const FIELD = "glass h-10 rounded-full px-4 text-sm shadow-sm outline-none transition-shadow placeholder:text-neutral-400 focus:border-black focus:shadow-md";
 
@@ -76,7 +77,6 @@ function WonForm({ deal, onClose }: { deal: DealDetail; onClose: () => void }) {
 
   return (
     <FormCard
-      title="Mark won"
       submitLabel="Mark won"
       canSubmit={!advance.amount || advance.currency.trim().length === 3}
       onCancel={onClose}
@@ -101,15 +101,18 @@ function WonForm({ deal, onClose }: { deal: DealDetail; onClose: () => void }) {
     >
       {currentQuote ? <QuoteValues quote={currentQuote} /> : <p className="text-sm text-neutral-500">{quotes && !quotes.length ? "This deal has no quote." : "Loading the quote…"}</p>}
       <p className="text-sm font-medium">Advance received (optional)</p>
-      <div className="grid grid-cols-2 gap-3">
+      {/* Team review (19 Dec): compact, three to a row, so the form fits the side panel without scrolling. */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <TextInput label="Amount" type="number" min="0.01" step="any" value={advance.amount} onChange={(event) => updateAdvance({ amount: event.target.value })} />
         <TextInput label="Currency" value={advance.currency} onChange={(event) => updateAdvance({ currency: event.target.value })} maxLength={3} />
-        <TextInput label="Method" placeholder="Bank transfer" value={advance.method} onChange={(event) => updateAdvance({ method: event.target.value })} maxLength={100} />
         <DateInput label="Paid on" value={advance.paid_on} onChange={(paid_on) => updateAdvance({ paid_on })} />
-        <TextInput label="Reference" className="col-span-2" value={advance.reference} onChange={(event) => updateAdvance({ reference: event.target.value })} maxLength={200} />
+        <TextInput label="Method" placeholder="Bank transfer" value={advance.method} onChange={(event) => updateAdvance({ method: event.target.value })} maxLength={100} />
+        <TextInput label="Reference" className="sm:col-span-2" value={advance.reference} onChange={(event) => updateAdvance({ reference: event.target.value })} maxLength={200} />
       </div>
-      <TextArea label="Payment note" rows={2} value={advance.note} onChange={(event) => updateAdvance({ note: event.target.value })} maxLength={2000} />
-      <DateInput label="Expected re-order (optional)" value={reorderDate} onChange={setReorderDate} />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <TextInput label="Payment note" className="sm:col-span-2" value={advance.note} onChange={(event) => updateAdvance({ note: event.target.value })} maxLength={2000} />
+        <DateInput label="Expected re-order" value={reorderDate} onChange={setReorderDate} />
+      </div>
     </FormCard>
   );
 }
@@ -146,7 +149,9 @@ export function StageActions({ deal }: { deal: DealDetail }) {
   // WP-E28 (4 Dec): the deal lists the moves that will work (next_stages); an answer without it falls back to the
   // usual next stage.
   const allowed = Array.isArray(deal.next_stages) ? deal.next_stages : null;
-  const nextStage = allowed ? (allowed.find((stage) => stage !== "LOST") ?? null) : nextStageOf(deal.stage, isAcceptedQuote(quotes?.[0]));
+  // Only a forward move gets a button (team review, 19 Dec): the backend may also list a step back (Ready to close →
+  // Negotiation), which is not offered.
+  const nextStage = allowed ? (allowed.find((stage) => stage !== "LOST" && isForwardMove(deal.stage, stage)) ?? null) : nextStageOf(deal.stage, isAcceptedQuote(quotes?.[0]));
   const canMarkLost = !allowed || allowed.includes("LOST");
 
   const close = () => {
@@ -187,7 +192,14 @@ export function StageActions({ deal }: { deal: DealDetail }) {
     ) : null;
   }
 
-  if (mode === "WON") return <WonForm deal={deal} onClose={close} />;
+  // Team review (19 Dec): Mark won opens in the side panel (like the Catalog), so the page under it doesn't grow.
+  if (mode === "WON") {
+    return (
+      <SideDrawer title="Mark won" subtitle={deal.number} onClose={close}>
+        <WonForm deal={deal} onClose={close} />
+      </SideDrawer>
+    );
+  }
   if (mode === "OFFER") return <SpecialPriceForm deal={deal} onClose={close} />;
 
   if (deal.stage === "LOST") {
@@ -199,7 +211,7 @@ export function StageActions({ deal }: { deal: DealDetail }) {
   const needsForm = nextStage === "WON";
   const canMove = nextStage && (!needsForm || can(role, "CONFIRM_PAYMENT"));
   // The real backend leaves WON out of next_stages ("Mark WON" is its own step, POST /won), so Ready to close always
-  // offers it here; any other move the backend lists (back to Negotiation) stays beside it.
+  // offers it here.
   const canWin = deal.stage === "READY_TO_CLOSE" && nextStage !== "WON";
   const canTakeOver = can(role, "TAKE_OVER_DEALS");
   const canHandBack = Boolean(deal.taken_over_by);

@@ -1,7 +1,6 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { stageLabel } from "@/config/stages";
 import type { BuyerCard } from "@/lib/api/crm";
@@ -88,7 +87,7 @@ export function BuyerBoard({ cards, ownerName }: { cards: BuyerCard[]; ownerName
       }}
     />
     {openCard && (
-      <SideDrawer title={nameOf(openCard)} subtitle={[openCard.company?.name, openCard.phone, openCard.email].filter(Boolean).join(" · ") || undefined} onClose={() => setOpenBuyerId(null)}>
+      <SideDrawer title={nameOf(openCard)} onClose={() => setOpenBuyerId(null)}>
         <div className="space-y-2">
           <p className="px-1 text-xs font-bold tracking-wide uppercase">Deals · {openCard.deals.length}</p>
           <BuyerDeals card={openCard} ownerName={ownerName} now={now} />
@@ -99,25 +98,38 @@ export function BuyerBoard({ cards, ownerName }: { cards: BuyerCard[]; ownerName
   );
 }
 
-/** One buyer's deals, newest first: one line each (number, products, stage, salesperson, last change), opening the deal. */
+/**
+ * One buyer's deals, newest first, in the same table as every list (team review, 19 Dec: with headings, white hover);
+ * a row opens the deal.
+ */
 function BuyerDeals({ card, ownerName, now }: { card: BuyerCard; ownerName: (id: string | null) => string; now: number | null }) {
-  const deals = [...card.deals].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  const router = useRouter();
+  type BuyerDeal = BuyerCard["deals"][number];
+  const columns: Column<BuyerDeal>[] = [
+    { label: "Deal", cell: (deal) => deal.number, width: "16%" },
+    { label: "Product", cell: (deal) => productsLine(deal.products), width: "34%" },
+    { label: "Stage", cell: stageOf, width: "20%" },
+    { label: "Owner", cell: (deal) => ownerName(deal.owner_user_id), width: "16%" },
+    { label: "Updated", cell: (deal) => (now === null ? "" : formatRelative(deal.updated_at, now)), width: "14%" },
+  ];
   return (
-    <ul className="panel divide-y divide-dashed divide-neutral-200 p-1">
-      {deals.map((deal) => (
-        <li key={deal.id}>
-          <Link href={`/deals/${deal.id}`} className="press group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors hover:bg-black/5">
-            <span className="w-16 shrink-0 font-semibold tabular-nums">{deal.number}</span>
-            <span className="min-w-0 flex-1 truncate text-neutral-700">{productsLine(deal.products)}</span>
-            <span className="hidden shrink-0 font-semibold sm:inline">{stageOf(deal)}</span>
-            <span className="hidden w-24 shrink-0 truncate text-neutral-500 md:inline">{ownerName(deal.owner_user_id)}</span>
-            {now !== null && <span className="hidden w-16 shrink-0 text-right text-xs text-neutral-500 sm:inline">{formatRelative(deal.updated_at, now)}</span>}
-            <ArrowRight className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
-          </Link>
-          {/* On a phone the stage sits under the number, as the line is narrow. */}
-          <p className="px-3 pb-2 text-xs font-semibold sm:hidden">{stageOf(deal)}</p>
-        </li>
-      ))}
-    </ul>
+    <DataTable
+      rows={[...card.deals].sort((a, b) => b.updated_at.localeCompare(a.updated_at))}
+      columns={columns}
+      rowKey={(deal) => deal.id}
+      onRowClick={(deal) => router.push(`/deals/${deal.id}`)}
+      minWidth={560}
+      pageSize={Infinity}
+      emptyText="No deals"
+      mobileCard={(deal) => (
+        <>
+          <p className="flex justify-between gap-3 text-sm font-semibold">
+            <span>{deal.number}</span>
+            <span>{stageOf(deal)}</span>
+          </p>
+          <p className="mt-0.5 truncate text-xs text-neutral-600">{productsLine(deal.products)}</p>
+        </>
+      )}
+    />
   );
 }

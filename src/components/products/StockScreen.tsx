@@ -7,7 +7,6 @@ import { type StockItem, setStock, useProducts, useStock } from "@/lib/api/catal
 import { formatCount, humanize, tidyCategory, unitLabel } from "@/lib/format";
 import { useSession } from "@/store/session";
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
-import { INPUT } from "@/components/forms";
 import { Dropdown } from "@/components/Dropdown";
 import { CONTROL, ClearFiltersButton, FiltersButton } from "@/components/pipeline/PipelineToolbar";
 import { Button, ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
@@ -29,8 +28,8 @@ interface Draft {
 /** The quantity box, typed in the item's unit (sent unchanged as StockIn.unit). */
 function QuantityInput({ item, value, onChange, onEnter }: { item: StockItem; value: string; onChange: (value: string) => void; onEnter: () => void }) {
   return (
-    // Team review (19 Dec): the same plain box as every other form field, with nothing written inside it (the Unit
-    // column already says the unit). The wrapper sets the width: INPUT is w-full.
+    // Team review (19 Dec): a simple box: one thin grey line (black while typing), no glow or second ring, and
+    // nothing written inside it (the Unit column already says the unit).
     <span className="block w-full max-w-36">
       <input
         autoFocus
@@ -41,7 +40,7 @@ function QuantityInput({ item, value, onChange, onEnter }: { item: StockItem; va
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => event.key === "Enter" && onEnter()}
         aria-label={`Quantity on hand (${unitLabel(item.unit)})`}
-        className={`${INPUT} [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
+        className="h-9 w-full rounded-full border border-neutral-300 bg-white px-4 text-sm tabular-nums outline-none! focus:border-black [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
       />
     </span>
   );

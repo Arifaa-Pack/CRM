@@ -68,7 +68,7 @@ export function Select({
 }
 
 /** A form inside a card: its fields, then Save / Cancel at the bottom. */
-export function FormCard({ title, submitLabel, canSubmit = true, onSubmit, onCancel, children }: { title: string; submitLabel: string; canSubmit?: boolean; onSubmit: () => void; onCancel: () => void; children: ReactNode }) {
+export function FormCard({ title, submitLabel, canSubmit = true, onSubmit, onCancel, children }: { title?: string; submitLabel: string; canSubmit?: boolean; onSubmit: () => void; onCancel: () => void; children: ReactNode }) {
   return (
     <form
       className="animate-enter panel space-y-4 p-5 sm:p-6"
@@ -77,7 +77,8 @@ export function FormCard({ title, submitLabel, canSubmit = true, onSubmit, onCan
         if (canSubmit) onSubmit();
       }}
     >
-      <p className="text-sm font-bold tracking-wide text-black uppercase">{title}</p>
+      {/* Left out inside a side panel, whose own title already says it. */}
+      {title && <p className="text-sm font-bold tracking-wide text-black uppercase">{title}</p>}
       {children}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={!canSubmit}>
