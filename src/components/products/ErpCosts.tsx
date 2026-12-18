@@ -7,7 +7,7 @@ import { type ErpCost, useErpCosts } from "@/lib/api/erp";
 import { formatCount, formatDateTime, formatMoney } from "@/lib/format";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
-import { type Column, DataTable } from "@/components/DataTable";
+import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { ErrorState, LoadingState, StatCard } from "@/components/ui";
 
 const money = (amount: string | null) => (amount === null ? "—" : formatMoney(amount));
@@ -17,6 +17,7 @@ export function ErpCosts() {
   const { role } = useSession();
   const { nameOf } = useStaffNames();
   const [isBelowCostOnly, setIsBelowCostOnly] = useState(false);
+  const [search, setSearch] = useState("");
   const hasMfa = hasMfaSession();
   const { data: costs, error } = useErpCosts(isBelowCostOnly, can(role, "SEE_ERP_COSTS") && hasMfa);
 
@@ -36,6 +37,9 @@ export function ErpCosts() {
     },
   ];
   const latest = costs.items[0];
+  // Team review (19 Dec): find an item by name, code, brand or packing.
+  const needle = search.trim().toLowerCase();
+  const shown = costs.items.filter((item) => !needle || [item.description, item.sku, item.brand, item.packing].join(" ").toLowerCase().includes(needle));
 
   return (
     <div className="space-y-4">
@@ -45,6 +49,8 @@ export function ErpCosts() {
         <StatCard index={1} label="Below cost" value={String(costs.below_cost)} />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+        <SearchBox value={search} onChange={setSearch} placeholder="Search" />
         <button
           type="button"
           aria-pressed={isBelowCostOnly}
@@ -53,6 +59,7 @@ export function ErpCosts() {
         >
           Below cost only
         </button>
+        </div>
         {latest && (
           <p className="text-xs text-neutral-500">
             From the ERP list imported {formatDateTime(latest.imported_at)} by {nameOf(latest.imported_by)}
@@ -60,11 +67,11 @@ export function ErpCosts() {
         )}
       </div>
       <DataTable
-        rows={costs.items}
+        rows={shown}
         columns={columns}
         rowKey={(item) => item.sku}
         minWidth={860}
-        emptyText={isBelowCostOnly ? "Nothing is priced below cost" : "No ERP costs yet"}
+        emptyText={needle ? "Nothing matches your search" : isBelowCostOnly ? "Nothing is priced below cost" : "No ERP costs yet"}
         mobileCard={(item) => (
           <>
             <p className="text-sm font-semibold">{item.description}</p>

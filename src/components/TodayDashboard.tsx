@@ -14,7 +14,7 @@ import { type ChartPoint, ColumnChart, DonutChart, LineChart } from "@/component
 import { FollowUpsPanel, groupFollowUps } from "@/components/FollowUpsPanel";
 import { DUE_OPTIONS, type Due, byUrgency, dueGroupOf, inboxColumns, inboxKey } from "@/components/InboxTable";
 import { Dropdown } from "@/components/Dropdown";
-import { DataTable } from "@/components/DataTable";
+import { DataTable, SearchBox } from "@/components/DataTable";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PageTitle } from "@/components/PageTitle";
@@ -76,17 +76,23 @@ function InboxPanel({ items: unsorted, now, deals }: { items: InboxItem[]; now: 
   // Team review (19 Dec): filter by type and by when it is due, like the Inbox.
   const [type, setType] = useState("");
   const [due, setDue] = useState<Due>("");
+  const [search, setSearch] = useState("");
+  const needle = search.trim().toLowerCase();
   const types = [...new Set(unsorted.map((item) => item.kind))];
-  const items = unsorted.filter((item) => (!type || item.kind === type) && (!due || dueGroupOf(item, now) === due)).sort(byUrgency);
   const buyerOf = (item: InboxItem) => {
     const deal = deals.find((each) => each.id === item.deal_id);
     return deal && (deal.buyer_identified ? deal.buyer_name || undefined : "Website visitor");
   };
+  const items = unsorted
+    .filter((item) => (!type || item.kind === type) && (!due || dueGroupOf(item, now) === due))
+    .filter((item) => !needle || `${item.title} ${item.title_en ?? ""} ${item.deal_number} ${buyerOf(item) ?? ""} ${inboxKindLabel(item.kind)}`.toLowerCase().includes(needle))
+    .sort(byUrgency);
   return (
     <section className="animate-enter flex h-full flex-col gap-2" style={enterDelay(9)}>
       <header className="flex items-center justify-between px-1">
         <h2 className={CAPS_LABEL}>Waiting for you · {items.length}</h2>
         <div className="flex flex-wrap items-center gap-2">
+          <SearchBox value={search} onChange={setSearch} placeholder="Search" />
           <Dropdown label="Type" value={type} options={[{ value: "", label: "All types" }, ...types.map((kind) => ({ value: kind, label: inboxKindLabel(kind) }))]} onChange={setType} className={`${FILTER_CLASS} ${type ? "text-black" : "text-neutral-600"}`} />
           <Dropdown label="Due" value={due} options={DUE_OPTIONS} onChange={(next) => setDue(next as Due)} className={`${FILTER_CLASS} ${due ? "text-black" : "text-neutral-600"}`} />
           <Link href="/inbox" className="press rounded-full px-3 py-1 text-xs font-medium text-neutral-600 hover-white hover:text-black">
@@ -102,7 +108,7 @@ function InboxPanel({ items: unsorted, now, deals }: { items: InboxItem[]; now: 
           onRowClick={(item) => router.push(`/deals/${item.deal_id}`)}
           minWidth={620}
           pageSize={Infinity}
-          emptyText={type || due ? "Nothing matches" : "Nothing waiting"}
+          emptyText={type || due || needle ? "Nothing matches" : "Nothing waiting"}
           mobileCard={(item) => (
             <>
               <p className="truncate text-sm font-semibold">{item.title}</p>

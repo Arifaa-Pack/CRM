@@ -4,7 +4,8 @@ import { can } from "@/config/roles";
 import { type ErpFilter, type ErpItem, setForSale, useErpItems } from "@/lib/api/erp";
 import { formatCount } from "@/lib/format";
 import { useSession } from "@/store/session";
-import { type Column, DataTable } from "@/components/DataTable";
+import { type Column, DataTable, SearchBox } from "@/components/DataTable";
+import { useState } from "react";
 import { ErrorState, LoadingState, SegmentedControl } from "@/components/ui";
 import { useUrlTab } from "@/hooks/useRemembered";
 
@@ -50,6 +51,10 @@ export function ErpItems() {
   const [filter, setFilter] = useUrlTab<ErpFilter>("show", "all", FILTERS.map((item) => item.id));
   const { data: items, error } = useErpItems(filter, can(role, "SEE_ERP_ITEMS"));
   const canSwitch = can(role, "SET_FOR_SALE");
+  // Team review (19 Dec): find an item by name, code, brand, category or any of the file's columns.
+  const [search, setSearch] = useState("");
+  const needle = search.trim().toLowerCase();
+  const shown = (items ?? []).filter((item) => !needle || [item.description, item.sku, item.part_no, item.brand, item.category, item.packing, ...Object.values(item.excel ?? {})].join(" ").toLowerCase().includes(needle));
 
   // #287 (16 Dec): the ERP's own columns, named and filled exactly as the file has them (PartNo, Item Description,
   // Brand, Unit, Quantity, Category); items imported before then have none, so the CRM's own columns show instead
@@ -81,18 +86,21 @@ export function ErpItems() {
 
   return (
     <div className="space-y-4">
-      <div className="scroll-thin -mx-1 flex overflow-x-auto px-1">
-        <SegmentedControl options={FILTERS} value={filter} onChange={setFilter} label="Show" />
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchBox value={search} onChange={setSearch} placeholder="Search" />
+        <div className="scroll-thin -mx-1 flex overflow-x-auto px-1">
+          <SegmentedControl options={FILTERS} value={filter} onChange={setFilter} label="Show" />
+        </div>
       </div>
       {error && !items ? (
         <ErrorState message={error.message} />
       ) : items ? (
         <DataTable
-          rows={items}
+          rows={shown}
           columns={columns}
           rowKey={(item) => item.sku}
           minWidth={fileHeaders.length ? 1100 : 960}
-          emptyText="No ERP items here"
+          emptyText={needle ? "Nothing matches your search" : "No ERP items here"}
           mobileCard={(item) => (
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
