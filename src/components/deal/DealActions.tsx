@@ -7,12 +7,13 @@ import { can } from "@/config/roles";
 import { LOST_REASONS, type LostReason, isClosedStage, nextStageOf, stageLabel } from "@/config/stages";
 import { type DealDetail, isAcceptedQuote, moveDeal, reassignDeal, reopenDeal, setAiEnabled, useQuotes } from "@/lib/api/crm";
 import { setSpecialPrice, setTakeover, useQuoteVersion } from "@/lib/api/deal-work";
-import { formatRelative, humanize } from "@/lib/format";
+import { formatRelative, pauseReasonLabel } from "@/lib/format";
 import { useDismiss } from "@/hooks/useDismiss";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
 import { DateInput, FormCard, TextArea, TextInput } from "@/components/forms";
 import { QuoteValues } from "@/components/deal/QuotePanel";
+import { ConfirmButton, ConfirmDialog } from "@/components/ConfirmButton";
 import { Button, enterDelay } from "@/components/ui";
 import { Dropdown } from "@/components/Dropdown";
 
@@ -223,12 +224,12 @@ export function StageActions({ deal }: { deal: DealDetail }) {
       {/* #215 (16 Dec): two separate buttons, never one that switches meaning (MD and manager, #168) */}
       {canTakeOver && (
         <>
-          <Button variant="secondary" disabled={Boolean(deal.taken_over_by)} title={deal.taken_over_by ? "Already taken over" : undefined} onClick={() => void setTakeover(deal, true)}>
+          <ConfirmButton disabled={Boolean(deal.taken_over_by)} title={deal.taken_over_by ? "Already taken over" : undefined} question="Take over this deal?" detail="You answer the buyer from now on, not the salesperson." confirmLabel="Take over" onConfirm={() => void setTakeover(deal, true)}>
             Take over
-          </Button>
-          <Button variant="secondary" disabled={!canHandBack} title={!deal.taken_over_by ? "Not taken over" : !canHandBack ? "The person who took it over, or the MD, hands it back" : undefined} onClick={() => void setTakeover(deal, false)}>
+          </ConfirmButton>
+          <ConfirmButton disabled={!canHandBack} title={!deal.taken_over_by ? "Not taken over" : !canHandBack ? "The person who took it over, or the MD, hands it back" : undefined} question="Hand this deal back?" detail="The salesperson answers the buyer again." confirmLabel="Hand back" onConfirm={() => void setTakeover(deal, false)}>
             Hand back
-          </Button>
+          </ConfirmButton>
         </>
       )}
       {can(role, "SET_SPECIAL_PRICE") && (
@@ -251,15 +252,26 @@ export function OwnerValue({ deal }: { deal: DealDetail }) {
   const { nameOf, staff } = useStaffNames();
   const owner = nameOf(deal.owner_user_id);
   const salespeople = staff?.filter((member) => member.role === "sales" && member.is_active) ?? [];
+  // Picking a name asks first (team review, 18 Dec): the deal moves to that person at once.
+  const [picked, setPicked] = useState<Salesperson | null>(null);
 
   if (!can(role, "REASSIGN_DEALS") || salespeople.length === 0) return owner;
   return (
-    <OwnerMenu
-      ownerName={deal.owner_user_id ? owner : "Unassigned"}
-      ownerId={deal.owner_user_id}
-      salespeople={salespeople}
-      onPick={(member) => void reassignDeal(deal, member.id, member.full_name)}
-    />
+    <>
+      <OwnerMenu ownerName={deal.owner_user_id ? owner : "Unassigned"} ownerId={deal.owner_user_id} salespeople={salespeople} onPick={setPicked} />
+      {picked && (
+        <ConfirmDialog
+          question={`Give this deal to ${picked.full_name}?`}
+          detail="They own it from now on and get its tasks."
+          confirmLabel="Reassign"
+          onCancel={() => setPicked(null)}
+          onConfirm={() => {
+            void reassignDeal(deal, picked.id, picked.full_name);
+            setPicked(null);
+          }}
+        />
+      )}
+    </>
   );
 }
 
@@ -355,7 +367,7 @@ export function AiCard({ deal, now }: { deal: DealDetail; now: number | null }) 
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-xs text-neutral-400">AI</p>
-          <p className="mt-0.5 text-lg font-light tracking-tight">{deal.ai_enabled ? "On" : `Paused${deal.ai_paused_reason ? ` · ${humanize(deal.ai_paused_reason)}` : ""}`}</p>
+          <p className="mt-0.5 text-lg font-light tracking-tight">{deal.ai_enabled ? "On" : `Paused${deal.ai_paused_reason ? ` · ${pauseReasonLabel(deal.ai_paused_reason)}` : ""}`}</p>
         </div>
       </div>
       {/* Usability review (18 Dec): the buttons sit on their own line under "AI On", so in a narrow card or on a phone
@@ -364,18 +376,18 @@ export function AiCard({ deal, now }: { deal: DealDetail; now: number | null }) 
           <div className="flex flex-wrap items-center gap-1.5">
             {/* Every channel at once; one channel at a time is in the Controls panel. #215: two separate buttons. */}
             <div className="flex flex-wrap gap-1.5">
-              <button disabled={!deal.ai_enabled} onClick={() => void setAiEnabled(deal, false)} className="press rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-neutral-200 disabled:opacity-40">
+              <ConfirmButton variant="plain" disabled={!deal.ai_enabled} question="Take over all chats?" detail="The AI stops answering this buyer on every channel." confirmLabel="Take over" onConfirm={() => void setAiEnabled(deal, false)} className="press rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-neutral-200 disabled:opacity-40">
                 Take over all chats
-              </button>
+              </ConfirmButton>
               <button disabled={deal.ai_enabled} onClick={() => void setAiEnabled(deal, true)} className="press rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-neutral-200 disabled:opacity-40">
                 Give all back to AI
               </button>
             </div>
             {/* AiToggleIn.reason: pause for an exception (something unusual) rather than to take over the chat. */}
             {deal.ai_enabled && (
-              <button onClick={() => void setAiEnabled(deal, false, "exception")} className="press rounded-full px-3 py-1 text-[11px] text-neutral-400 hover:bg-white/10 hover:text-white">
-                Pause (exception)
-              </button>
+              <ConfirmButton variant="plain" question="Pause the AI for something unusual?" detail="The AI stops answering until someone turns it back on." confirmLabel="Pause AI" onConfirm={() => void setAiEnabled(deal, false, "exception")} className="press rounded-full px-3 py-1 text-[11px] text-neutral-400 hover:bg-white/10 hover:text-white">
+                Pause for something unusual
+              </ConfirmButton>
             )}
           </div>
       )}

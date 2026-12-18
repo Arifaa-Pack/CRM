@@ -101,6 +101,7 @@ export function DatePicker({ value, onChange, label, placeholder = "Pick a date"
         createPortal(
           <div
             ref={calendarRef}
+            data-popover
             role="dialog"
             aria-label={label}
             style={{ ...place, width: CALENDAR_WIDTH }}

@@ -3,6 +3,8 @@
 /** CRM-04 (WP-E8): inbox tasks a person closes by hand when the work is done. */
 import { api, unwrap } from "./client";
 import { runAction } from "./crm";
+import { revalidate } from "./use-api";
+import { showToast } from "@/components/Toaster";
 import { humanize } from "@/lib/format";
 
 /** The kinds closed by hand, by name; every other inbox item closes itself when its work is done (approve, answer, …). */
@@ -20,7 +22,7 @@ export const isClosableTask = (kind: string) => kind in TASK_LABEL;
 const INBOX_KIND_LABEL: Record<string, string> = {
   pricing_needed: "Pricing approvals",
   ai_review: "Mismatch",
-  approval: "Date approval",
+  approval: "Quote approval",
 };
 
 /** Bug 14: final quotes are listed under Pricing approvals, so the two share one tab. */
@@ -40,4 +42,16 @@ export const inboxTabLabel = (kind: string) => INBOX_KIND_LABEL[kind] ?? TASK_LA
 
 export function markTaskDone(taskId: string) {
   return runAction(async () => unwrap(await api.POST("/v1/tasks/{task_id}/done", { params: { path: { task_id: taskId } } })), "Task done", ["inbox", "dashboards"]);
+}
+
+/**
+ * Team review (18 Dec): Mark done for several tasks at once. The API closes one task per call (BE-32 asks for one
+ * call), so each is sent on its own; one toast says how many were done and how many were not.
+ */
+export async function markTasksDone(taskIds: string[]) {
+  const results = await Promise.allSettled(taskIds.map(async (taskId) => unwrap(await api.POST("/v1/tasks/{task_id}/done", { params: { path: { task_id: taskId } } }))));
+  const failed = results.filter((result) => result.status === "rejected").length;
+  const done = taskIds.length - failed;
+  showToast(failed ? `${done} done · ${failed} could not be marked done` : `${done} ${done === 1 ? "task" : "tasks"} done`);
+  revalidate("inbox", "dashboards");
 }

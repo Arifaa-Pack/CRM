@@ -7,7 +7,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { LAYOUT_SPRING } from "@/config/motion";
 import type { InboxItem } from "@/lib/api/crm";
-import { inboxKindLabel, isPricingNeeded } from "@/lib/api/tasks";
+import { inboxKindLabel } from "@/lib/api/tasks";
 import { formatRelative } from "@/lib/format";
 import { ApprovalTimerRing } from "@/components/charts/ApprovalTimerRing";
 import { CAPS_LABEL, enterDelay } from "@/components/ui";
@@ -35,25 +35,6 @@ export function PricingNeededTag() {
   );
 }
 
-/** The alert above a list when buyers wait for a price; a click shows only those items. Nothing when there are none. */
-export function PricingNeededAlert({ count, onShow }: { count: number; onShow?: () => void }) {
-  if (count === 0) return null;
-  return (
-    <button
-      type="button"
-      onClick={onShow}
-      disabled={!onShow}
-      className="press animate-enter flex w-full items-center gap-3 rounded-3xl bg-black px-4 py-3 text-left text-white shadow-sm disabled:cursor-default"
-    >
-      <TriangleAlert className="size-5 shrink-0" />
-      <span className="min-w-0 flex-1 text-sm font-semibold">
-        {count} {count === 1 ? "buyer needs" : "buyers need"} pricing
-      </span>
-      {onShow && <ArrowRight className="size-4 shrink-0" />}
-    </button>
-  );
-}
-
 export function EmptyRow({ text }: { text: string }) {
   return (
     <p className="flex items-center gap-2 px-6 pt-1 pb-6 text-sm text-neutral-400">
@@ -75,24 +56,39 @@ interface DealRowProps {
   action?: { label: string; onClick: () => void };
   /** Buttons under the row (e.g. a task's Done), outside the link so they don't open the deal. */
   footer?: ReactNode;
+  /** The English of a title in another language, on its own line marked "Translated" (§2.11). */
+  translation?: string | null;
+}
+
+/** §2.11: the English of a line written in another language, under it and marked, like the activity chat. */
+export function TranslatedLine({ text }: { text: string }) {
+  return (
+    <span className="mt-0.5 block truncate text-xs text-neutral-600">
+      <span className="mr-1 text-[10px] font-semibold tracking-wide uppercase">Translated</span>
+      {text}
+    </span>
+  );
 }
 
 /** One clickable row that leads to a deal page. */
-export function DealRow({ href, title, detail, trailing, isUrgent = false, leading, action, footer }: DealRowProps) {
+export function DealRow({ href, title, detail, trailing, isUrgent = false, leading, action, footer, translation }: DealRowProps) {
   return (
     <motion.li layout transition={LAYOUT_SPRING} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 8 }} className="group relative">
       <Link
         href={href}
-        className={`flex items-center gap-3 rounded-full border py-1.5 pr-4 pl-1.5 transition-all duration-500 group-hover:translate-x-1 group-hover-white group-hover:shadow-sm ${isUrgent ? "border-black" : "border-neutral-200 group-hover:border-neutral-400"}`}
+        className={`flex items-center gap-3 rounded-3xl border py-1.5 sm:rounded-full pr-4 pl-1.5 transition-all duration-500 group-hover:translate-x-1 group-hover-white group-hover:shadow-sm ${isUrgent ? "border-black" : "border-neutral-200 group-hover:border-neutral-400"}`}
       >
         {leading}
         <div className={`min-w-0 flex-1 ${leading ? "" : "pl-3"}`}>
           {/* Two lines on a phone, so the action in a long title stays readable. */}
           <p className="line-clamp-2 text-sm font-medium sm:line-clamp-none sm:truncate">{title}</p>
+          {translation && <TranslatedLine text={translation} />}
           {/* A step under the black title: a little bolder than plain grey, not black (usability review, 18 Dec). */}
           {detail && <p className="line-clamp-2 text-xs font-medium text-neutral-600 sm:line-clamp-none sm:truncate">{detail}</p>}
+          {/* On a phone the corner text moves under the title, on one line, so the name keeps the full width (18 Dec). */}
+          {trailing && <span className="mt-0.5 block text-xs font-bold tabular-nums sm:hidden [&>span]:flex-row [&>span]:flex-wrap [&>span]:items-center [&>span]:gap-x-2 [&>span]:text-left">{trailing}</span>}
         </div>
-        {trailing && <span className={`shrink-0 text-xs tabular-nums transition-opacity font-bold text-black ${action ? "group-hover:opacity-0 [@media(hover:none)]:invisible" : ""}`}>{trailing}</span>}
+        {trailing && <span className={`hidden shrink-0 sm:block text-xs tabular-nums transition-opacity font-bold text-black ${action ? "group-hover:opacity-0 [@media(hover:none)]:invisible" : ""}`}>{trailing}</span>}
         <ArrowRight className="size-4 shrink-0 -translate-x-1 text-neutral-400 opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100" />
       </Link>
       {action && (
@@ -119,29 +115,27 @@ function dueText(item: InboxItem, now: number): string {
  * One inbox item (§20.2): an approval, change request, below-minimum alert or buyer message. The time sits under
  * the title; the type is left out when the list is already filtered to one type (showKind false).
  */
-export function InboxRow({ item, now, showKind = true, footer }: { item: InboxItem; now: number; showKind?: boolean; footer?: ReactNode }) {
+export function InboxRow({ item, now, showKind = true, footer, buyerName }: { item: InboxItem; now: number; showKind?: boolean; footer?: ReactNode; buyerName?: string }) {
   return (
     <DealRow
       href={`/deals/${item.deal_id}`}
-      // #323 (16 Dec): a buyer message in another language also shows its English translation.
-      title={item.title_en ? `${item.title} (English: ${item.title_en})` : item.title}
+      // #323 (16 Dec) / §2.11: a buyer message in another language shows its English on its own line, marked "Translated".
+      title={item.title}
+      translation={item.title_en}
       // Usability review (18 Dec): the line under the title keeps only the deal number; the type and the time sit in
       // the right-hand corner, the type above in grey, the time below in black bold.
-      detail={item.deal_number}
+      // Team review (18 Dec): the buyer first, then the deal number.
+      detail={buyerName ? `${buyerName} · ${item.deal_number}` : item.deal_number}
       trailing={
         <span className="flex flex-col items-end gap-0.5 text-right">
-          {isPricingNeeded(item.kind) ? <PricingNeededTag /> : showKind && <span className="font-medium text-neutral-600">{inboxKindLabel(item.kind)}</span>}
+          {showKind && <span className="font-medium text-neutral-600">{inboxKindLabel(item.kind)}</span>}
           <span>{dueText(item, now)}</span>
         </span>
       }
-      isUrgent={item.overdue || isPricingNeeded(item.kind)}
+      isUrgent={item.overdue}
       footer={footer}
       leading={
-        isPricingNeeded(item.kind) ? (
-          <span className="grid size-8 place-items-center rounded-full bg-black text-white" aria-label="Pricing needed">
-            <TriangleAlert className="size-4" />
-          </span>
-        ) : item.overdue ? (
+        item.overdue ? (
           <span className="grid size-8 place-items-center" aria-label="Overdue">
             <CircleAlert className="size-6" />
           </span>

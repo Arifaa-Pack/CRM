@@ -300,8 +300,27 @@ const QUOTE_ROUTES: [string, RegExp, Handler][] = [
   }],
 ];
 
+/** Payments on a won deal and the MD's cost view of a quote (team review, 18 Dec). */
+const MONEY_ROUTES: [string, RegExp, Handler][] = [
+  ["POST", /^\/v1\/deals\/([^/]+)\/payments$/, withDeal((deal, body) => {
+    changeDeal(deal, {}, `Recorded a payment${body.amount ? ` of ${body.amount} ${body.currency ?? deal.currency}` : ""}`);
+    return json({ id: `payment-${Date.now()}`, deal_id: deal.id, amount: body.amount ? String(body.amount) : null, currency: (body.currency as string) ?? deal.currency, method: (body.method as string) ?? null, reference: (body.reference as string) ?? null, paid_on: (body.paid_on as string) ?? null }, 201);
+  })],
+  ["GET", /^\/v1\/quote-versions\/([^/]+)\/costs$/, () => {
+    if (currentUser()?.role !== "md") return problem(403, "Only the MD sees the costs");
+    return json([{ line_no: 1, material_rate: "412.50", yield_pct: "92.0", unit_cost: "5.84", markup_pct: "18.0", markup_min_pct: "12.0", markup_max_pct: "25.0" }]);
+  }],
+];
+
 const REQUEST_ROUTES: [string, RegExp, Handler][] = [
   ["GET", /^\/v1\/change-requests$/, (_, __, query) => json(changeRequestsFor(query.get("status") ?? "open", query.get("deal_id")))],
+  ["GET", /^\/v1\/change-requests\/([^/]+)$/, withRequest((request) => json(request))],
+  // Like the backend: taking the request starts the work (the time limit keeps running).
+  ["POST", /^\/v1\/change-requests\/([^/]+)\/start$/, withRequest((request, deal) => {
+    Object.assign(request, { status: "in_progress", assigned_to: currentUser()?.id ?? request.assigned_to });
+    changeDeal(deal, {}, "Started working on the change request");
+    return json(request);
+  })],
   ["POST", /^\/v1\/change-requests\/([^/]+)\/revise$/, withRequest((request, deal, body) => {
     const answer = revise(deal, request.quote_version_id, body, "Revised the quote for the change request");
     if (answer.status === 201) requestOfRevision.set(getState().quotes[deal.id][0].id, request.id);
@@ -353,4 +372,4 @@ const BUYER_ROUTES: [string, RegExp, Handler][] = [
   }],
 ];
 
-export const ROUTES = [...AUTH_ROUTES, ...DEAL_ROUTES, ...QUOTE_ROUTES, ...REQUEST_ROUTES, ...BUYER_ROUTES];
+export const ROUTES = [...AUTH_ROUTES, ...DEAL_ROUTES, ...QUOTE_ROUTES, ...REQUEST_ROUTES, ...MONEY_ROUTES, ...BUYER_ROUTES];

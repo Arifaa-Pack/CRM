@@ -6,7 +6,7 @@ import { type FieldChange as FieldChangeOut, type TierChange as TierChangeOut, t
 import { humanize } from "@/lib/format";
 import { showToast } from "@/components/Toaster";
 import { Button, CAPS_LABEL } from "@/components/ui";
-import { TABLE_CARD, TABLE_HEAD_ROW } from "@/components/DataTable";
+import { TABLE_CARD, TABLE_HEAD_ROW, TABLE_LIMITS } from "@/components/DataTable";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -30,8 +30,15 @@ function Issues({ title, issues }: { title: string; issues: IssueOut[] }) {
   return (
     <div className="space-y-2">
       <p className={CAPS_LABEL}>{title}</p>
-      <div className={TABLE_CARD}>
-        <table className="table-hover w-full min-w-[480px] text-left text-sm">
+      {/* Fixed columns (the problem text wraps inside its own), so a long message never resizes the table. */}
+      <div className={`${TABLE_CARD} ${TABLE_LIMITS}`}>
+        <table className="table-hover w-full min-w-[480px] table-fixed text-left text-sm">
+          <colgroup>
+            <col className="w-[22%]" />
+            <col className="w-[12%]" />
+            <col className="w-[18%]" />
+            <col />
+          </colgroup>
           <thead>
             <tr className={TABLE_HEAD_ROW}>
               {["Sheet", "Row", "Column", "Problem"].map((label) => (
@@ -44,10 +51,10 @@ function Issues({ title, issues }: { title: string; issues: IssueOut[] }) {
           <tbody>
             {issues.map((issue) => (
               <tr key={`${issue.sheet}-${issue.row}-${issue.column}-${issue.message}`} className="border-t border-dashed border-neutral-200 first:border-t-0">
-                <td className="px-3 py-2">{issue.sheet}</td>
+                <td className="truncate px-3 py-2" title={issue.sheet}>{issue.sheet}</td>
                 <td className="px-3 py-2">{issue.row}</td>
-                <td className="px-3 py-2">{issue.column}</td>
-                <td className="px-3 py-2">{issue.message}</td>
+                <td className="truncate px-3 py-2" title={issue.column}>{issue.column}</td>
+                <td className="px-3 py-2 wrap-break-word">{issue.message}</td>
               </tr>
             ))}
           </tbody>

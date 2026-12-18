@@ -16,5 +16,5 @@ const findSlot = () => document.getElementById(PAGE_TITLE_SLOT);
 export function PageTitle({ children }: { children: ReactNode }) {
   const slot = useSyncExternalStore(noSubscribe, findSlot, () => null);
   if (!slot) return null;
-  return createPortal(<h1 className="animate-enter truncate text-2xl font-light tracking-tight sm:text-3xl md:text-4xl">{children}</h1>, slot);
+  return createPortal(<h1 className="animate-enter line-clamp-2 text-xl leading-tight font-light tracking-tight sm:truncate sm:text-3xl md:text-4xl">{children}</h1>, slot);
 }

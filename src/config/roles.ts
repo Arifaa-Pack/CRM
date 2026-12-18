@@ -57,10 +57,18 @@ export type Permission =
   | "SEE_DELETED"
   | "EDIT_BUYER_DETAILS";
 
-/** 18 Dec (team decision): the CRM hides nothing by role; the backend alone decides what each role may do. */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept so the call sites stay one switch if limits return
-export function can(_role: Role, _permission: Permission): boolean {
-  return true;
+/**
+ * 18 Dec (team decision): the CRM hides almost nothing by role; the backend decides what each role may do. The
+ * exceptions: a salesperson has no Settings at all (the menu item and the page) and no manager / MD dashboard cards.
+ */
+const HIDDEN_FROM: Partial<Record<Permission, Role[]>> = {
+  OPEN_SETTINGS: ["sales"],
+  SEE_MANAGER_BOARD: ["sales"],
+  SEE_MD_BOARD: ["sales"],
+};
+
+export function can(role: Role, permission: Permission): boolean {
+  return !HIDDEN_FROM[permission]?.includes(role);
 }
 
 /** The role from the API as one we know, for its label; anything unexpected shows as Sales. */

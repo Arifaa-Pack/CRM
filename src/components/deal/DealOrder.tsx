@@ -5,7 +5,8 @@ import type { DealDetail } from "@/lib/api/crm";
 import { useDealOrder } from "@/lib/api/deal-work";
 import { useSession } from "@/store/session";
 import { OrderNextStep, OrderProgress, statusLine } from "@/components/orders/OrderFlow";
-import { Section } from "@/components/ui";
+import { Section } from "@/components/ui";
+import { RecordPayment } from "@/components/deal/RecordPayment";
 
 /** The order a WON deal created, and moving it along (the deal's salesperson, manager or MD; cancelling: manager / MD). */
 export function DealOrder({ deal }: { deal: DealDetail }) {
@@ -26,6 +27,10 @@ export function DealOrder({ deal }: { deal: DealDetail }) {
             <OrderNextStep order={order} canCancel={can(role, "CANCEL_ORDERS")} />
           </div>
         )}
+        {/* The balance after the advance (sales, manager, MD). */}
+        <div className="border-t border-dashed border-neutral-200 pt-4">
+          <RecordPayment deal={deal} />
+        </div>
       </div>
     </Section>
   );

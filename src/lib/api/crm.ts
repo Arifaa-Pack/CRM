@@ -75,8 +75,27 @@ export function useBuyers(filters: DealFilters | null) {
 
 export const useDeal = (id: string) => useApi(dealKey(id), async () => unwrap(await api.GET("/v1/deals/{deal_id}", dealPath(id))), POLL_MS);
 
-export const useTimeline = (id: string) =>
-  useApi(`${dealKey(id)}:timeline`, async () => unwrap(await api.GET("/v1/deals/{deal_id}/timeline", dealPath(id))).items, POLL_MS);
+/** One page of the timeline, newest first, and the cursor of the older page (null at the start of the deal). */
+export const fetchTimelinePage = async (id: string, cursor?: string) => unwrap(await api.GET("/v1/deals/{deal_id}/timeline", { params: { path: { deal_id: id }, query: { cursor } } }));
+
+/** The newest page, polled; older pages are loaded on request (team review, 18 Dec, item 67). */
+export const useTimeline = (id: string) => useApi(`${dealKey(id)}:timeline`, () => fetchTimelinePage(id), POLL_MS);
+
+/**
+ * When the deal started: the time of its oldest timeline entry. The API sends no created date; the team counts this
+ * as it (18 Dec). The timeline comes newest first, so its pages are followed to the last. Loaded once, never polled.
+ */
+export const useDealStartedAt = (id: string) =>
+  useApi(`${dealKey(id)}:started`, async () => {
+    let cursor: string | undefined;
+    let oldest: string | null = null;
+    do {
+      const page = unwrap(await api.GET("/v1/deals/{deal_id}/timeline", { params: { path: { deal_id: id }, query: { limit: 100, cursor } } }));
+      oldest = page.items.at(-1)?.at ?? oldest;
+      cursor = page.next_cursor ?? undefined;
+    } while (cursor);
+    return oldest;
+  });
 
 export const useQuotes = (id: string) => useApi(`${dealKey(id)}:quotes`, async () => unwrap(await api.GET("/v1/deals/{deal_id}/quotes", dealPath(id))));
 

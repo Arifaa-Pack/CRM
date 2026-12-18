@@ -54,6 +54,20 @@ export async function openQuotePdf(versionId: string) {
   }
 }
 
+/** Team review (18 Dec, item 70): the quote PDF saved to the computer, ready to print or send. */
+export async function downloadQuotePdf(versionId: string, fileName: string) {
+  try {
+    const result = await api.GET("/v1/quote-versions/{version_id}/pdf", { params: { path: { version_id: versionId } }, parseAs: "stream" });
+    unwrap(result);
+    const url = URL.createObjectURL(await result.response.blob());
+    const link = Object.assign(document.createElement("a"), { href: url, download: `${fileName}.pdf` });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (error) {
+    showToast(error instanceof ApiError ? error.message : "The PDF couldn't be downloaded");
+  }
+}
+
 /** D8: a custom or unpriced item priced by hand, then approved as usual. */
 export function createManualQuote(dealId: string, quote: ManualQuote) {
   return runAction(async () => unwrap(await api.POST("/v1/deals/{deal_id}/quotes/manual", { ...dealPath(dealId), body: quote })), "Manual quote sent for approval", afterQuoteChange(dealId));
@@ -127,3 +141,20 @@ export function updateOrderStatus(order: Order, status: OrderStatus, trackingRef
     [`deal:${order.deal_id}`],
   );
 }
+
+export type PaymentInput = Schemas["PaymentIn"];
+/** §15.1 / D20: a payment received on a won deal (the balance after the advance); every detail is optional. Needs MFA. */
+export function recordPayment(dealId: string, payment: PaymentInput) {
+  return runAction(async () => unwrap(await api.POST("/v1/deals/{deal_id}/payments", { ...dealPath(dealId), body: payment })), "Payment recorded", afterDealChange(dealId));
+}
+
+export type LineCost = Schemas["LineCostOut"];
+/** T3: how each quote line's price is built (material rate, yield, unit cost, markup): MD only, so loaded only for the MD. */
+export const useQuoteCosts = (versionId: string | null) =>
+  useApi(versionId ? `quote-costs:${versionId}` : null, async () => unwrap(await api.GET("/v1/quote-versions/{version_id}/costs", { params: { path: { version_id: versionId! } } })));
+
+/** Every listed quote version with its lines, for "Compare all versions" (one GET per version). */
+export const useQuoteVersions = (ids: string[]) =>
+  useApi(ids.length ? `quote:all:${ids.join(",")}` : null, () =>
+    Promise.all(ids.map(async (id) => unwrap(await api.GET("/v1/quote-versions/{version_id}", { params: { path: { version_id: id } } })))),
+  );

@@ -13,6 +13,8 @@ import { SearchBox } from "@/components/DataTable";
 import { ExportButtons } from "@/components/ExportButtons";
 import { OrderNextStep, OrderProgress, statusLine } from "@/components/orders/OrderFlow";
 import { ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
+import { useUrlTab } from "@/hooks/useRemembered";
+import { Pagination, usePaging } from "@/components/Pagination";
 
 const FILTERS = [
   { id: "", label: "All" },
@@ -26,14 +28,15 @@ const FILTERS = [
 type Filter = (typeof FILTERS)[number]["id"];
 
 /** One order as a card (the same on a phone): number, deal, progress, the dated status, tracking and the next step. */
-function OrderCard({ order, dealNumber, canUpdate, canCancel }: { order: Order; dealNumber: string | undefined; canUpdate: boolean; canCancel: boolean }) {
+function OrderCard({ order, dealNumber, buyerName, canUpdate, canCancel }: { order: Order; dealNumber: string | undefined; buyerName: string | undefined; canUpdate: boolean; canCancel: boolean }) {
   return (
     <li className="animate-enter panel space-y-4 p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-base font-semibold">{order.number}</p>
+          {/* Team review (18 Dec): the buyer first, then the order and deal numbers. */}
+          <p className="text-base font-semibold">{buyerName ?? order.number}</p>
           <p className="text-xs text-neutral-500">
-            {dealNumber ?? "Deal"} · ordered {formatDate(order.created_at)}
+            {[buyerName && order.number, dealNumber].filter(Boolean).join(" · ") || "Deal"} · ordered {formatDate(order.created_at)}
           </p>
         </div>
         <Link href={`/deals/${order.deal_id}`} className="press flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-neutral-600 hover-white hover:text-black">
@@ -55,7 +58,7 @@ function OrderCard({ order, dealNumber, canUpdate, canCancel }: { order: Order; 
 /** §20.9 orders, newest first (a salesperson sees their own deals' orders), moved along by the deal's salesperson, manager or MD. */
 export function OrdersScreen() {
   const { role } = useSession();
-  const [status, setStatus] = useState<Filter>("");
+  const [status, setStatus] = useUrlTab<Filter>("tab", "", FILTERS.map((filter) => filter.id));
   const [search, setSearch] = useState("");
   const { data: orders, error } = useOrders(status);
   // Every order once, for the counts on the tabs (the list itself is filtered by the backend).
@@ -63,9 +66,15 @@ export function OrdersScreen() {
   const { data: deals } = useDeals();
   const canUpdate = can(role, "UPDATE_ORDERS");
   const canCancel = can(role, "CANCEL_ORDERS");
-  const dealNumberOf = (order: Order) => deals?.find((deal) => deal.id === order.deal_id)?.number;
+  const dealOf = (order: Order) => deals?.find((deal) => deal.id === order.deal_id);
+  const dealNumberOf = (order: Order) => dealOf(order)?.number;
+  const buyerOf = (order: Order) => {
+    const deal = dealOf(order);
+    return deal && (deal.buyer_identified ? deal.buyer_name || undefined : "Website visitor");
+  };
   const needle = search.trim().toLowerCase();
-  const shown = orders?.filter((order) => !needle || `${order.number} ${dealNumberOf(order) ?? ""}`.toLowerCase().includes(needle)) ?? [];
+  const shown = orders?.filter((order) => !needle || `${order.number} ${dealNumberOf(order) ?? ""} ${buyerOf(order) ?? ""}`.toLowerCase().includes(needle)) ?? [];
+  const paging = usePaging(shown);
 
   const tabs = FILTERS.map((filter) => {
     const count = allOrders?.filter((order) => !filter.id || order.status === filter.id).length;
@@ -98,11 +107,14 @@ export function OrdersScreen() {
           <p className="mt-1 text-sm text-neutral-500">{status ? "Orders show here when they reach this step." : "Orders appear when a deal is marked Won."}</p>
         </div>
       ) : (
-        <ul className="space-y-3">
-          {shown.map((order) => (
-            <OrderCard key={order.id} order={order} dealNumber={dealNumberOf(order)} canUpdate={canUpdate} canCancel={canCancel} />
-          ))}
-        </ul>
+        <>
+          <ul className="space-y-3">
+            {paging.pageItems.map((order) => (
+              <OrderCard key={order.id} order={order} dealNumber={dealNumberOf(order)} buyerName={buyerOf(order)} canUpdate={canUpdate} canCancel={canCancel} />
+            ))}
+          </ul>
+          <Pagination {...paging} />
+        </>
       )}
     </>
   );

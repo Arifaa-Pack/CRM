@@ -4,6 +4,7 @@ import { ImageUp, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { type BankFields, type CompanyFields, type CompanyIn, LOGO_MAX_BYTES, removeLogo, saveCompany, uploadLogo, useCompany } from "@/lib/api/company";
 import { showToast } from "@/components/Toaster";
+import { ConfirmButton } from "@/components/ConfirmButton";
 import { TextArea, TextInput } from "@/components/forms";
 import { Button, ErrorState, LoadingState, Section, enterDelay } from "@/components/ui";
 
@@ -83,9 +84,9 @@ function LogoControls({ hasLogo }: { hasLogo: boolean }) {
         <ImageUp className="size-4" /> {hasLogo ? "Replace logo" : "Upload logo"}
       </Button>
       {hasLogo && (
-        <Button type="button" variant="secondary" onClick={() => void removeLogo()}>
+        <ConfirmButton question="Remove the logo?" detail="Quotes and PDFs show no logo until you upload one." confirmLabel="Remove" onConfirm={() => void removeLogo()}>
           <Trash2 className="size-4" /> Remove logo
-        </Button>
+        </ConfirmButton>
       )}
     </div>
   );

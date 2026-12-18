@@ -4,6 +4,7 @@ import { useState } from "react";
 import { type Setting, saveSetting, setFeatureFlag, useFeatureFlags, useSettings } from "@/lib/api/admin";
 import { formatDateTime, humanize } from "@/lib/format";
 import { Button, ErrorState, LoadingState } from "@/components/ui";
+import { ConfirmDialog } from "@/components/ConfirmButton";
 import { FieldGroup, PillList, Toggle, UnitInput } from "@/components/settings/SettingControls";
 
 /**
@@ -101,6 +102,8 @@ function SettingRow({ setting, canEdit }: { setting: Setting; canEdit: boolean }
  */
 function FeatureSwitches({ canEdit, settings }: { canEdit: boolean; settings: Setting[] }) {
   const { data: flags, error } = useFeatureFlags();
+  // A switch asks first (team review, 18 Dec): it changes how the whole app behaves at once.
+  const [asking, setAsking] = useState<{ key: string; label: string; enabled: boolean } | null>(null);
   if (error && !flags) return <ErrorState message={error.message} />;
   if (!flags) return <LoadingState />;
   if (flags.length === 0) return null;
@@ -120,11 +123,23 @@ function FeatureSwitches({ canEdit, settings }: { canEdit: boolean; settings: Se
                 {description && <p className="text-xs text-neutral-500">{description.replace(/\s*\(v2\)/i, " (coming later)")}</p>}
                 {typeof flag.default === "boolean" && <p className="text-[11px] text-neutral-400">Default: {flag.default ? "on" : "off"}{flag.enabled !== flag.default ? " · changed" : ""}</p>}
               </div>
-              <Toggle checked={flag.enabled} label={label} disabled={!canEdit} onChange={(enabled) => void setFeatureFlag(flag.key, enabled)} />
+              <Toggle checked={flag.enabled} label={label} disabled={!canEdit} onChange={(enabled) => setAsking({ key: flag.key, label, enabled })} />
             </li>
           );
         })}
       </ul>
+      {asking && (
+        <ConfirmDialog
+          question={`Turn ${asking.enabled ? "on" : "off"} ${asking.label}?`}
+          detail="It changes for everyone at once."
+          confirmLabel={asking.enabled ? "Turn on" : "Turn off"}
+          onCancel={() => setAsking(null)}
+          onConfirm={() => {
+            void setFeatureFlag(asking.key, asking.enabled);
+            setAsking(null);
+          }}
+        />
+      )}
     </section>
   );
 }

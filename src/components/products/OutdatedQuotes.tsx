@@ -63,7 +63,7 @@ export function OutdatedQuotes() {
           </div>
         )}
       </div>
-      {!hasMfa && <p className="mt-2 text-xs font-medium">Needs the authenticator app sign-in</p>}
+      {!hasMfa && <p className="mt-2 text-xs font-medium">Needs the two-step sign-in (authenticator app or emailed code)</p>}
 
       {!!quotes?.length && (
         <ul className="mt-3 divide-y divide-dashed divide-neutral-200">

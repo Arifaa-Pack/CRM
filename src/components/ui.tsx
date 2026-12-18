@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import { CheckCheck, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
 import { PageTitle } from "@/components/PageTitle";
@@ -6,7 +6,7 @@ import { stageLabel } from "@/config/stages";
 import type { DealStage } from "@/lib/api/client";
 import type { Deal } from "@/lib/api/crm";
 
-type ButtonVariant = "primary" | "secondary";
+export type ButtonVariant = "primary" | "secondary";
 
 const BUTTON_STYLES: Record<ButtonVariant, string> = {
   primary: "bg-black text-white shadow-md hover:bg-neutral-800 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:shadow-none",
@@ -16,7 +16,7 @@ const BUTTON_STYLES: Record<ButtonVariant, string> = {
 export function Button({ variant = "primary", className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
   return (
     <button
-      className={`press inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium disabled:cursor-not-allowed ${BUTTON_STYLES[variant]} ${className}`}
+      className={`press inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed ${BUTTON_STYLES[variant]} ${className}`}
       {...props}
     />
   );
@@ -179,6 +179,12 @@ export function DetailList({ items }: { items: [label: string, value: ReactNode]
         ))}
     </dl>
   );
+}
+
+/** ✓✓ beside a buyer's name once they confirmed their details in the chat (#179, §2.3); nothing until then. */
+export function ConfirmedTick({ confirmed }: { confirmed: boolean | null | undefined }) {
+  if (!confirmed) return null;
+  return <CheckCheck className="size-3.5 shrink-0" aria-label="Confirmed by the buyer" />;
 }
 
 /** A read that failed: the backend's own message. */

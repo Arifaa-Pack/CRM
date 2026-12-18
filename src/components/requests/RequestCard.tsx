@@ -1,12 +1,12 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Play } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { type ChangeRequest, declineRequest, requestedChangesOf, resolveRequest, reviseForRequest, revisePrefillOf } from "@/lib/api/change-requests";
+import { type ChangeRequest, declineRequest, requestedChangesOf, resolveRequest, reviseForRequest, revisePrefillOf, startRequest } from "@/lib/api/change-requests";
 import { type QuoteVersion, useQuotes } from "@/lib/api/crm";
 import { useQuoteVersion } from "@/lib/api/deal-work";
-import { formatCount, formatDateTime, formatMoney, formatRelative, humanize } from "@/lib/format";
+import { fieldLabel, formatCount, formatDateTime, formatMoney, formatRelative, humanize, isInternalField, valueText } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { FormCard, TextArea } from "@/components/forms";
@@ -25,9 +25,10 @@ function describeField(field: Record<string, unknown>): { label: string; change:
   const label = String(field.field ?? field.name ?? field.label ?? "Change");
   const current = field.current ?? field.from ?? field.old;
   const requested = field.requested ?? field.to ?? field.new;
-  if (current !== undefined || requested !== undefined) return { label: humanize(label), change: `${current ?? "—"} → ${requested ?? "—"}` };
-  const rest = Object.entries(field).filter(([key]) => !["field", "name", "label"].includes(key));
-  return { label: humanize(label), change: rest.map(([key, value]) => `${humanize(key)}: ${String(value)}`).join(" · ") };
+  // Team review (18 Dec): field names in words, never raw keys; ids are left out.
+  if (current !== undefined || requested !== undefined) return { label: fieldLabel(label), change: `${valueText(current ?? "—")} → ${valueText(requested ?? "—")}` };
+  const rest = Object.entries(field).filter(([key]) => !["field", "name", "label"].includes(key) && !isInternalField(key));
+  return { label: fieldLabel(label), change: rest.map(([key, value]) => `${fieldLabel(key)}: ${valueText(value)}`).join(" · ") };
 }
 
 /**
@@ -63,7 +64,7 @@ function RequestResult({ request }: { request: ChangeRequest }) {
 type Mode = "VIEW" | "REVISE" | "DECLINE";
 
 /** The §13.2 card: the buyer's words, what changes, and the actions (revise, decline, resolve). */
-export function RequestCard({ request, dealNumber, index = 0 }: { request: ChangeRequest; dealNumber?: string; index?: number }) {
+export function RequestCard({ request, dealNumber, buyerName, index = 0, isPage = false }: { request: ChangeRequest; dealNumber?: string; buyerName?: string; index?: number; isPage?: boolean }) {
   const { nameOf } = useStaffNames();
   const now = useNow();
   const [mode, setMode] = useState<Mode>("VIEW");
@@ -93,15 +94,21 @@ export function RequestCard({ request, dealNumber, index = 0 }: { request: Chang
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold">{humanize(request.type)}</h2>
+            {/* The type opens the request on its own page (team review, 18 Dec); on that page it is plain text. */}
+            {isPage ? (
+              <h2 className="text-base font-semibold">{humanize(request.type)}</h2>
+            ) : (
+              <Link href={`/requests/${request.id}`} className="text-base font-semibold underline-offset-4 hover:underline">
+                {humanize(request.type)}
+              </Link>
+            )}
             <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${isOpen ? "bg-black text-white" : "bg-neutral-100"}`}>{humanize(request.status)}</span>
             {request.escalated_at && <span className="rounded-full border border-black px-2.5 py-0.5 text-[11px] font-medium">Escalated</span>}
           </div>
-          {dealNumber && (
-            <Link href={`/deals/${request.deal_id}`} className="group mt-1 inline-flex items-center gap-1 text-sm font-medium underline-offset-4 hover:underline">
-              {dealNumber} <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
-            </Link>
-          )}
+          {/* The buyer first, then the deal number; the link stays even when the deal isn't in the loaded list (team review, 18 Dec). */}
+          <Link href={`/deals/${request.deal_id}`} className="group mt-1 inline-flex items-center gap-1 text-sm font-medium underline-offset-4 hover:underline">
+            {[buyerName, dealNumber].filter(Boolean).join(" · ") || "Open deal"} <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+          </Link>
         </div>
         {dueText && <span className={`shrink-0 text-sm font-semibold tabular-nums ${isOverdue ? "text-black" : "text-neutral-700"}`}>{dueText}</span>}
       </header>
@@ -148,6 +155,12 @@ export function RequestCard({ request, dealNumber, index = 0 }: { request: Chang
       {isOpen && mode === "VIEW" && (
         // mt-auto: in a row of cards (all as tall as the tallest), the buttons line up at the bottom.
         <div className="mt-auto flex flex-wrap gap-2">
+          {/* §13: take the request first; the time limit keeps running. */}
+          {request.status === "open" && (
+            <Button onClick={() => void startRequest(request)}>
+              <Play className="size-4" /> Start working on this
+            </Button>
+          )}
           {request.quote_version_id && (
             <Button variant="secondary" onClick={() => setMode("REVISE")}>
               Revise quote

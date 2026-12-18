@@ -6,7 +6,7 @@ import { can } from "@/config/roles";
 import { type ImportResult, type Product, applyPriceList, exportPriceList, previewPriceList, useFilteredProducts, usePriceListHistory, useProduct, useProducts, useStock } from "@/lib/api/catalogue";
 import { ApiError } from "@/lib/api/client";
 import { useErpItems } from "@/lib/api/erp";
-import { formatCount, formatMoney, humanize, tidyCategory } from "@/lib/format";
+import { formatCount, formatMoney, tidyCategory } from "@/lib/format";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
 import { type Column, DataTable, SearchBox, TABLE_HEAD_ROW } from "@/components/DataTable";
@@ -24,6 +24,8 @@ import { ErpCosts } from "@/components/products/ErpCosts";
 import { ErpItems } from "@/components/products/ErpItems";
 import { Button, ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
 import { Dropdown } from "@/components/Dropdown";
+import { useUrlTab } from "@/hooks/useRemembered";
+import { useSearchParams } from "next/navigation";
 
 /** Bug 6: the Inventory page's On hand, in the item's unit. */
 type StockOnHand = { onHand: number; unit: string };
@@ -35,18 +37,16 @@ const moqOf = (product: Product, stock: StockOnHand | undefined) => {
 };
 
 const columnsFor = (stockOf: (productId: string) => StockOnHand | undefined, categoryOf: (product: Product) => string): Column<Product>[] => [
-  { label: "Catalog", cell: (product) => product.name, sub: productNotes, width: "30%" },
-  { label: "Category", cell: categoryOf, width: "16%" },
+  // Usability review (18 Dec): the name alone (no SKU line under it), and no Delivery column.
+  { label: "Catalog", cell: (product) => product.name, width: "32%" },
+  // A long category wraps to a second line instead of "Contain…" (usability review, 18 Dec).
+  { label: "Category", cell: categoryOf, width: "22%", wrap: true },
   // Usability review (18 Dec): the MOQ number only, no "1 unit = 500 pcs" line under it.
-  { label: "MOQ", cell: (product) => moqOf(product, stockOf(product.id))?.toLocaleString() ?? "—", width: "13%" },
-  { label: "Delivery", cell: deliveryText, width: "13%" },
-  { label: "In stock", cell: (product) => stockText(stockOf(product.id)), width: "14%" },
-  { label: "Price", cell: (product) => (product.is_quotable ? "Quotable" : "Not quotable"), sub: (product) => (product.is_active ? undefined : "Inactive"), width: "14%" },
+  { label: "MOQ", cell: (product) => moqOf(product, stockOf(product.id))?.toLocaleString() ?? "—", width: "14%" },
+  { label: "In stock", cell: (product) => stockText(stockOf(product.id)), width: "16%" },
+  { label: "Price", cell: (product) => (product.is_quotable ? "Quotable" : "Not quotable"), sub: (product) => (product.is_active ? undefined : "Inactive"), width: "16%" },
 ];
 
-/** SKU, custom printing, and the website state only when it needs attention (hidden). */
-const productNotes = (product: Product) => [product.sku, product.custom_printing && "custom printing", !product.cms_published && "hidden on website"].filter(Boolean).join(" · ");
-const deliveryText = (product: Product) => (product.default_lead_days_min !== null ? `${product.default_lead_days_min}–${product.default_lead_days_max} days` : "—");
 /** Only the on-hand count (team request): no unit, no label. */
 const stockText = (stock: StockOnHand | undefined) => (stock ? formatCount(String(stock.onHand)) : "—");
 
@@ -72,6 +72,9 @@ function RowErrors({ errors }: { errors: RowError[] }) {
  */
 function PriceListPreview({ preview, confirmed, onConfirm }: { preview: ImportResult; confirmed: boolean; onConfirm: (value: boolean) => void }) {
   const money = (value: string | null) => (value === null ? "—" : formatMoney(value));
+  // Team review (18 Dec): the product's name as the title, its code small and grey under it.
+  const { data: products } = useProducts();
+  const nameOfSku = (sku: string) => products?.find((product) => product.sku === sku)?.name;
   return (
     <div className="animate-enter space-y-4 rounded-3xl border border-neutral-200 p-5 text-sm">
       <p className="font-semibold">Check: {preview.tiers.length} price {preview.tiers.length === 1 ? "tier" : "tiers"} in the file. Nothing is saved yet.</p>
@@ -79,25 +82,29 @@ function PriceListPreview({ preview, confirmed, onConfirm }: { preview: ImportRe
         <table className="table-hover w-full min-w-[640px] text-sm">
           <thead>
             <tr className={TABLE_HEAD_ROW}>
-              <th className="py-1.5 pr-3">Item</th>
+              <th className="py-1.5 pr-3">Product</th>
               <th className="py-1.5 pr-3">Quantity</th>
-              <th className="py-1.5 pr-3 text-right">List price</th>
               <th className="py-1.5 pr-3 text-right">Minimum</th>
+              <th className="py-1.5 pr-3 text-right">Maximum</th>
               <th className="py-1.5 text-right">Move</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-dashed divide-neutral-200">
             {preview.tiers.map((tier) => (
               <tr key={`${tier.row}-${tier.sku}-${tier.min_qty}`} className={tier.big ? "font-semibold" : ""}>
-                <td className="py-1.5 pr-3">{tier.sku}</td>
+                <td className="py-1.5 pr-3">
+                  {nameOfSku(tier.sku) ?? tier.sku}
+                  {nameOfSku(tier.sku) && <span className="block text-xs font-normal text-neutral-400">{tier.sku}</span>}
+                </td>
                 <td className="py-1.5 pr-3 tabular-nums">
                   {formatCount(tier.min_qty)} – {tier.max_qty ? formatCount(tier.max_qty) : "and up"}
                 </td>
-                <td className="py-1.5 pr-3 text-right tabular-nums">
-                  {money(tier.old_price)} → {money(tier.new_price)}
-                </td>
+                {/* Minimum = the floor price, Maximum = the list price, as on the price tiers. */}
                 <td className="py-1.5 pr-3 text-right tabular-nums">
                   {money(tier.old_min_price)} → {money(tier.new_min_price)}
+                </td>
+                <td className="py-1.5 pr-3 text-right tabular-nums">
+                  {money(tier.old_price)} → {money(tier.new_price)}
                 </td>
                 <td className="py-1.5 text-right tabular-nums">{tier.move_pct === null ? "new" : `${Number(tier.move_pct) > 0 ? "+" : ""}${tier.move_pct}%`}{tier.big ? " · big" : ""}</td>
               </tr>
@@ -110,7 +117,7 @@ function PriceListPreview({ preview, confirmed, onConfirm }: { preview: ImportRe
           <p className="font-medium">These open quotations would expire (a negotiated one keeps its own end date):</p>
           {preview.expiring_quotes.map((quote) => (
             <p key={quote.version_id} className="text-neutral-600">
-              {quote.deal_number} v{quote.version_no}: {quote.changed_lines.join(", ")} · price {quote.direction}
+              {quote.deal_number}, quote version {quote.version_no}: {quote.changed_lines.join(", ")} · price goes {quote.direction}
               {quote.negotiated ? " · negotiated: keeps its end date" : ""}
             </p>
           ))}
@@ -174,7 +181,7 @@ function PriceListPanel({ canImport, onClose }: { canImport: boolean; onClose: (
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-medium tracking-tight">Price list</h2>
-          <p className="text-xs text-neutral-500">Keep these column headings in the Excel file: sku, min_qty, max_qty, list_price, min_price, currency. Every row is checked first: if one row has an error, nothing is saved.</p>
+          <p className="text-xs text-neutral-500">Keep the column headings of the downloaded file as they are: sku (product code), min_qty and max_qty (from and to quantity), list_price (maximum), min_price (minimum) and currency. Every row is checked first: if one row has an error, nothing is saved.</p>
         </div>
         <button onClick={onClose} className="press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover-white hover:text-black">
           Close
@@ -219,7 +226,7 @@ export function ProductsScreen() {
   const { data: erpItems } = useErpItems("all", can(role, "SEE_ERP_ITEMS"));
   const categoryOf = (product: Product) => {
     const erpCategory = erpItems?.find((item) => item.sku === product.sku)?.category;
-    return erpCategory ? tidyCategory(erpCategory) : humanize(product.category_code);
+    return tidyCategory(erpCategory ?? product.category_code);
   };
   // The full catalogue gives the category list; the table shows the backend's filtered list.
   const { data: allProducts } = useProducts();
@@ -228,7 +235,8 @@ export function ProductsScreen() {
   const { data: products, error } = useFilteredProducts({ category, quotable: isQuotableOnly });
   const categories = [...new Set((allProducts ?? []).map((product) => product.category_code))].sort();
   const [search, setSearch] = useState("");
-  const [openId, setOpenId] = useState<string | null>(null);
+  // ?product=<id> (from the search) opens one product.
+  const [openId, setOpenId] = useState<string | null>(useSearchParams().get("product"));
   // One catalogue tool open at a time, chosen from the Import / export menu.
   const [tool, setTool] = useState<ProductTool | null>(null);
   const { data: history } = usePriceListHistory(tool === "history");
@@ -239,7 +247,7 @@ export function ProductsScreen() {
   // #317 / #205 (16 Dec): one product at a time (manager / MD)
   const [isAdding, setIsAdding] = useState(false);
   // WP-D12 / #112: the ERP items (manager, admin, MD) and their costs (manager, MD) beside the catalogue.
-  const [view, setView] = useState<"PRODUCTS" | "ERP_ITEMS" | "ERP_COSTS">("PRODUCTS");
+  const [view, setView] = useUrlTab<"PRODUCTS" | "ERP_ITEMS" | "ERP_COSTS">("view", "PRODUCTS", ["PRODUCTS", "ERP_ITEMS", "ERP_COSTS"]);
   const views = [
     { id: "PRODUCTS" as const, label: "Catalog" },
     ...(can(role, "SEE_ERP_ITEMS") ? [{ id: "ERP_ITEMS" as const, label: "ERP items" }] : []),
@@ -294,7 +302,7 @@ export function ProductsScreen() {
             <Dropdown
               label="Category"
               value={category}
-              options={[{ value: "", label: "All categories" }, ...categories.map((code) => ({ value: code, label: humanize(code) }))]}
+              options={[{ value: "", label: "All categories" }, ...categories.map((code) => ({ value: code, label: tidyCategory(code) }))]}
               onChange={setCategory}
               // The same type as the search placeholder and the Leads filters: semibold, slightly spaced, dark grey.
               className={`glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white ${category ? "text-black" : "text-neutral-600"}`}
@@ -343,9 +351,8 @@ export function ProductsScreen() {
               mobileCard={(product) => (
                 <>
                   <p className="text-sm font-semibold">{product.name}</p>
-                  <p className="text-xs text-neutral-500">{productNotes(product)}</p>
-                  <p className="mt-2 text-xs text-neutral-600">
-                    {[categoryOf(product), moqOf(product, stockOf(product.id)) && `MOQ ${moqOf(product, stockOf(product.id))?.toLocaleString()}`, deliveryText(product), stockOf(product.id) && `In stock ${stockText(stockOf(product.id))}`, !product.is_quotable && "Not quotable"].filter(Boolean).join(" · ")}
+                  <p className="mt-0.5 text-xs text-neutral-600">
+                    {[categoryOf(product), moqOf(product, stockOf(product.id)) && `MOQ ${moqOf(product, stockOf(product.id))?.toLocaleString()}`, stockOf(product.id) && `In stock ${stockText(stockOf(product.id))}`, !product.is_quotable && "Not quotable"].filter(Boolean).join(" · ")}
                   </p>
                 </>
               )}

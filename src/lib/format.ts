@@ -24,7 +24,24 @@ export function formatDate(iso: string): string {
 }
 
 export function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString(LOCALE, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  const date = new Date(iso);
+  // An item from another year says so ("3 Mar 2025, 14:05"); this year's stay short (team review, 18 Dec).
+  const year = date.getFullYear() === new Date().getFullYear() ? undefined : "numeric";
+  return date.toLocaleString(LOCALE, { day: "numeric", month: "short", year, hour: "numeric", minute: "2-digit" });
+}
+
+/** "2026-12-18" for the browser's own day, not UTC's, so a date field is right near midnight too. */
+export function localIsoDate(ms: number = Date.now()): string {
+  const date = new Date(ms);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+/** A spec or field value as readable text: lists joined, nested details as "Key: value", never "[object Object]". */
+export function valueText(value: unknown): string {
+  if (value === null || value === undefined) return "—";
+  if (Array.isArray(value)) return value.map(valueText).join(", ");
+  if (typeof value === "object") return Object.entries(value).map(([key, inner]) => `${humanize(key)}: ${valueText(inner)}`).join(" · ");
+  return String(value);
 }
 
 export const formatHour = (ms: number) => new Date(ms).toLocaleTimeString(LOCALE, { hour: "numeric" });
@@ -49,6 +66,53 @@ export function formatRelative(iso: string, now: number): string {
 export function personName(name: string): string {
   return name.replace(/(^|[\s-])(\p{L})/gu, (_, before: string, letter: string) => before + letter.toUpperCase());
 }
+
+/**
+ * An ERP unit as people say it (team review, 18 Dec): "1*500 PCS" → "Pack of 500 pcs", "4*250 PCS" → "4 × 250 pcs",
+ * "KG" → "kg". Anything else is shown as sent.
+ */
+export function unitLabel(unit: string): string {
+  const pack = unit.trim().match(/^(\d+)\s*[*x×]\s*(\d+)\s*([a-z]+)$/i);
+  if (pack) return pack[1] === "1" ? `Pack of ${countFormat.format(Number(pack[2]))} ${pack[3].toLowerCase()}` : `${pack[1]} × ${countFormat.format(Number(pack[2]))} ${pack[3].toLowerCase()}`;
+  return /^[A-Z]{1,4}$/.test(unit.trim()) ? unit.trim().toLowerCase() : unit;
+}
+
+/** "Riyadh (GMT+3)" for "Asia/Riyadh", "UTC (GMT)" for UTC: a place and its offset, never the raw zone code. */
+export function timeZoneName(zone: string): string {
+  const place = zone.includes("/") ? zone.split("/").at(-1)!.replace(/_/g, " ") : zone;
+  try {
+    const offset = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "shortOffset" }).formatToParts(new Date()).find((part) => part.type === "timeZoneName")?.value;
+    return offset ? `${place} (${offset})` : place;
+  } catch {
+    return place;
+  }
+}
+
+const PAUSE_REASON: Record<string, string> = { exception: "Something unusual", takeover: "A person took over", manual: "A person took over", opt_out: "The buyer asked to stop", opted_out: "The buyer asked to stop" };
+/** Why the AI is paused, in words (team review, 18 Dec). */
+export const pauseReasonLabel = (reason: string) => PAUSE_REASON[reason] ?? humanize(reason);
+
+const FIELD_LABEL: Record<string, string> = {
+  product_id: "Product", product_text: "Product", product: "Product", quantity: "Quantity", qty: "Quantity", unit: "Unit", unit_price: "Unit price",
+  delivery_city: "Delivery city", delivery_country: "Delivery country", delivery_place: "Delivery place", delivery_time_text: "Delivery time", needed_by: "Needed by",
+  incoterm: "Incoterm", valid_until: "Valid until", currency: "Currency", full_name: "Name", phone_e164: "Phone", whatsapp_e164: "WhatsApp", email: "Email",
+  telegram_chat_id: "Telegram", company_id: "Company", contact_id: "Buyer", owner_user_id: "Salesperson", stage: "Stage", lost_reason: "Lost reason",
+  needed_by_date: "Needed-by date", min_qty: "From", max_qty: "To", list_price: "Maximum", min_price: "Minimum", moq: "MOQ", category_code: "Category", erp_category: "Category", sku: "SKU",
+  spec: "Product details", preferred_channel: "Contact via", timezone: "Time zone", country: "Country", countries: "Countries", languages: "Languages", language: "Language",
+};
+/** A backend field name in words ("delivery_city" → "Delivery city", "product_id" → "Product"), never a code name (team review, 18 Dec). */
+export const fieldLabel = (key: string) => FIELD_LABEL[key] ?? humanize(key.replace(/_(id|ids|e164|code)$/, ""));
+
+/** A backend field the user has no use for: ids, links to other records and version counters. */
+export const isInternalField = (key: string) => key === "id" || key === "version" || /_(id|ids|key|hash|json)$/.test(key);
+
+const PHONE_STATUS: Record<string, string> = { invalid: "Wrong number", unreachable: "Can't be reached", no_whatsapp: "No WhatsApp on this number", landline: "Landline (no WhatsApp)", changed: "The number changed", disconnected: "Number not in use" };
+/** The phone check in words (team review, 18 Dec); null when the number is fine or not checked yet. */
+export const phoneStatusLabel = (status: string | null | undefined) => (!status || status === "valid" || status === "unknown" ? null : (PHONE_STATUS[status] ?? `${humanize(status)} number`));
+
+const CONTACT_SOURCE: Record<string, string> = { website_chat: "Website chat", website: "Website", email: "Email", whatsapp: "WhatsApp", phone: "Phone call", call: "Phone call", telegram: "Telegram", manual: "Added by the team", staff: "Added by the team", import: "Imported", erp: "From the ERP" };
+/** Where a contact came from, in words (team review, 18 Dec). */
+export const contactSourceLabel = (source: string) => CONTACT_SOURCE[source] ?? humanize(source);
 
 /** "pending_approval" → "Pending approval", for backend codes shown as text. */
 export function humanize(code: string): string {
@@ -82,5 +146,12 @@ export function countryName(code: string): string {
   }
 }
 
-/** "ALUMINIUM CONTAINER" (as the ERP file writes it) → "Aluminium container"; other text stays as written. */
-export const tidyCategory = (category: string) => (category === category.toUpperCase() ? category.charAt(0) + category.slice(1).toLowerCase() : category);
+/**
+ * A category as a title, every word capitalised (usability review, 18 Dec): "ALUMINIUM CONTAINER" (the ERP file) and
+ * "plastic_container" (a category code) both read "Aluminium Container" / "Plastic Container".
+ */
+export function tidyCategory(category: string): string {
+  const words = category.replace(/[_-]+/g, " ").trim();
+  const text = words === words.toUpperCase() ? words.toLowerCase() : words;
+  return text.replace(/(^|\s)(\S)/g, (_, space: string, letter: string) => space + letter.toUpperCase());
+}

@@ -4,10 +4,12 @@
  * The deal controls from the 1 Dec decisions (CRM_API.md): who answers on each channel, follow-ups, "keep refreshing
  * this quote", a buyer's open request (with the manager's decline), and deleting a buyer's data on their request.
  */
+import { UserX } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { can } from "@/config/roles";
 import { DeleteRecord } from "@/components/DeleteRecord";
+import { ConfirmButton } from "@/components/ConfirmButton";
 import { isClosedStage } from "@/config/stages";
 import { hasMfaSession } from "@/lib/api/client";
 import type { DealDetail } from "@/lib/api/crm";
@@ -17,7 +19,7 @@ import { useSession } from "@/store/session";
 import { FormCard, TextArea } from "@/components/forms";
 import { Button, Section } from "@/components/ui";
 
-const MFA_NOTE = "Needs the authenticator app sign-in";
+const MFA_NOTE = "Needs the two-step sign-in (authenticator app or emailed code)";
 const SMALL_BUTTON = "press h-8 shrink-0 rounded-full px-3 text-xs font-semibold transition-colors disabled:opacity-40";
 
 const OPEN_REQUEST_LABEL: Record<NonNullable<DealDetail["open_request"]>, string> = {
@@ -91,9 +93,9 @@ export function DealControlsCard({ deal, now }: { deal: DealDetail; now: number 
             <ControlRow key={channel} label={CHANNEL_LABEL[channel]} state={isMine ? "A person answers" : "The AI answers"}>
               {/* #215 (16 Dec): two separate buttons, never one that switches meaning */}
               <span className="flex flex-wrap gap-1.5">
-                <button type="button" disabled={isMine} onClick={() => void takeOverChannels(deal, [channel])} className={`${SMALL_BUTTON} bg-black/5 hover:bg-black/10 disabled:opacity-40`}>
+                <ConfirmButton variant="plain" disabled={isMine} question={`Take over the ${CHANNEL_LABEL[channel]} chat?`} detail="The AI stops answering on this channel." confirmLabel="Take over" onConfirm={() => void takeOverChannels(deal, [channel])} className={`${SMALL_BUTTON} bg-black/5 hover:bg-black/10 disabled:opacity-40`}>
                   Take over chat
-                </button>
+                </ConfirmButton>
                 <button type="button" disabled={!isMine} onClick={() => void releaseChannels(deal, [channel])} className={`${SMALL_BUTTON} bg-black text-white hover:bg-neutral-800 disabled:opacity-40`}>
                   Give back to AI
                 </button>
@@ -103,9 +105,15 @@ export function DealControlsCard({ deal, now }: { deal: DealDetail; now: number 
         })}
         {showFollowups && (
           <ControlRow label="Follow-ups" state={deal.followups_paused_at ? `Paused${now !== null ? ` ${formatRelative(deal.followups_paused_at, now)}` : ""}` : "On: days 2, 5, 10, 17 and 24"}>
-            <button type="button" onClick={() => void setFollowupsPaused(deal, !deal.followups_paused_at)} className={`${SMALL_BUTTON} bg-black/5 hover:bg-black/10`}>
-              {deal.followups_paused_at ? "Resume" : "Pause"}
-            </button>
+            {deal.followups_paused_at ? (
+              <button type="button" onClick={() => void setFollowupsPaused(deal, false)} className={`${SMALL_BUTTON} bg-black/5 hover:bg-black/10`}>
+                Resume
+              </button>
+            ) : (
+              <ConfirmButton variant="plain" question="Pause follow-ups?" detail="The buyer gets no reminder messages until you resume." confirmLabel="Pause" onConfirm={() => void setFollowupsPaused(deal, true)} className={`${SMALL_BUTTON} bg-black/5 hover:bg-black/10`}>
+                Pause
+              </ConfirmButton>
+            )}
           </ControlRow>
         )}
         {showRefresh && (
@@ -114,24 +122,29 @@ export function DealControlsCard({ deal, now }: { deal: DealDetail; now: number 
           </ControlRow>
         )}
       </ul>
-      {canErase &&
-        (isErasing ? (
-          <div className="mt-3">
-            <EraseForm deal={deal} onClose={() => setIsErasing(false)} />
-          </div>
-        ) : (
-          <button type="button" onClick={() => setIsErasing(true)} className="press mt-2 rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
-            Delete this buyer&apos;s data…
-          </button>
-        ))}
-      {canDelete && !isErasing && (
-        <DeleteRecord
-          kind="deal"
-          id={deal.id}
-          label="Deal"
-          warning={deal.stage === "WON" ? "A deal with an order or a payment can't be deleted: cancel the order instead." : undefined}
-          onDeleted={() => router.push("/pipeline")}
-        />
+      {canErase && isErasing && (
+        <div className="mt-3">
+          <EraseForm deal={deal} onClose={() => setIsErasing(false)} />
+        </div>
+      )}
+      {/* Usability review (18 Dec): both as the app's normal buttons, side by side, never stretched across the card. */}
+      {!isErasing && (canErase || canDelete) && (
+        <div className="mt-4 flex flex-wrap items-start gap-2">
+          {canErase && (
+            <Button variant="secondary" onClick={() => setIsErasing(true)}>
+              <UserX className="size-4" /> Delete buyer&apos;s data
+            </Button>
+          )}
+          {canDelete && (
+            <DeleteRecord
+              kind="deal"
+              id={deal.id}
+              label="Deal"
+              warning={deal.stage === "WON" ? "A deal with an order or a payment can't be deleted: cancel the order instead." : undefined}
+              onDeleted={() => router.push("/pipeline")}
+            />
+          )}
+        </div>
       )}
     </Section>
   );

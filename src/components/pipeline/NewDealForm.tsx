@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { type ManualDeal, createDeal } from "@/lib/api/deal-controls";
 import { FormCard, TextInput } from "@/components/forms";
+import { CountrySelect } from "@/components/CodePickers";
 
 const EMPTY = { product_text: "", phone: "", email: "", name: "", company: "", quantity: "", delivery_country: "", delivery_city: "" };
 
@@ -43,8 +44,8 @@ export function NewDealForm({ onClose }: { onClose: () => void }) {
           <TextInput label="Name" value={draft.name} onChange={(event) => update({ name: event.target.value })} />
           <TextInput label="Company" value={draft.company} onChange={(event) => update({ company: event.target.value })} />
           <TextInput label="Quantity (pieces)" type="number" min="1" value={draft.quantity} onChange={(event) => update({ quantity: event.target.value })} />
-          <div className="grid grid-cols-[6rem_1fr] gap-3">
-            <TextInput label="Country" placeholder="AE" value={draft.delivery_country} onChange={(event) => update({ delivery_country: event.target.value })} maxLength={2} />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <CountrySelect label="Country" value={draft.delivery_country} onChange={(delivery_country) => update({ delivery_country })} emptyLabel="Not set" />
             <TextInput label="City" value={draft.delivery_city} onChange={(event) => update({ delivery_city: event.target.value })} />
           </div>
         </div>

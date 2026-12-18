@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { STAGES } from "@/config/stages";
 import type { DealStage } from "@/lib/api/client";
-import { type DealDetail, type TimelineEvent, useTimeline } from "@/lib/api/crm";
+import { type DealDetail, type TimelineEvent, fetchTimelinePage, useTimeline } from "@/lib/api/crm";
 import { channelLabel, humanize } from "@/lib/format";
 import { useDismiss } from "@/hooks/useDismiss";
 import { useNow } from "@/hooks/useNow";
@@ -32,6 +32,19 @@ function dayLabel(iso: string, now: number | null) {
 /** Messages (WhatsApp, email, calls) are bubbles; everything else (approvals, stage moves) is a small note. */
 const isMessage = (event: TimelineEvent) => event.kind === "message" || event.channel !== null;
 const isFromBuyer = (event: TimelineEvent) => event.direction === "in" || event.actor_type === "buyer";
+
+/** Team review (18 Dec, item 68): show everything, only messages, only updates, or one channel. */
+const BASE_FILTERS = [
+  { id: "all", label: "All" },
+  { id: "messages", label: "Messages" },
+  { id: "updates", label: "Updates" },
+];
+function matchesFilter(event: TimelineEvent, filter: string) {
+  if (filter === "all") return true;
+  if (filter === "messages") return isMessage(event);
+  if (filter === "updates") return !isMessage(event);
+  return event.channel === filter;
+}
 
 /**
  * The stage a note moved the deal to, read from its words ("Moved to negotiation", "stage: QUOTATION → NEGOTIATION"):
@@ -66,7 +79,24 @@ function stageStarts(history: TimelineEvent[]): Map<DealStage, number> {
  * Usability review (18 Dec): the stages above it jump to where each one started, and the chat opens full screen.
  */
 export function ActivityChat({ deal, className }: { deal: DealDetail; className?: string }) {
-  const { data: events } = useTimeline(deal.id);
+  const { data: page } = useTimeline(deal.id);
+  // Older pages, loaded with "Load older" (team review, 18 Dec, item 67); undefined until the first is asked for.
+  const [older, setOlder] = useState<{ items: TimelineEvent[]; cursor: string | null } | undefined>(undefined);
+  const [isLoadingOlder, setIsLoadingOlder] = useState(false);
+  const [filter, setFilter] = useState("all");
+  const olderCursor = older ? older.cursor : (page?.next_cursor ?? null);
+  const loadOlder = async () => {
+    if (!olderCursor) return;
+    setIsLoadingOlder(true);
+    try {
+      const next = await fetchTimelinePage(deal.id, olderCursor);
+      setOlder((current) => ({ items: [...(current?.items ?? []), ...next.items], cursor: next.next_cursor ?? null }));
+    } finally {
+      setIsLoadingOlder(false);
+    }
+  };
+  const newestIds = new Set(page?.items.map((event) => event.id));
+  const events = page && [...page.items, ...(older?.items ?? []).filter((event) => !newestIds.has(event.id))];
   const { nameOf } = useStaffNames();
   const now = useNow();
   const scroller = useRef<HTMLDivElement>(null);
@@ -77,7 +107,10 @@ export function ActivityChat({ deal, className }: { deal: DealDetail; className?
   useDismiss(fullView, isMaximized, minimize);
 
   // The API answers newest first; a chat reads oldest first.
-  const history = [...(events ?? [])].reverse();
+  const allHistory = [...(events ?? [])].reverse();
+  const channels = [...new Set(allHistory.map((event) => event.channel).filter((channel): channel is string => Boolean(channel)))];
+  const filters = [...BASE_FILTERS, ...(channels.length > 1 ? channels.map((channel) => ({ id: channel, label: channelLabel(channel) })) : [])];
+  const history = allHistory.filter((event) => matchesFilter(event, filter));
   const newestId = history.at(-1)?.id;
   const starts = stageStarts(history);
   const stageAt = new Map([...starts].map(([stage, id]) => [id, stage]));
@@ -144,16 +177,33 @@ export function ActivityChat({ deal, className }: { deal: DealDetail; className?
     </div>
   );
 
+  const filterBar = allHistory.length > 0 && (
+    <div className="mb-3 flex shrink-0 flex-wrap gap-1.5" aria-label="Show">
+      {filters.map((item) => (
+        <button key={item.id} type="button" aria-pressed={filter === item.id} onClick={() => setFilter(item.id)} className={`press rounded-full px-3 py-1 text-xs font-semibold transition-colors ${filter === item.id ? "bg-black text-white" : "bg-black/5 text-black hover:bg-black/10"}`}>
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+
   const chat = (
     <>
       {!events && <div className="h-24 animate-pulse rounded-2xl bg-neutral-100" />}
       {events?.length === 0 && <p className="text-sm text-neutral-400">No activity yet</p>}
+      {filterBar}
       {stageBar}
-      {history.length > 0 && (
+      {allHistory.length > 0 && history.length === 0 && <p className="text-sm text-neutral-400">Nothing of this kind{olderCursor ? " yet: try Load older activity" : ""}</p>}
+      {(history.length > 0 || (allHistory.length > 0 && olderCursor)) && (
         <div
           ref={scroller}
           className={`scroll-thin relative min-h-0 flex-1 space-y-2 overflow-y-auto rounded-3xl bg-black/[0.035] p-3 ${isMaximized ? "" : "max-h-[30rem] lg:max-h-none"}`}
         >
+          {olderCursor && (
+            <button type="button" disabled={isLoadingOlder} onClick={() => void loadOlder()} className="press mx-auto block rounded-full bg-white px-4 py-1.5 text-xs font-semibold shadow-sm hover:bg-neutral-100 disabled:opacity-50">
+              {isLoadingOlder ? "Loading…" : "Load older activity"}
+            </button>
+          )}
           {history.map((event, index) => {
             const isNewDay = index === 0 || dayKey(history[index - 1].at) !== dayKey(event.at);
             const fromBuyer = isFromBuyer(event);

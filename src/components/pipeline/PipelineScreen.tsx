@@ -18,30 +18,20 @@ import { NewDealForm } from "@/components/pipeline/NewDealForm";
 import { PipelineTable } from "@/components/pipeline/PipelineTable";
 import { type PipelineView, PipelineToolbar, ViewToggle, keepViewFilters } from "@/components/pipeline/PipelineToolbar";
 import { Button, ErrorState, LoadingState, PageHeader } from "@/components/ui";
+import { useStoredState, useUrlTab } from "@/hooks/useRemembered";
 
 /** The filters the backend applies (owner, product); unset ones are left out. */
 const toDealFilters = (filters: PipelineFilters): DealFilters => ({ owner_user_id: filters.ownerId || undefined, product_id: filters.productId || undefined });
 
-/** The last search, filters and view, so they are still set when the person comes back to the Pipeline (until a reload). */
-// #180 (16 Dec): the pipeline shows the buyer first
-const remembered: { filters: PipelineFilters; view: PipelineView } = { filters: EMPTY_FILTERS, view: "BUYERS" };
-
-/** useState that also keeps its value in `remembered`. */
-function useRemembered<K extends keyof typeof remembered>(key: K) {
-  const [value, setValue] = useState(remembered[key]);
-  const update = (next: (typeof remembered)[K]) => {
-    remembered[key] = next;
-    setValue(next);
-  };
-  return [value, update] as const;
-}
 
 export function PipelineScreen() {
   const { role } = useSession();
   const { nameOf, staff } = useStaffNames();
   const { data: products } = useProducts();
-  const [filters, setFilters] = useRemembered("filters");
-  const [view, setView] = useRemembered("view");
+  // Kept after a refresh (team review, 18 Dec): the view in the address, the filters in the browser.
+  // #180 (16 Dec): the pipeline shows the buyer first
+  const [filters, setFilters] = useStoredState<PipelineFilters>("pipeline.filters", EMPTY_FILTERS);
+  const [view, setView] = useUrlTab<PipelineView>("view", "BUYERS");
   // Kept here, not in the toolbar: a filter change reloads the deals, and the toolbar is re-created after that.
   const [areFiltersOpen, setFiltersOpen] = useState(false);
   const [isAddingDeal, setIsAddingDeal] = useState(false);

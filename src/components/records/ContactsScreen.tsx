@@ -6,14 +6,15 @@ import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { ROLE_LABEL, can, toRole } from "@/config/roles";
 import { type StaffMember, useStaff } from "@/lib/api/crm";
 import { type Company, type Contact, latestDealIdOf, useCompanies, useCompany, useContact, useContacts } from "@/lib/api/records";
-import { channelLabel, countryName, formatDate, humanize, personName } from "@/lib/format";
+import { channelLabel, contactSourceLabel, countryName, formatDate, humanize, personName, phoneStatusLabel } from "@/lib/format";
 import { useDebounced } from "@/hooks/useDebounced";
 import { useSession } from "@/store/session";
 import { showToast } from "@/components/Toaster";
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { ExportButtons } from "@/components/ExportButtons";
 import { CompanyEditor, ContactEditor } from "@/components/records/RecordEditors";
-import { Button, ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
+import { Button, ConfirmedTick, ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
+import { useUrlTab } from "@/hooks/useRemembered";
 
 const TABS = [
   { id: "contacts", label: "Contacts" },
@@ -26,7 +27,7 @@ type Tab = (typeof TABS)[number]["id"];
 // admin may list staff (GET /v1/users), so a salesperson sees the clients only, with no filter.
 const GROUPS = [
   { id: "all", label: "All" },
-  { id: "team", label: "Internal team" },
+  { id: "team", label: "Internal Team" },
   { id: "client", label: "Client" },
 ] as const;
 
@@ -39,7 +40,7 @@ const staffStatus = (member: StaffMember) => (!member.is_active ? "Inactive" : m
 
 const phoneOf = (contact: Contact) => contact.phone_e164 ?? contact.whatsapp_e164 ?? "—";
 // phone_status is the backend's check of the number: only a problem is worth showing ("valid" and "unknown" are not).
-const phoneProblem = (contact: Contact) => (contact.phone_status && !["valid", "unknown"].includes(contact.phone_status) ? `${humanize(contact.phone_status)} number` : null);
+const phoneProblem = (contact: Contact) => phoneStatusLabel(contact.phone_status);
 const locationOf = (company: Company) => [company.city, company.country_code && countryName(company.country_code)].filter(Boolean).join(", ");
 // Typed text matches the city, the country name ("India") or the 2-letter code ("AE").
 const isInLocation = (company: Company, needle: string) => locationOf(company).toLowerCase().includes(needle) || company.country_code?.toLowerCase() === needle;
@@ -93,8 +94,8 @@ export function ContactsScreen() {
   const canSeeTeam = can(role, "LIST_STAFF");
   const linked = useSearchParams();
   // /contacts?company=<id> opens that company (#211), like ?contact=<id> opens a contact
-  const [tab, setTab] = useState<Tab>(linked.get("company") ? "companies" : "contacts");
-  const [group, setGroup] = useState<Group>("all");
+  const [tab, setTab] = useUrlTab<Tab>("tab", linked.get("company") ? "companies" : "contacts", TABS.map((item) => item.id));
+  const [group, setGroup] = useUrlTab<Group>("who", "all", GROUPS.map((item) => item.id));
   const showAll = tab === "contacts" && group === "all" && canSeeTeam;
   const showTeam = tab === "contacts" && group === "team" && canSeeTeam;
   // The clients are listed on Client, and on All with the staff.
@@ -132,10 +133,10 @@ export function ContactsScreen() {
   };
 
   const contactColumns: Column<Contact>[] = [
-    { label: "Name", cell: (contact) => contact.full_name ?? "—", sub: (contact) => contact.company?.name, width: "30%" },
+    { label: "Name", cell: (contact) => <span className="flex min-w-0 items-center gap-1.5"><span className="truncate">{contact.full_name ?? "—"}</span><ConfirmedTick confirmed={contact.confirmed} /></span>, sub: (contact) => contact.company?.name, width: "30%" },
     { label: "Phone", cell: phoneOf, sub: (contact) => [phoneProblem(contact), contact.email].filter(Boolean).join(" · "), width: "34%" },
     { label: "Contact via", cell: (contact) => (contact.preferred_channel ? channelLabel(contact.preferred_channel) : "—"), sub: (contact) => <ViewChannelLink contactId={contact.id} />, width: "18%" },
-    { label: "Added", cell: (contact) => formatDate(contact.created_at), sub: (contact) => contact.source && humanize(contact.source), width: "18%" },
+    { label: "Added", cell: (contact) => formatDate(contact.created_at), sub: (contact) => contact.source && contactSourceLabel(contact.source), width: "18%" },
   ];
   const teamColumns: Column<StaffMember>[] = [
     { label: "Name", cell: (member) => personName(member.full_name), sub: (member) => member.email, width: "40%" },
@@ -146,7 +147,7 @@ export function ContactsScreen() {
   const nameOf = (person: Person) => (person.kind === "staff" ? personName(person.member.full_name) : (person.contact.full_name ?? "—"));
   const allColumns: Column<Person>[] = [
     { label: "Name", cell: nameOf, sub: (person) => (person.kind === "staff" ? staffStatus(person.member) : person.contact.company?.name), width: "28%" },
-    { label: "Type", cell: (person) => (person.kind === "staff" ? "Internal team" : "Client"), sub: (person) => (person.kind === "staff" ? ROLE_LABEL[toRole(person.member.role)] : undefined), width: "18%" },
+    { label: "Type", cell: (person) => (person.kind === "staff" ? "Internal Team" : "Client"), sub: (person) => (person.kind === "staff" ? ROLE_LABEL[toRole(person.member.role)] : undefined), width: "18%" },
     {
       label: "Phone",
       cell: (person) => (person.kind === "staff" ? (person.member.phone_e164 ?? "—") : phoneOf(person.contact)),
@@ -246,7 +247,7 @@ export function ContactsScreen() {
               ) : (
                 <>
                   <p className="font-medium">{personName(person.member.full_name)}</p>
-                  <p className="text-xs text-neutral-500">{["Internal team", ROLE_LABEL[toRole(person.member.role)], staffStatus(person.member)].join(" · ")}</p>
+                  <p className="text-xs text-neutral-500">{["Internal Team", ROLE_LABEL[toRole(person.member.role)], staffStatus(person.member)].join(" · ")}</p>
                 </>
               )
             }

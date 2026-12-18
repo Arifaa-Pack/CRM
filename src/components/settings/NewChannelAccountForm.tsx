@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { hasMfaSession } from "@/lib/api/client";
 import { type NewChannelAccount, addChannelAccount } from "@/lib/api/admin";
-import { FormCard, Select, TextInput } from "@/components/forms";
+import { FormCard, Select, TextInput } from "@/components/forms";
+import { CountryList } from "@/components/CodePickers";
 
 type Channel = NewChannelAccount["channel"];
 
@@ -76,13 +77,13 @@ export function NewChannelAccountForm({ onClose }: { onClose: () => void }) {
             { value: "internal_alerts", label: "Staff alerts" },
           ]}
         />
-        <TextInput label="Countries (2-letter codes, empty = all)" placeholder="AE, SA, OM" value={form.countries} onChange={(event) => update({ countries: event.target.value })} />
+        <CountryList label="Countries" values={codes} onChange={(list) => update({ countries: list.join(", ") })} emptyText="All countries" />
       </div>
       <label className="flex cursor-pointer items-center gap-2 text-sm">
         <input type="checkbox" checked={form.isDefault} onChange={(event) => update({ isDefault: event.target.checked })} className="size-4 accent-black" /> Default for this channel
       </label>
       <p className="text-xs text-neutral-500">Never paste the token itself: only the name of the secret that holds it.</p>
-      {!hasMfa && <p className="text-xs font-medium">Needs the authenticator app sign-in</p>}
+      {!hasMfa && <p className="text-xs font-medium">Needs the two-step sign-in (authenticator app or emailed code)</p>}
     </FormCard>
   );
 }

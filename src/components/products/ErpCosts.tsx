@@ -20,7 +20,7 @@ export function ErpCosts() {
   const hasMfa = hasMfaSession();
   const { data: costs, error } = useErpCosts(isBelowCostOnly, can(role, "SEE_ERP_COSTS") && hasMfa);
 
-  if (!hasMfa) return <p className="animate-enter glass rounded-full px-5 py-3 text-sm shadow-sm">ERP costs need the authenticator app sign-in.</p>;
+  if (!hasMfa) return <p className="animate-enter glass rounded-full px-5 py-3 text-sm shadow-sm">ERP costs need the two-step sign-in (authenticator app or emailed code).</p>;
   if (error && !costs) return <ErrorState message={error.message} />;
   if (!costs) return <LoadingState />;
 

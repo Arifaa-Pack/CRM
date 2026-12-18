@@ -1,13 +1,13 @@
 "use client";
 
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { History, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { type PriceTier, type Product, addPriceTier, editPriceTier, removePriceTier, usePriceTiers } from "@/lib/api/catalogue";
 import type { ApiError } from "@/lib/api/client";
 import { formatCount, formatDate, formatMoney } from "@/lib/format";
-import { DatePicker } from "@/components/DatePicker";
-import { INPUT } from "@/components/forms";
+import { DateInput, INPUT, TextInput } from "@/components/forms";
 import { TABLE_BODY, TABLE_CARD, TABLE_HEAD_ROW } from "@/components/DataTable";
+import { Button } from "@/components/ui";
 
 interface TierDraft {
   minQty: string;
@@ -30,7 +30,8 @@ const isAboveZero = (value: string) => Number(value) > 0;
 const isValid = (draft: TierDraft) =>
   isAboveZero(draft.minQty) && isAboveZero(draft.listPrice) && (!draft.maxQty || isAboveZero(draft.maxQty)) && (!draft.minPrice || isAboveZero(draft.minPrice));
 
-function TierInputs({ draft, isNew, onChange }: { draft: TierDraft; isNew: boolean; onChange: (draft: TierDraft) => void }) {
+/** An existing tier changed in its own row (its start date stays). */
+function TierInputs({ draft, onChange }: { draft: TierDraft; onChange: (draft: TierDraft) => void }) {
   const field = (key: keyof TierDraft, label: string) => (
     <input type="number" min="0" step="any" value={draft[key]} onChange={(event) => onChange({ ...draft, [key]: event.target.value })} placeholder={label} aria-label={label} className={INPUT} />
   );
@@ -38,11 +39,10 @@ function TierInputs({ draft, isNew, onChange }: { draft: TierDraft; isNew: boole
     <>
       <td className="px-1 py-1.5">{field("minQty", "From")}</td>
       <td className="px-1 py-1.5">{field("maxQty", "To")}</td>
-      <td className="px-1 py-1.5">{field("listPrice", "Minimum")}</td>
-      <td className="px-1 py-1.5">{field("minPrice", "Maximum")}</td>
-      {/* Only a new tier takes a start date (PriceTierIn.valid_from; empty = now); an edited tier keeps its own. */}
+      <td className="px-1 py-1.5">{field("minPrice", "Minimum")}</td>
+      <td className="px-1 py-1.5">{field("listPrice", "Maximum")}</td>
       <td className="px-1 py-1.5">
-        {isNew ? <DatePicker value={draft.validFrom} onChange={(validFrom) => onChange({ ...draft, validFrom })} label="Valid From (empty = now)" placeholder="Now" className={INPUT} /> : <span className="px-2 text-neutral-400">—</span>}
+        <span className="px-2 text-neutral-400">—</span>
       </td>
     </>
   );
@@ -76,6 +76,10 @@ export function PriceTiers({ product, canEdit }: { product: Product; canEdit: bo
 
   if (!tiers) return <div className="h-20 animate-pulse rounded-2xl bg-neutral-100" />;
 
+  const tierField = (key: "minQty" | "maxQty" | "listPrice" | "minPrice", label: string) => (
+    <TextInput label={label} type="number" min="0" step="any" value={draft[key]} onChange={(event) => setDraft({ ...draft, [key]: event.target.value })} />
+  );
+
   const editActions = (
     // Usability review (18 Dec): small buttons stacked in the column, so Save and Cancel never run past the table's edge.
     <td className="px-1 py-1.5">
@@ -108,7 +112,7 @@ export function PriceTiers({ product, canEdit }: { product: Product; canEdit: bo
           {tiers.map((tier) =>
             editingId === tier.id ? (
               <tr key={tier.id}>
-                <TierInputs draft={draft} isNew={false} onChange={setDraft} />
+                <TierInputs draft={draft} onChange={setDraft} />
                 {editActions}
               </tr>
             ) : (
@@ -118,8 +122,9 @@ export function PriceTiers({ product, canEdit }: { product: Product; canEdit: bo
                   {tier.id === overlapId && <span className="block text-xs font-semibold">Overlaps the tier you saved</span>}
                 </td>
                 <td className="px-3 py-3 tabular-nums">{tier.max_qty ? formatCount(tier.max_qty) : "and up"}</td>
-                <td className="px-3 py-3 font-medium tabular-nums">{formatMoney(tier.list_price, tier.currency)}</td>
+                {/* Minimum = the floor price, Maximum = the list price (team review, 18 Dec: they were swapped). */}
                 <td className="px-3 py-3 tabular-nums">{tier.min_price ? formatMoney(tier.min_price, tier.currency) : "—"}</td>
+                <td className="px-3 py-3 font-medium tabular-nums">{formatMoney(tier.list_price, tier.currency)}</td>
                 {/* The whole tier's start date, not just the minimum's. */}
                 <td className="px-3 py-3 whitespace-nowrap text-neutral-500">
                   {formatDate(tier.valid_from)}
@@ -141,25 +146,46 @@ export function PriceTiers({ product, canEdit }: { product: Product; canEdit: bo
               </tr>
             ),
           )}
-          {editingId === "new" && (
-            <tr>
-              <TierInputs draft={draft} isNew onChange={setDraft} />
-              {editActions}
-            </tr>
-          )}
         </tbody>
       </table>
       {tiers.length === 0 && editingId !== "new" && <p className="px-3 py-4 text-sm text-neutral-500">No price tiers yet</p>}
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-1">
+      {/* Usability review (18 Dec): a new tier opens a form like the Quoting tab's Edit: labelled boxes, then Save and Cancel.
+          Only a new tier takes a start date (PriceTierIn.valid_from; empty = now). */}
+      {editingId === "new" && (
+        <form
+          className="animate-enter mt-4 space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+        >
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {tierField("minQty", "From")}
+            {tierField("maxQty", "To")}
+            {tierField("minPrice", "Minimum")}
+            {tierField("listPrice", "Maximum")}
+            <DateInput label="Valid from" value={draft.validFrom} onChange={(validFrom) => setDraft({ ...draft, validFrom })} placeholder="Now" />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="submit" disabled={!isValid(draft)}>
+              Save
+            </Button>
+            <Button type="button" variant="secondary" onClick={stopEdit}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         {canEdit && editingId === null && (
-          <button onClick={() => startEdit("new", EMPTY_DRAFT)} className="press flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
-            <Plus className="size-3.5" /> Add tier
-          </button>
+          <Button variant="secondary" onClick={() => startEdit("new", EMPTY_DRAFT)}>
+            <Plus className="size-4" /> Add tier
+          </Button>
         )}
-        <button type="button" aria-pressed={showOld} onClick={() => setShowOld((value) => !value)} className="press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
-          {showOld ? "Hide old prices" : "Show old prices"}
-        </button>
+        <Button variant="secondary" aria-pressed={showOld} onClick={() => setShowOld((value) => !value)}>
+          <History className="size-4" /> {showOld ? "Hide old prices" : "Show old prices"}
+        </Button>
       </div>
     </div>
   );

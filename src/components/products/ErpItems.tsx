@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
 import { can } from "@/config/roles";
 import { type ErpFilter, type ErpItem, setForSale, useErpItems } from "@/lib/api/erp";
 import { formatCount } from "@/lib/format";
 import { useSession } from "@/store/session";
 import { type Column, DataTable } from "@/components/DataTable";
 import { ErrorState, LoadingState, SegmentedControl } from "@/components/ui";
+import { useUrlTab } from "@/hooks/useRemembered";
 
 const FILTERS: { id: ErpFilter; label: string }[] = [
   { id: "all", label: "All" },
@@ -47,7 +47,7 @@ function ForSaleSwitch({ item }: { item: ErpItem }) {
 /** WP-D12: every ERP item with its website link, for-sale state and stock in the ERP unit (no cost here). */
 export function ErpItems() {
   const { role } = useSession();
-  const [filter, setFilter] = useState<ErpFilter>("all");
+  const [filter, setFilter] = useUrlTab<ErpFilter>("show", "all", FILTERS.map((item) => item.id));
   const { data: items, error } = useErpItems(filter, can(role, "SEE_ERP_ITEMS"));
   const canSwitch = can(role, "SET_FOR_SALE");
 

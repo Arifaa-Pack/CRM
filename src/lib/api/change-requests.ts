@@ -99,6 +99,15 @@ export function useRequestsByDeal(): Map<string, DealRequests> {
 
 const afterRequestChange = (request: ChangeRequest) => [REQUESTS, ...afterDealChange(request.deal_id), "approvals"];
 
+/** One request, for its own page (GET /v1/change-requests/{id}). */
+export const useChangeRequest = (id: string) =>
+  useApi(`${REQUESTS}:one:${id}`, async () => unwrap(await api.GET("/v1/change-requests/{cr_id}", crPath(id))) as ChangeRequest, POLL_MS);
+
+/** "Start working on this" (§13): the request is taken by the person who clicks; its time limit keeps running. */
+export function startRequest(request: ChangeRequest) {
+  return runAction(async () => unwrap(await api.POST("/v1/change-requests/{cr_id}/start", crPath(request.id))), "You're working on this request", afterRequestChange(request));
+}
+
 /** A new quote version with the edits; approving it resolves the card (§13.3-4). */
 export function reviseForRequest(request: ChangeRequest, edits: QuoteEdits) {
   return runAction(async () => unwrap(await api.POST("/v1/change-requests/{cr_id}/revise", { ...crPath(request.id), body: edits })), "Revised quote sent for approval", afterRequestChange(request));

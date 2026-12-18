@@ -6,7 +6,8 @@ import { TEXT_GROUPS, type TextChangeOut, type TextOut, resetText, saveText, tra
 import { formatDateTime, humanize } from "@/lib/format";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { TEXTAREA } from "@/components/forms";
-import { Button, ErrorState, LoadingState, SegmentedControl } from "@/components/ui";
+import { Button, ErrorState, LoadingState, SegmentedControl } from "@/components/ui";
+import { useUrlTab } from "@/hooks/useRemembered";
 
 type Group = (typeof TEXT_GROUPS)[number]["id"];
 
@@ -131,7 +132,7 @@ function TextEditor({ text, canEdit, onClose }: { text: TextOut; canEdit: boolea
 /** §5.2 the wording of the AI's fixed phrases, buyer messages and staff alerts. Legal and opt-out wording isn't here. */
 export function MessageTexts({ canEdit }: { canEdit: boolean }) {
   const { data: texts, error } = useTexts(true);
-  const [group, setGroup] = useState<Group>("ai");
+  const [group, setGroup] = useUrlTab<Group>("group", "ai", TEXT_GROUPS.map((item) => item.id));
   const [openKey, setOpenKey] = useState<string | null>(null);
 
   if (error && !texts) return <ErrorState message={error.message} />;

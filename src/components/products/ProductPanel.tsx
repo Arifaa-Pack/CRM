@@ -5,7 +5,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { can } from "@/config/roles";
 import type { Schemas } from "@/lib/api/client";
 import { type Product, type ProductEdit, editProduct, useProductHistory } from "@/lib/api/catalogue";
-import { formatDateTime, humanize, tidyCategory } from "@/lib/format";
+import { humanize, tidyCategory, valueText } from "@/lib/format";
 import { useDismiss } from "@/hooks/useDismiss";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
@@ -13,7 +13,7 @@ import { DeleteRecord } from "@/components/DeleteRecord";
 import { TextInput } from "@/components/forms";
 import { ChangeHistory } from "@/components/products/ChangeHistory";
 import { PriceTiers } from "@/components/products/PriceTiers";
-import { type Column, DataTable } from "@/components/DataTable";
+import { type Column, DataTable, FactTable } from "@/components/DataTable";
 import { Button, CAPS_LABEL, SegmentedControl } from "@/components/ui";
 
 const TABS = [
@@ -28,20 +28,6 @@ type PackingItem = Schemas["PackingItemOut"];
 
 const toNumber = (value: string) => (value.trim() === "" ? null : Number(value));
 
-type Fact = [label: string, value: ReactNode];
-
-/**
- * Usability review (18 Dec): the Quoting tab in the same table format as History: DETAIL / VALUE headings, one row
- * per fact. Empty values are skipped.
- */
-function FactTable({ facts }: { facts: Fact[] }) {
-  const rows = facts.filter(([, value]) => value !== undefined && value !== null && value !== false && value !== "");
-  const columns: Column<Fact>[] = [
-    { label: "Detail", cell: ([label]) => label, width: "45%" },
-    { label: "Value", cell: ([, value]) => value },
-  ];
-  return <DataTable rows={rows} columns={columns} rowKey={([label]) => label} minWidth={360} emptyText="No details yet" />;
-}
 
 /** 2.9 (#288): the ERP packing items, as a table. */
 const PACKING_COLUMNS: Column<PackingItem>[] = [
@@ -168,7 +154,7 @@ export function ProductPanel({ product, onClose }: { product: Product & { erp_ca
   const [tab, setTab] = useState<Tab>("quoting");
   // Each tab loads its own data when it is opened.
   const { data: history } = useProductHistory(tab === "history" ? product.id : null);
-  const specEntries = Object.entries(product.spec).map(([key, value]): [string, string] => [humanize(key), String(value)]);
+  const specEntries = Object.entries(product.spec).map(([key, value]): [string, string] => [humanize(key), valueText(value)]);
 
   return (
     <section className="space-y-6">
@@ -176,10 +162,9 @@ export function ProductPanel({ product, onClose }: { product: Product & { erp_ca
         <div className="min-w-0">
           <h2 className="text-2xl font-light tracking-tight">{product.name}</h2>
           <p className="mt-1 text-sm text-neutral-500">
-            {product.sku} · {product.erp_category ? tidyCategory(product.erp_category) : humanize(product.category_code)}
+            {product.sku} · {tidyCategory(product.erp_category ?? product.category_code)}
             {product.custom_printing && " · custom printing available"}
           </p>
-          {product.cms_synced_at && <p className="text-xs text-neutral-500">Details from the CMS, {formatDateTime(product.cms_synced_at)}</p>}
         </div>
         <button onClick={onClose} aria-label="Close" className="press grid size-9 shrink-0 place-items-center rounded-full hover-white">
           <X className="size-4" />

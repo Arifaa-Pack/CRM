@@ -1,12 +1,12 @@
 "use client";
 
-import { ArrowLeft, CalendarDays, Clock, Package, UserRound } from "lucide-react";
+import { ArrowLeft, CalendarDays, Check, CheckCheck, Clock, Package, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect } from "react";
 import { lostReasonLabel } from "@/config/stages";
 import { useChangeRequests } from "@/lib/api/change-requests";
-import { useDeal } from "@/lib/api/crm";
-import { channelLabel, formatCount, formatDate, formatRelative, humanize, languageName } from "@/lib/format";
+import { type Deal, useDeal } from "@/lib/api/crm";
+import { channelLabel, fieldLabel, formatCount, formatDate, formatRelative, languageName, phoneStatusLabel, timeZoneName } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { ActivityChat } from "@/components/deal/ActivityChat";
@@ -19,13 +19,14 @@ import { QuotePanel } from "@/components/deal/QuotePanel";
 import { WinbackPanel } from "@/components/deal/WinbackPanel";
 import { RequestCard } from "@/components/requests/RequestCard";
 import { StageProgress } from "@/components/StageProgress";
+import { DealStarted } from "@/components/pipeline/DealStarted";
 import { Avatar, DealFlag, DetailList, ErrorState, LoadingState, Section, StageTag, StatCard, enterDelay } from "@/components/ui";
 
 /** 2.14 (17 Dec): "14:05, Asia/Riyadh": the buyer's own clock, which follow-ups and messages keep to. */
 function localTimeOf(zone: string, now: number | null): string {
   if (now === null) return zone;
   try {
-    return `${new Date(now).toLocaleTimeString("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit" })}, ${zone}`;
+    return `${new Date(now).toLocaleTimeString("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit" })}, ${timeZoneName(zone)}`;
   } catch {
     return zone; // a zone this browser doesn't know
   }
@@ -35,16 +36,30 @@ function localTimeOf(zone: string, now: number | null): string {
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** Requirement fields as people say them, for the "Missing:" line; any other code is humanized. */
-const MISSING_FIELD_LABEL: Record<string, string> = {
-  product_id: "Product",
-  product_text: "Product",
-  spec: "Product details",
-  quantity: "Quantity",
-  unit: "Unit",
-  delivery_country: "Delivery country",
-  delivery_city: "Delivery city",
-  needed_by: "Needed-by date",
-};
+
+/** A detail with ✓ when the buyer gave it, or ✕ alone when it is still missing (team review, 18 Dec). */
+function given(value: string | null | undefined) {
+  if (!value) return <X className="size-4 text-neutral-400" aria-label="Not given" />;
+  return (
+    <span className="flex min-w-0 items-start gap-2">
+      <Check className="mt-0.5 size-4 shrink-0" aria-label="Given" />
+      <span className="min-w-0">{value}</span>
+    </span>
+  );
+}
+
+/**
+ * #179 (16 Dec): ✓✓ in the card's top-right corner when the buyer confirmed their details in the chat; grey until
+ * then. A website visitor not identified yet says so.
+ */
+function ConfirmedMark({ deal }: { deal: Pick<Deal, "buyer_identified" | "buyer_confirmed"> }) {
+  if (!deal.buyer_identified) return <span className="text-xs font-medium text-neutral-500">Website visitor (not identified)</span>;
+  return (
+    <span className={`flex items-center gap-1 text-xs font-semibold ${deal.buyer_confirmed ? "text-black" : "text-neutral-300"}`} title={deal.buyer_confirmed ? "Confirmed by the buyer" : "Not confirmed yet"}>
+      <CheckCheck className="size-5" aria-label={deal.buyer_confirmed ? "Confirmed by the buyer" : "Not confirmed yet"} />
+    </span>
+  );
+}
 
 /** The buyer's open change requests on this deal (§13), each with its own actions. */
 function DealRequests({ dealId }: { dealId: string }) {
@@ -118,7 +133,11 @@ export function DealDetail({ id }: { id: string }) {
               {deal.quotation_in_progress && <span className="rounded-full border border-black px-2.5 py-1 text-[10px] font-semibold">Quotation in progress</span>}
               {deal.taken_over_by && <span className="rounded-full bg-black px-2.5 py-1 text-[10px] font-semibold text-white">Taken over by {nameOf(deal.taken_over_by)}</span>}
             </div>
-            <p className="mt-1 text-sm text-neutral-500">{[deal.number, productLabel].filter(Boolean).join(" · ")}</p>
+            <p className="mt-1 text-sm text-neutral-500">
+              {deal.number}
+              <DealStarted dealId={deal.id} prefix=" · Created " className="font-normal" />
+              {productLabel && ` · ${productLabel}`}
+            </p>
           </div>
         </div>
         <StageActions deal={deal} />
@@ -137,7 +156,7 @@ export function DealDetail({ id }: { id: string }) {
       <OpenRequestBanner deal={deal} />
       {deal.missing_fields.length > 0 && (
         <p className="animate-enter glass rounded-full px-5 py-3 text-sm shadow-sm" style={enterDelay(2)}>
-          <span className="font-semibold">Missing:</span> {deal.missing_fields.map((field) => MISSING_FIELD_LABEL[field] ?? humanize(field)).join(", ")}
+          <span className="font-semibold">Missing:</span> {deal.missing_fields.map(fieldLabel).join(", ")}
         </p>
       )}
 
@@ -171,7 +190,8 @@ export function DealDetail({ id }: { id: string }) {
       {/* Rows 3 and 4: two cards side by side, each stretched to the taller one. */}
       {/* A form opened in a card (edit a line, revise the quote, delete…) makes its row grow to fit, so the form never
           scrolls inside the small fixed card (usability review, 18 Dec). */}
-      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:h-[26rem] lg:grid-cols-3 lg:has-[form]:h-auto">
+      {/* The quote row takes the quote's full height: it is read, never scrolled inside its card (usability review, 18 Dec). */}
+      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-3">
         <div className="flex min-h-0 flex-col lg:col-span-2 [&>*]:min-h-0 [&>*]:flex-1">
           <QuotePanel deal={deal} />
         </div>
@@ -184,19 +204,18 @@ export function DealDetail({ id }: { id: string }) {
           <DealLines deal={deal} />
         </div>
         <div className="flex min-h-0 flex-col [&>*]:min-h-0 [&>*]:flex-1">
-          <Section title="Contact" index={5}>
+          <Section title="Contact" index={5} action={<ConfirmedMark deal={deal} />}>
             <DetailList
               items={[
-                ["Name", contact.full_name],
-                // #179 (16 Dec): the buyer confirmed their details in the chat (✓✓); the AI never sees them.
-                ["Details", deal.buyer_confirmed ? "✓✓ Confirmed by the buyer" : deal.buyer_identified ? "Not confirmed yet" : "Website visitor (not identified)"],
-                ["Company", contact.company?.name],
-                ["Phone", contact.phone_e164],
+                // Team review (18 Dec): ✓ for a detail the buyer gave, ✕ for one still missing (no words).
+                ["Name", given(contact.full_name)],
+                ["Company", given(contact.company?.name)],
+                ["Phone", given(contact.phone_e164)],
                 // Only a problem with the number is worth a line ("valid" and "unknown" are not).
-                ["Phone status", contact.phone_status && !["valid", "unknown"].includes(contact.phone_status) && `${humanize(contact.phone_status)} number${contact.phone_status_at ? ` · ${formatDate(contact.phone_status_at)}` : ""}`],
-                ["WhatsApp", contact.whatsapp_e164],
+                ["Phone status", phoneStatusLabel(contact.phone_status) && `${phoneStatusLabel(contact.phone_status)}${contact.phone_status_at ? ` · ${formatDate(contact.phone_status_at)}` : ""}`],
+                ["WhatsApp", given(contact.whatsapp_e164)],
                 ["WhatsApp name", contact.whatsapp_profile_name],
-                ["Email", contact.email],
+                ["Email", given(contact.email)],
                 // 4 Dec (§1.1): a buyer who joined on Telegram.
                 ["Telegram", contact.telegram_chat_id && "Connected"],
                 ["Contact via", contact.preferred_channel && channelLabel(contact.preferred_channel)],
@@ -207,7 +226,7 @@ export function DealDetail({ id }: { id: string }) {
             />
             {/* #216 / #297: a wrong or changed phone, email or Telegram id is corrected on the contact */}
             <Link href={`/contacts?contact=${contact.id}`} className="mt-4 inline-block text-sm font-medium underline underline-offset-4">
-              Correct the phone, email or Telegram
+              Edit contact
             </Link>
           </Section>
         </div>

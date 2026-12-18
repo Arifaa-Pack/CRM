@@ -1,11 +1,10 @@
 import { X } from "lucide-react";
-import type { ReactNode } from "react";
 import type { QuoteVersion } from "@/lib/api/crm";
 import { formatCount, formatDate, formatMoney, humanize } from "@/lib/format";
 import { decisionText, sentText } from "@/components/quote/quoteStatus";
 import { TABLE_HEAD_ROW } from "@/components/DataTable";
 
-/** The rows compared; a row whose two values differ is shown in bold. */
+/** The rows compared; a value that changed from the version before it is shown in bold. */
 function rowsOf(version: QuoteVersion): [label: string, value: string][] {
   return [
     ["Status", humanize(version.status)],
@@ -20,13 +19,27 @@ function rowsOf(version: QuoteVersion): [label: string, value: string][] {
   ];
 }
 
-/** Two quote versions side by side (§20.4), newest on the right. */
-export function QuoteCompare({ older, newer, onClose }: { older: QuoteVersion; newer: QuoteVersion; onClose: () => void }) {
-  const olderRows = new Map(rowsOf(older));
-  const newerRows = new Map(rowsOf(newer));
-  const labels = [...new Set([...olderRows.keys(), ...newerRows.keys()])];
+const NOT_COMPARED = new Set(["Status", "Approval", "Sent"]);
 
-  const header = (version: QuoteVersion): ReactNode => <th className="px-3 py-3 text-left">Version {version.version_no}</th>;
+/** Team review (18 Dec): one plain line on what changed from the first version to the newest (worked out here, not AI). */
+function summaryOf(versions: QuoteVersion[], rows: Map<string, string>[], labels: string[]): string {
+  const first = versions[0];
+  const last = versions[versions.length - 1];
+  const parts: string[] = [];
+  if (first.currency === last.currency && Number(first.total) > 0) {
+    const change = ((Number(last.total) - Number(first.total)) / Number(first.total)) * 100;
+    const direction = Math.abs(change) < 0.05 ? "stayed at" : change < 0 ? `went down ${Math.abs(change).toFixed(1)}% to` : `went up ${change.toFixed(1)}% to`;
+    parts.push(`Total ${direction} ${formatMoney(last.total, last.currency)} (v${first.version_no} → v${last.version_no})`);
+  }
+  const changed = labels.filter((label) => !NOT_COMPARED.has(label) && label !== "Total" && new Set(rows.map((row) => row.get(label) ?? "—")).size > 1);
+  parts.push(changed.length ? `Changed: ${changed.join(", ")}` : "Nothing else changed");
+  return parts.join(". ") + ".";
+}
+
+/** Quote versions side by side (§20.4), oldest on the left and the newest on the right. */
+export function QuoteCompare({ versions, onClose }: { versions: QuoteVersion[]; onClose: () => void }) {
+  const rows = versions.map((version) => new Map(rowsOf(version)));
+  const labels = [...new Set(rows.flatMap((row) => [...row.keys()]))];
 
   return (
     <div className="animate-enter mt-5 overflow-x-auto rounded-3xl border border-neutral-200 bg-white/60 p-3">
@@ -36,27 +49,32 @@ export function QuoteCompare({ older, newer, onClose }: { older: QuoteVersion; n
           <X className="size-4" />
         </button>
       </div>
-      <table className="table-hover w-full min-w-[480px] table-fixed text-sm">
+      {versions.length > 1 && <p className="px-3 pb-3 text-sm text-neutral-600">{summaryOf(versions, rows, labels)}</p>}
+      <table className="table-hover w-full table-fixed text-sm" style={{ minWidth: 160 + versions.length * 180 }}>
         <thead>
           <tr className={TABLE_HEAD_ROW}>
-            <th className="w-1/4 px-3 py-2" />
-            {header(older)}
-            {header(newer)}
+            <th className="w-40 px-3 py-2" />
+            {versions.map((version) => (
+              <th key={version.id} className="px-3 py-3 text-left">Version {version.version_no}</th>
+            ))}
           </tr>
         </thead>
         <tbody className="divide-y divide-dashed divide-neutral-200">
-          {labels.map((label) => {
-            const before = olderRows.get(label) ?? "—";
-            const after = newerRows.get(label) ?? "—";
-            const isChanged = before !== after;
-            return (
-              <tr key={label}>
-                <td className="truncate px-3 py-2.5 text-xs text-neutral-500">{label}</td>
-                <td className="px-3 py-2.5 text-neutral-500">{before}</td>
-                <td className={`px-3 py-2.5 ${isChanged ? "font-semibold" : ""}`}>{after}</td>
-              </tr>
-            );
-          })}
+          {labels.map((label) => (
+            <tr key={label}>
+              <td className="truncate px-3 py-2.5 text-xs text-neutral-500">{label}</td>
+              {rows.map((row, index) => {
+                const value = row.get(label) ?? "—";
+                const isChanged = index > 0 && value !== (rows[index - 1].get(label) ?? "—");
+                const isNewest = index === rows.length - 1;
+                return (
+                  <td key={versions[index].id} className={`px-3 py-2.5 ${isChanged ? "font-semibold" : ""} ${isNewest || isChanged ? "" : "text-neutral-500"}`}>
+                    {value}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>

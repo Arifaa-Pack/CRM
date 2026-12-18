@@ -7,10 +7,12 @@ import { STAGES, isClosedStage } from "@/config/stages";
 import { useSalespersonBoard } from "@/lib/api/admin";
 import { type Deal, type InboxItem, useDeals, useInbox } from "@/lib/api/crm";
 import { inboxTabLabel, inboxTabOf } from "@/lib/api/tasks";
-import { personName } from "@/lib/format";
+import { localIsoDate, personName } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
+import { can } from "@/config/roles";
+import { SalespersonPicker } from "@/components/dashboards/SalespersonPicker";
 import { type ChartPoint, ColumnChart, DonutChart, LineChart } from "@/components/charts/OverviewCharts";
 import { FollowUpsPanel, groupFollowUps } from "@/components/FollowUpsPanel";
 import { EmptyRow, InboxRow, Panel } from "@/components/lists";
@@ -21,7 +23,7 @@ const LIST_LIMIT = 6;
 const DAY = 24 * 60 * 60 * 1000;
 /** The sales numbers are for the last 30 days, said on the card (the dashboard API takes the dates). */
 const PERIOD_DAYS = 30;
-const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+const isoDay = (ms: number) => localIsoDate(ms);
 /** Short stage names, so every bar's label fits a small card. */
 const SHORT_STAGE: Record<string, string> = { NEW: "New", QUALIFIED: "Qualified", QUOTATION: "Quote", NEGOTIATION: "Negotiation", READY_TO_CLOSE: "Ready" };
 
@@ -82,18 +84,22 @@ function InboxPanel({ items: unsorted, now }: { items: InboxItem[]; now: number 
 
 /** Overview (bugs 17, 19, 23): four key numbers, then statistics, analytics and graphs as charts (each card names its part), then the two lists that need action. */
 export function TodayDashboard() {
-  const { data: deals, error } = useDeals();
+  const { data: allDeals, error } = useDeals();
   const { data: inbox } = useInbox();
   // Worked out once when the page opens, so the request (and its cache key) stays the same while it is open.
   const [period] = useState(() => {
     const today = Date.now();
     return { from: isoDay(today - PERIOD_DAYS * DAY), to: isoDay(today) };
   });
-  const { data: board } = useSalespersonBoard(period);
-  const { user } = useSession();
+  const { user, role } = useSession();
+  // Team review (18 Dec): the manager and the MD can narrow the Overview to one salesperson.
+  const canSeeTeam = can(role, "SEE_MANAGER_BOARD");
+  const [viewedUserId, setViewedUserId] = useState("");
+  const { data: board } = useSalespersonBoard(period, viewedUserId);
   const { nameOf } = useStaffNames();
   const now = useNow();
 
+  const deals = viewedUserId ? allDeals?.filter((deal) => deal.owner_user_id === viewedUserId) : allDeals;
   if (error && !deals) return <ErrorState message={error.message} />;
   if (!deals || !inbox || now === null) return <LoadingState />;
 
@@ -109,10 +115,13 @@ export function TodayDashboard() {
 
   return (
     <div className="space-y-4 md:space-y-5">
-      <PageTitle>
-        {greetingFor(now)}
-        {firstName ? `, ${firstName}` : ""}
-      </PageTitle>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <PageTitle>
+          {greetingFor(now)}
+          {firstName ? `, ${firstName}` : ""}
+        </PageTitle>
+        {canSeeTeam && <SalespersonPicker value={viewedUserId} onChange={setViewedUserId} emptyLabel="Everyone" />}
+      </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {/* Each number opens its work. "Inbox overdue" is the Inbox's overdue items, apart from the overdue follow-ups below. */}

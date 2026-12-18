@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { stageLabel } from "@/config/stages";
 import type { Deal } from "@/lib/api/crm";
-import { formatRelative, humanize } from "@/lib/format";
+import { formatRelative, pauseReasonLabel } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
 import { productsLine } from "@/components/pipeline/BuyerBoard";
-import { TABLE_HEAD_ROW } from "@/components/DataTable";
+import { TABLE_CARD, TABLE_HEAD_ROW, TABLE_LIMITS } from "@/components/DataTable";
+import { DealStarted } from "@/components/pipeline/DealStarted";
+import { ConfirmedTick } from "@/components/ui";
 
 /** Fixed widths keep every column lined up, whatever the text length. */
 const COLUMNS = [
@@ -51,10 +53,16 @@ export function PipelineTable({ deals, ownerName }: { deals: Deal[]; ownerName: 
             <li key={deal.id}>
               <Link href={`/deals/${deal.id}`} className="animate-enter panel block p-4">
                 <p className="flex items-center justify-between gap-3">
-                  <span className="font-semibold">{deal.number}</span>
+                  <span className="flex items-baseline gap-2">
+                    <span className="font-semibold">{deal.number}</span>
+                    <DealStarted dealId={deal.id} className="text-xs font-medium" />
+                  </span>
                   <span className={`text-xs ${due.isOverdue ? "font-semibold" : "text-neutral-500"}`}>{due.text}</span>
                 </p>
-                <p className="mt-1 truncate text-xs">{[deal.buyer_name, productsLine(deal.products)].filter(Boolean).join(" · ")}</p>
+                <p className="mt-1 flex min-w-0 items-center gap-1 text-xs">
+                  {deal.buyer_name && <ConfirmedTick confirmed={deal.buyer_confirmed} />}
+                  <span className="truncate">{[deal.buyer_name, productsLine(deal.products)].filter(Boolean).join(" · ")}</span>
+                </p>
                 <p className="mt-1 text-xs text-neutral-500">
                   {[stageLabel(deal.stage), ownerName(deal.owner_user_id), deal.ai_enabled ? null : "AI paused", deal.opted_out_at ? "Opted out" : null].filter(Boolean).join(" · ")}
                 </p>
@@ -63,7 +71,7 @@ export function PipelineTable({ deals, ownerName }: { deals: Deal[]; ownerName: 
           );
         })}
       </ul>
-    <div className="animate-enter lift panel hidden overflow-x-auto p-2 lg:block">
+    <div className={`animate-enter lift hidden lg:block ${TABLE_CARD} ${TABLE_LIMITS}`}>
       <table className="table-hover w-full min-w-[760px] table-fixed text-sm">
         <colgroup>
           {COLUMNS.map((column) => (
@@ -87,15 +95,18 @@ export function PipelineTable({ deals, ownerName }: { deals: Deal[]; ownerName: 
               <tr key={deal.id} onClick={() => router.push(`/deals/${deal.id}`)} className="cursor-pointer">
                 <Cell
                   main={
-                    <Link href={`/deals/${deal.id}`} onClick={(event) => event.stopPropagation()} className="font-semibold hover:underline">
-                      {deal.number}
-                    </Link>
+                    <span className="flex items-baseline gap-2">
+                      <Link href={`/deals/${deal.id}`} onClick={(event) => event.stopPropagation()} className="font-semibold hover:underline">
+                        {deal.number}
+                      </Link>
+                      <DealStarted dealId={deal.id} className="text-xs font-medium" />
+                    </span>
                   }
-                  sub={deal.opted_out_at ? "Opted out" : [deal.buyer_name, productsLine(deal.products)].filter(Boolean).join(" · ")}
+                  sub={deal.opted_out_at ? "Opted out" : <span className="inline-flex max-w-full items-center gap-1">{deal.buyer_name && <ConfirmedTick confirmed={deal.buyer_confirmed} />}<span className="truncate">{[deal.buyer_name, productsLine(deal.products)].filter(Boolean).join(" · ")}</span></span>}
                   subIsStrong={Boolean(deal.opted_out_at)}
                 />
                 <Cell main={stageLabel(deal.stage)} />
-                <Cell main={deal.ai_enabled ? "On" : "Paused"} sub={deal.ai_paused_reason ? humanize(deal.ai_paused_reason) : undefined} />
+                <Cell main={deal.ai_enabled ? "On" : "Paused"} sub={deal.ai_paused_reason ? pauseReasonLabel(deal.ai_paused_reason) : undefined} />
                 <Cell main={owner} />
                 <Cell main={<span className={due.isOverdue ? "font-semibold" : undefined}>{due.text}</span>} />
               </tr>

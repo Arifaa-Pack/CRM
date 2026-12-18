@@ -87,6 +87,10 @@ interface DealSeed {
   basic?: true;
   /** Channels a person took over from the AI (READY_TO_CLOSE takes the buyer's channel over by itself). */
   takenOver?: Channel[];
+  /** Another deal of the same buyer: shares that seed's contact, so the Leads page lists both under one buyer. */
+  sameBuyerAs?: number;
+  /** When the deal last changed (default: an hour ago). */
+  updatedHoursAgo?: number;
   history: [actor: "ai" | "buyer" | "staff", text: string][];
 }
 
@@ -108,6 +112,11 @@ const SEEDS: DealSeed[] = [
     quotes: [{ unitPrice: 6.6, status: "accepted", ageHours: 30 }], history: [["ai", "Agreed at ₹6.60"], ["buyer", "Accepted the quote"]] },
   { number: 1008, company: "Tiffin Express", contact: "Amit Deshpande", phone: "+919822047195", channel: "whatsapp", city: "Pune", product: "250ml Sauce Cup", quantity: 100000, stage: "READY_TO_CLOSE", owner: "Arun", createdDaysAgo: 12, nextInHours: 26, aiPaused: true,
     quotes: [{ status: "accepted", ageHours: 80 }], history: [["buyer", "Accepted the quote"], ["staff", "Sent the proforma invoice"]] },
+  // Two more deals of Amit Deshpande (Tiffin Express), to show one buyer with several deals on the Leads page.
+  { number: 1011, sameBuyerAs: 1008, company: "Tiffin Express", contact: "Amit Deshpande", phone: "+919822047195", channel: "whatsapp", city: "Pune", product: "450ml Foil Container", quantity: 30000, stage: "QUOTATION", owner: "Arun", createdDaysAgo: 4, nextInHours: 6, updatedHoursAgo: 5,
+    quotes: [{ status: "sent", ageHours: 20 }], history: [["buyer", "Also needs 30,000 foil containers"], ["ai", "Sent the quote on WhatsApp"]] },
+  { number: 1012, sameBuyerAs: 1008, company: "Tiffin Express", contact: "Amit Deshpande", phone: "+919822047195", channel: "whatsapp", city: "Pune", product: "500ml Rectangular Container", quantity: 20000, stage: "WON", owner: "Arun", createdDaysAgo: 45, updatedHoursAgo: 24 * 30,
+    quotes: [{ status: "accepted", ageHours: 24 * 32 }], history: [["buyer", "Accepted the quote"], ["staff", "Payment received"]] },
   { number: 1009, company: "Royal Feast Banquets", contact: "Farhan Ali", phone: "+919884090314", channel: "phone", city: "Chennai", product: "660ml Foil Container", quantity: 35000, stage: "WON", owner: "Meena", createdDaysAgo: 20,
     quotes: [{ status: "accepted", ageHours: 300 }], history: [["staff", "Payment received"], ["ai", "Reorder check-in set for 2 months"]] },
   { number: 1010, company: "QuickBite Foods", contact: "Rohit Shah", phone: "+919820058831", channel: "email", city: "Mumbai", product: "500ml Rectangular Container", quantity: 18000, stage: "LOST", owner: "Divya", createdDaysAgo: 15, lostReason: "price_too_high",
@@ -192,10 +201,10 @@ export function createDemoState(now: number): DemoState {
     if (seed.stage === "LOST") state.lostFrom[id] = "QUOTATION";
     state.deals.push({
       id, number: `D-${seed.number}`, stage: seed.stage, ai_enabled: aiEnabled, ai_paused_reason: aiEnabled || isClosed ? null : "human_takeover", currency: "INR", concessions_used: 0,
-      next_action_at: seed.nextInHours === undefined ? null : toIso(now + seed.nextInHours * HOUR), owner_user_id: ownerId, taken_over_by: null, opted_out_at: null, version: 1, updated_at: toIso(now - HOUR),
+      next_action_at: seed.nextInHours === undefined ? null : toIso(now + seed.nextInHours * HOUR), owner_user_id: ownerId, taken_over_by: null, opted_out_at: null, version: 1, updated_at: toIso(now - (seed.updatedHoursAgo ?? 1) * HOUR),
       quotation_in_progress: false, buyer_confirmed: false, buyer_identified: true,
       contact: {
-        id: demoId("contact", seed.number), full_name: seed.contact, phone_e164: seed.phone, whatsapp_e164: seed.channel === "whatsapp" ? seed.phone : null,
+        id: demoId("contact", seed.sameBuyerAs ?? seed.number), full_name: seed.contact, phone_e164: seed.phone, whatsapp_e164: seed.channel === "whatsapp" ? seed.phone : null,
         email: `${seed.contact.split(" ")[0].toLowerCase()}@${seed.company.toLowerCase().replace(/[^a-z]/g, "")}.in`, preferred_channel: seed.channel, language: "en", timezone: "Asia/Kolkata", phone_status: "valid", company_id: null, confirmed: false,
         telegram_chat_id: null,
       },

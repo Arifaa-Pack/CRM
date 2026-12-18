@@ -10,8 +10,10 @@ import type { Deal } from "@/lib/api/crm";
 import { formatRelative } from "@/lib/format";
 import { quickMoveStageOf } from "@/lib/pipeline-cards";
 import { useNow } from "@/hooks/useNow";
-import { DealFlag } from "@/components/ui";
+import { ConfirmedTick, DealFlag } from "@/components/ui";
 import { productsLine } from "@/components/pipeline/BuyerBoard";
+import { DealStarted } from "@/components/pipeline/DealStarted";
+import { Pagination, usePaging } from "@/components/Pagination";
 
 interface StageListProps {
   deals: Deal[];
@@ -60,6 +62,7 @@ export function StageList({
     STAGES.find((item) => countOf(item.id) > 0)?.id ??
     STAGES[0].id;
   const stageDeals = deals.filter((deal) => deal.stage === stage);
+  const paging = usePaging(stageDeals);
 
   return (
     <div className="space-y-3">
@@ -104,7 +107,7 @@ export function StageList({
         </p>
       ) : (
         <ul className="animate-enter panel divide-y divide-dashed divide-neutral-200 p-1.5">
-          {stageDeals.map((deal) => {
+          {paging.pageItems.map((deal) => {
             const quickMoveStage = quickMoveStageOf(deal);
             const requests = requestsByDeal.get(deal.id);
             const followUp = now === null ? null : followUpText(deal, now);
@@ -122,10 +125,11 @@ export function StageList({
                             ? deal.buyer_name || "Buyer"
                             : "Website visitor"}
                         </span>
+                        <ConfirmedTick confirmed={deal.buyer_confirmed} />
                         <DealFlag deal={deal} />
                       </p>
                       <p className="truncate text-xs font-medium text-neutral-600">
-                        {[deal.number, productsLine(deal.products)].join(" · ")}
+                        {deal.number} <DealStarted dealId={deal.id} prefix="· " /> · {productsLine(deal.products)}
                       </p>
                       {(deal.quotation_in_progress ||
                         (requests && requests.open > 0)) && (
@@ -175,6 +179,7 @@ export function StageList({
           })}
         </ul>
       )}
+      <Pagination {...paging} />
     </div>
   );
 }

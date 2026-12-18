@@ -31,10 +31,33 @@ export const keepViewFilters = (filters: PipelineFilters, view: PipelineView): P
   Object.fromEntries(Object.entries(filters).map(([key, value]) => [key, ["search", "ownerId", ...VIEW_FILTERS[view]].includes(key) ? value : ""])) as unknown as PipelineFilters;
 
 // Filter controls read like the search box's placeholder: semibold, slightly spaced, dark grey (usability review, 18 Dec).
-const CONTROL = "glass h-10 rounded-full text-sm font-semibold tracking-wide text-neutral-600 shadow-sm transition-[background-color,box-shadow,border-color] outline-none hover-white hover:shadow-md focus:border-black";
+export const CONTROL = "glass h-10 rounded-full text-sm font-semibold tracking-wide text-neutral-600 shadow-sm transition-[background-color,box-shadow,border-color] outline-none hover-white hover:shadow-md focus:border-black";
 const PICKER = `${CONTROL} min-w-0 flex-1 px-4 sm:flex-none`;
 
 type Option = { id: string; name: string };
+
+/** "Filters (2)": opens the page's filters; black while any is set. Shared by Leads and Inventory. */
+export function FiltersButton({ isOpen, count, onToggle }: { isOpen: boolean; count: number; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-expanded={isOpen}
+      onClick={onToggle}
+      className={`press flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm transition-colors ${count ? "bg-black text-white" : "glass text-neutral-600 hover-white"}`}
+    >
+      <SlidersHorizontal className="size-4" /> Filters{count ? ` (${count})` : ""}
+    </button>
+  );
+}
+
+/** "× Clear" beside the filters, shown while any is set. */
+export function ClearFiltersButton({ onClear }: { onClear: () => void }) {
+  return (
+    <button onClick={onClear} className="press flex h-10 items-center gap-1 rounded-full px-4 text-sm text-neutral-500 transition-colors hover-white hover:text-black">
+      <X className="size-3.5" /> Clear
+    </button>
+  );
+}
 
 interface PipelineToolbarProps {
   view: PipelineView;
@@ -66,6 +89,8 @@ export function PipelineToolbar({ view, areFiltersOpen, onToggleFilters, filters
         value={filters[key]}
         options={[{ value: "", label: allLabel }, ...options.map((option) => ({ value: option.id, label: option.name }))]}
         onChange={(next) => update({ [key]: next })}
+        // Deals and buyers are long lists: type to find one (usability review, 18 Dec).
+        searchable={key !== "productId"}
         className={`${PICKER} ${filters[key] ? "text-black" : ""}`}
       />
     );
@@ -97,20 +122,8 @@ export function PipelineToolbar({ view, areFiltersOpen, onToggleFilters, filters
         />
       )}
 
-      <button
-        type="button"
-        aria-expanded={areFiltersOpen}
-        onClick={onToggleFilters}
-        className={`press flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm transition-colors ${hiddenCount ? "bg-black text-white" : "glass text-neutral-600 hover-white"}`}
-      >
-        <SlidersHorizontal className="size-4" /> Filters{hiddenCount ? ` (${hiddenCount})` : ""}
-      </button>
-
-      {hasActiveFilters(filters) && (
-        <button onClick={onClear} className="press flex h-10 items-center gap-1 rounded-full px-4 text-sm text-neutral-500 transition-colors hover-white hover:text-black">
-          <X className="size-3.5" /> Clear
-        </button>
-      )}
+      <FiltersButton isOpen={areFiltersOpen} count={hiddenCount} onToggle={onToggleFilters} />
+      {hasActiveFilters(filters) && <ClearFiltersButton onClear={onClear} />}
 
       {areFiltersOpen && (
         <div className="animate-enter flex w-full flex-wrap items-center gap-2">

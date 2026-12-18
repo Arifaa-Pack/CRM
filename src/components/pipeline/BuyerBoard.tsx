@@ -1,7 +1,9 @@
 "use client";
 
-import { CheckCheck } from "lucide-react";
+import { ArrowRight, CheckCheck } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { stageLabel } from "@/config/stages";
 import type { BuyerCard } from "@/lib/api/crm";
 import { formatRelative } from "@/lib/format";
@@ -28,11 +30,13 @@ const byName = (a: BuyerCard, b: BuyerCard) => Number(!a.identified) - Number(!b
  * #180 (16 Dec): the pipeline by buyer, as a clean table like the reference (usability review, 18 Dec): one line per
  * buyer, one fact per column. A website visitor nobody can reach yet shows as "Website visitor (not identified)";
  * once their phone or email is known, the deal moves under the buyer's own row. A click on a row opens the buyer's
- * newest deal.
+ * only deal; a buyer with more deals opens the list of them under the row, newest first, and a deal opens from there
+ * (handoff 16 Dec §2.1: one card per buyer holding the buyer's deals, each with its stage).
  */
 export function BuyerBoard({ cards, ownerName }: { cards: BuyerCard[]; ownerName: (id: string | null) => string }) {
   const now = useNow();
   const router = useRouter();
+  const [openBuyerId, setOpenBuyerId] = useState<string | null>(null);
   const columns: Column<BuyerCard>[] = [
     {
       label: "Buyer",
@@ -66,10 +70,13 @@ export function BuyerBoard({ cards, ownerName }: { cards: BuyerCard[]; ownerName
       rows={[...cards].sort(byName)}
       columns={columns}
       rowKey={(card) => card.contact_id}
+      activeKey={openBuyerId}
       onRowClick={(card) => {
+        if (card.deals.length > 1) return setOpenBuyerId(openBuyerId === card.contact_id ? null : card.contact_id);
         const deal = latestDeal(card);
         if (deal) router.push(`/deals/${deal.id}`);
       }}
+      expanded={(card) => <BuyerDeals card={card} ownerName={ownerName} now={now} />}
       minWidth={1080}
       emptyText="No buyers match"
       // Phone / tablet: one compact line per buyer, like a contact list: name, company · phone, stage and time.
@@ -92,5 +99,28 @@ export function BuyerBoard({ cards, ownerName }: { cards: BuyerCard[]; ownerName
         );
       }}
     />
+  );
+}
+
+/** One buyer's deals, newest first: one line each (number, products, stage, salesperson, last change), opening the deal. */
+function BuyerDeals({ card, ownerName, now }: { card: BuyerCard; ownerName: (id: string | null) => string; now: number | null }) {
+  const deals = [...card.deals].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  return (
+    <ul className="divide-y divide-dashed divide-neutral-200 rounded-2xl border border-neutral-200 p-1">
+      {deals.map((deal) => (
+        <li key={deal.id}>
+          <Link href={`/deals/${deal.id}`} className="press group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors hover:bg-black/5">
+            <span className="w-16 shrink-0 font-semibold tabular-nums">{deal.number}</span>
+            <span className="min-w-0 flex-1 truncate text-neutral-700">{productsLine(deal.products)}</span>
+            <span className="hidden shrink-0 font-semibold sm:inline">{stageOf(deal)}</span>
+            <span className="hidden w-24 shrink-0 truncate text-neutral-500 md:inline">{ownerName(deal.owner_user_id)}</span>
+            {now !== null && <span className="hidden w-16 shrink-0 text-right text-xs text-neutral-500 sm:inline">{formatRelative(deal.updated_at, now)}</span>}
+            <ArrowRight className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
+          </Link>
+          {/* On a phone the stage sits under the number, as the line is narrow. */}
+          <p className="px-3 pb-2 text-xs font-semibold sm:hidden">{stageOf(deal)}</p>
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -4,13 +4,17 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { ROLE_LABEL, type Role } from "@/config/roles";
 import { DeleteRecord } from "@/components/DeleteRecord";
-import { countryName, formatDateTime, humanize, languageName, personName } from "@/lib/format";
+import { ConfirmButton } from "@/components/ConfirmButton";
+import { countryName, formatDateTime, humanize, languageName, personName, tidyCategory } from "@/lib/format";
 import { useProducts } from "@/lib/api/catalogue";
 import { type NewStaff, type StaffAccount, type StaffPatch, createStaff, editStaff, issueOneTimePassword, resetStaffMfa, setAvailability, unlockStaff, useStaffAccounts, useStaffLockouts } from "@/lib/api/admin";
-import { type Column, DataTable } from "@/components/DataTable";
+import { type Column, DataTable, SearchBox } from "@/components/DataTable";
+import { Dropdown } from "@/components/Dropdown";
 import { FIELD_LABEL, FormCard, Select, TextInput } from "@/components/forms";
 import { Button, ErrorState, LoadingState } from "@/components/ui";
-import { useSession } from "@/store/session";
+import { useSession } from "@/store/session";
+import { CountryList, LanguageList } from "@/components/CodePickers";
+import { CsvButton } from "@/components/ExportButtons";
 
 // Backend 4 Dec (Bug_Fix_1): exactly one MD, never given or removed by an edit (422 md_exists / md_protected)
 const ROLE_OPTIONS = (Object.keys(ROLE_LABEL) as Role[]).filter((role) => role !== "md").map((role) => ({ value: role, label: ROLE_LABEL[role] }));
@@ -152,8 +156,8 @@ function UserEditor({ account, staff, canManage, selfId, onClose }: { account: S
               <Select label="Role" value={role} onChange={(event) => setRole(event.target.value)} options={ROLE_OPTIONS} />
             )}
             <TextInput label="Phone" value={phone} onChange={(event) => setPhone(event.target.value.trim())} />
-            <TextInput label="Languages (e.g. en, ar, hi)" value={languages} onChange={(event) => setLanguages(event.target.value)} />
-            <TextInput label="Countries (2 letters, e.g. AE, IN)" value={countries} onChange={(event) => setCountries(event.target.value)} />
+            <LanguageList label="Languages" values={toList(languages)} onChange={(codes) => setLanguages(joinList(codes))} emptyText="None yet" />
+            <CountryList label="Countries" values={toList(countries, true)} onChange={(codes) => setCountries(joinList(codes))} emptyText="None yet" />
           </div>
           <div>
             <p className={`mb-1.5 px-1 ${FIELD_LABEL}`}>Product categories</p>
@@ -194,19 +198,19 @@ function UserEditor({ account, staff, canManage, selfId, onClose }: { account: S
       {canManage && <LockedPcs userId={account.id} />}
       {canManage && (
         <div className="flex flex-wrap gap-2 border-t border-dashed border-neutral-200 pt-4">
-          <Button type="button" variant="secondary" onClick={() => void resetStaffMfa(account)}>
+          <ConfirmButton question={`Reset ${account.full_name}'s authenticator?`} detail="Their current authenticator app stops working; they set up a new one at the next sign-in." confirmLabel="Reset" onConfirm={() => void resetStaffMfa(account)}>
             Reset authenticator
-          </Button>
+          </ConfirmButton>
           {/* #280 / #334: never for one's own account (the backend refuses it: use Change password). */}
           {account.id !== selfId && (
-            <Button type="button" variant="secondary" onClick={() => void issueOneTimePassword(account).then((result) => result && setIssued(result))}>
+            <ConfirmButton question={`New one-time password for ${account.full_name}?`} detail="Their current password stops working." confirmLabel="Make password" onConfirm={() => void issueOneTimePassword(account).then((result) => result && setIssued(result))}>
               New one-time password
-            </Button>
+            </ConfirmButton>
           )}
           {/* Always offered (team decision): the admin can lift a lock-out whenever someone asks. */}
-          <Button type="button" variant="secondary" onClick={() => void unlockStaff(account)}>
+          <ConfirmButton question={`Unlock ${account.full_name}?`} detail="Every locked PC of theirs can sign in again." confirmLabel="Unlock" onConfirm={() => void unlockStaff(account)}>
             Unlock
-          </Button>
+          </ConfirmButton>
         </div>
       )}
       {issued && (
@@ -222,20 +226,30 @@ function UserEditor({ account, staff, canManage, selfId, onClose }: { account: S
 }
 
 /** §20.11 users and roles, with authenticator and lock state. */
+/** A role in words; an unknown one is tidied, never shown as a raw code (team review, 18 Dec). */
+const roleName = (role: string) => ROLE_LABEL[role as Role] ?? humanize(role);
+
 export function UsersSettings({ canManage }: { canManage: boolean }) {
   const { user } = useSession();
   const { data: staff, error } = useStaffAccounts(true);
   const [openId, setOpenId] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
+  // Team review (18 Dec, item 74): find a person by name, email or phone, or show one role.
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
 
   if (error && !staff) return <ErrorState message={error.message} />;
   if (!staff) return <LoadingState />;
+  const query = search.trim().toLowerCase();
+  const shownStaff = staff
+    .filter((account) => !roleFilter || account.role === roleFilter)
+    .filter((account) => !query || `${account.full_name} ${account.email} ${account.phone_e164 ?? ""}`.toLowerCase().includes(query));
 
   const columns: Column<StaffAccount>[] = [
     { label: "Name", cell: (account) => personName(account.full_name), sub: (account) => account.email, width: "24%" },
     {
       label: "Role",
-      cell: (account) => ROLE_LABEL[account.role as Role] ?? account.role,
+      cell: (account) => roleName(account.role),
       sub: (account) => account.phone_e164,
       width: "14%",
     },
@@ -243,7 +257,7 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
     {
       label: "Gets deals in",
       cell: (account) => dealsIn(account) || "—",
-      sub: (account) => joinList(account.category_codes) || undefined,
+      sub: (account) => (account.category_codes ?? []).map(tidyCategory).join(", ") || undefined,
       width: "18%",
     },
     { label: "Alerts", cell: (account) => (account.alert_channels ?? []).map(alertLabel).join(", ") || "—", width: "14%" },
@@ -260,7 +274,7 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
       <p className="font-medium">{personName(account.full_name)}</p>
       <p className="text-xs text-neutral-500">{account.email}</p>
       <p className="mt-2 text-sm">
-        {ROLE_LABEL[account.role as Role] ?? account.role} · {statusOf(account)} · {account.totp_enrolled ? "Authenticator set up" : "No authenticator"}
+        {roleName(account.role)} · {statusOf(account)} · {account.totp_enrolled ? "Authenticator set up" : "No authenticator"}
       </p>
       {dealsIn(account) && <p className="mt-0.5 text-xs text-neutral-500">Gets deals in {dealsIn(account)}</p>}
       {backupOf(account) && <p className="mt-0.5 text-xs text-neutral-500">Backup: {backupOf(account)}</p>}
@@ -290,7 +304,16 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
           )}
         </div>
       )}
-      <DataTable rows={staff} columns={columns} rowKey={(account) => account.id} activeKey={openId} onRowClick={(account) => (setOpenId(account.id), setIsAdding(false))} mobileCard={card} />
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchBox value={search} onChange={setSearch} placeholder="Search people" />
+        <CsvButton
+          fileName="users"
+          rows={shownStaff}
+          columns={[["Name", (account) => personName(account.full_name)], ["Email", (account) => account.email], ["Phone", (account) => account.phone_e164], ["Role", (account) => roleName(account.role)], ["Status", statusOf], ["Gets deals in", dealsIn], ["Backup", backupOf]]}
+        />
+        <Dropdown label="Role" value={roleFilter} options={[{ value: "", label: "All roles" }, ...(Object.keys(ROLE_LABEL) as Role[]).map((role) => ({ value: role, label: ROLE_LABEL[role] }))]} onChange={setRoleFilter} className={`glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white ${roleFilter ? "text-black" : "text-neutral-600"}`} />
+      </div>
+      <DataTable rows={shownStaff} emptyText="Nobody matches" columns={columns} rowKey={(account) => account.id} activeKey={openId} onRowClick={(account) => (setOpenId(account.id), setIsAdding(false))} mobileCard={card} />
     </div>
   );
 }

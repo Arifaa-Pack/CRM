@@ -10,8 +10,9 @@ import type { DealStage } from "@/lib/api/client";
 import type { Deal } from "@/lib/api/crm";
 import { formatRelative } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
-import { DealFlag, enterDelay } from "@/components/ui";
+import { ConfirmedTick, DealFlag, enterDelay } from "@/components/ui";
 import { productsLine } from "@/components/pipeline/BuyerBoard";
+import { DealStarted } from "@/components/pipeline/DealStarted";
 import { LAYOUT_SPRING } from "@/config/motion";
 
 interface DealCardProps {
@@ -52,11 +53,17 @@ export function DealCard({ deal, ownerName, requests, index, isDragging, quickMo
         className="animate-enter block cursor-grab rounded-2xl bg-white/70 p-4 shadow-sm backdrop-blur-md transition-[box-shadow,translate] duration-500 group-hover:-translate-y-0.5 group-hover:shadow-lg active:cursor-grabbing"
       >
         <div className="flex items-start justify-between gap-2">
-          <p className="text-sm leading-snug font-semibold">{deal.number}</p>
+          <p className="flex items-baseline gap-2 text-sm leading-snug font-semibold">
+            {deal.number}
+            <DealStarted dealId={deal.id} className="text-xs font-medium" />
+          </p>
           <DealFlag deal={deal} />
         </div>
         {/* #180: the buyer first, and what the deal is for */}
-        <p className="mt-1 truncate text-xs font-medium">{deal.buyer_identified ? deal.buyer_name || "Buyer" : "Website visitor"}</p>
+        <p className="mt-1 flex min-w-0 items-center gap-1 text-xs font-medium">
+          <span className="truncate">{deal.buyer_identified ? deal.buyer_name || "Buyer" : "Website visitor"}</span>
+          <ConfirmedTick confirmed={deal.buyer_confirmed} />
+        </p>
         <p className="truncate text-xs text-neutral-500">{productsLine(deal.products)}</p>
         {/* #320 (16 Dec): the drafted quote waits for Approval 1 (the stage moves when it is sent). */}
         {deal.quotation_in_progress && <span className="mt-2 mr-1 inline-block rounded-full border border-black px-2.5 py-0.5 text-[10px] font-semibold">Quotation in progress</span>}

@@ -6,6 +6,7 @@ import type { DealDetail } from "@/lib/api/crm";
 import { type MessageChannel, type OptOut, callBuyer, markPersonalContactShared, recordOptOut, sendMessage } from "@/lib/api/deal-work";
 import { formatDateTime } from "@/lib/format";
 import { FormCard, Select, TEXTAREA, TextArea } from "@/components/forms";
+import { ConfirmButton } from "@/components/ConfirmButton";
 import { Button, Section } from "@/components/ui";
 import { Dropdown } from "@/components/Dropdown";
 
@@ -119,9 +120,9 @@ export function BuyerConversation({ deal }: { deal: DealDetail }) {
             {deal.personal_contact_shared_at ? (
               <span className="px-3 py-1.5 text-xs text-neutral-400">Personal contact shared · {formatDateTime(deal.personal_contact_shared_at)}</span>
             ) : (
-              <button onClick={() => void markPersonalContactShared(deal.id)} className="press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
+              <ConfirmButton variant="plain" question="Did you share your personal contact?" detail="It stays recorded on this deal." confirmLabel="Yes, record it" onConfirm={() => void markPersonalContactShared(deal.id)} className="press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
                 I shared my personal contact
-              </button>
+              </ConfirmButton>
             )}
           </div>
         </div>

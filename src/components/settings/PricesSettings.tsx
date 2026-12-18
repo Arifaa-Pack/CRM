@@ -2,16 +2,17 @@
 
 import { useState } from "react";
 import { overrideFxRate, useFxRates } from "@/lib/api/admin";
-import { formatDate, humanize } from "@/lib/format";
+import { formatDate, humanize, localIsoDate } from "@/lib/format";
 import { type Column, DataTable } from "@/components/DataTable";
 import { DateInput, FormCard, TextInput } from "@/components/forms";
-import { Button, CAPS_LABEL } from "@/components/ui";
+import { Button, CAPS_LABEL, ErrorState, LoadingState } from "@/components/ui";
+import { CsvButton } from "@/components/ExportButtons";
 
 /** D38: a manual rate for a day replaces that day's rate. */
 function FxOverride({ onClose }: { onClose: () => void }) {
   const [currency, setCurrency] = useState("");
   const [rate, setRate] = useState("");
-  const [asOf, setAsOf] = useState(() => new Date().toISOString().slice(0, 10));
+  const [asOf, setAsOf] = useState(() => localIsoDate());
   return (
     <FormCard title="Set a rate" submitLabel="Save rate" canSubmit={/^[A-Z]{3}$/.test(currency) && Number(rate) > 0} onCancel={onClose} onSubmit={() => void overrideFxRate(currency, rate, asOf).then((result) => result && onClose())}>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -26,7 +27,9 @@ function FxOverride({ onClose }: { onClose: () => void }) {
 /** §5.4 rates are stored daily by a job (source "auto:…"); a manager's rate for a day is never replaced by it. */
 const fxSourceLabel = (source: string) => (source.startsWith("auto") ? "Automatic" : source === "manual" ? "Entered by manager" : humanize(source));
 
-const FX_COLUMNS: Column<{ currency: string; rate_to_aed: string; as_of: string; source: string }>[] = [
+type FxRow = { currency: string; rate_to_aed: string; as_of: string; source: string };
+
+const FX_COLUMNS: Column<FxRow>[] = [
   { label: "Currency", cell: (row) => row.currency, width: "25%" },
   // Usability review (18 Dec): every column starts on the left, so the four sit evenly (a right-aligned rate ran into Day).
   { label: "1 unit in AED", cell: (row) => <span className="tabular-nums">{row.rate_to_aed}</span>, width: "25%" },
@@ -34,12 +37,25 @@ const FX_COLUMNS: Column<{ currency: string; rate_to_aed: string; as_of: string;
   { label: "Source", cell: (row) => fxSourceLabel(row.source), width: "25%" },
 ];
 
+/** One rate as a row on a phone, instead of a table that scrolls sideways (18 Dec). */
+const FxCard = (row: FxRow) => (
+  <>
+    <p className="flex justify-between gap-3 font-medium">
+      <span>{row.currency}</span>
+      <span className="tabular-nums">{row.rate_to_aed} AED</span>
+    </p>
+    <p className="mt-0.5 text-xs text-neutral-500">
+      {formatDate(row.as_of)} · {fxSourceLabel(row.source)}
+    </p>
+  </>
+);
+
 /**
  * The currency rates quotes use (§5.4). The material-rate panels belonged to the v2 cost-based pricing: their routes
  * answer 404 in v1 (price-list mode, step 12, 16 Dec) and are gone from the API documents, so they are gone here too.
  */
 export function PricesSettings({ canSeeFx }: { canSeeFx: boolean }) {
-  const { data: fxRates } = useFxRates(canSeeFx);
+  const { data: fxRates, error } = useFxRates(canSeeFx);
   const [isSettingFx, setIsSettingFx] = useState(false);
 
   if (!canSeeFx) return <p className="text-sm text-neutral-400">Nothing to show for your role.</p>;
@@ -47,14 +63,17 @@ export function PricesSettings({ canSeeFx }: { canSeeFx: boolean }) {
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <h2 className={`px-1 ${CAPS_LABEL}`}>Currency rates</h2>
-        {!isSettingFx && (
-          <Button variant="secondary" onClick={() => setIsSettingFx(true)}>
-            Set a rate
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {fxRates && <CsvButton fileName="currency-rates" rows={fxRates} columns={[["Currency", (row) => row.currency], ["1 unit in AED", (row) => row.rate_to_aed], ["Day", (row) => row.as_of], ["Source", (row) => fxSourceLabel(row.source)]]} />}
+          {!isSettingFx && (
+            <Button variant="secondary" onClick={() => setIsSettingFx(true)}>
+              Set a rate
+            </Button>
+          )}
+        </div>
       </div>
       {isSettingFx && <FxOverride onClose={() => setIsSettingFx(false)} />}
-      {fxRates && <DataTable rows={fxRates} columns={FX_COLUMNS} rowKey={(row) => row.currency} minWidth={480} />}
+      {error && !fxRates ? <ErrorState message={error.message} /> : !fxRates ? <LoadingState /> : <DataTable rows={fxRates} columns={FX_COLUMNS} rowKey={(row) => row.currency} minWidth={480} mobileCard={FxCard} />}
     </div>
   );
 }

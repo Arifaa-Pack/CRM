@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { type NewProduct, addProduct } from "@/lib/api/catalogue";
-import { humanize } from "@/lib/format";
+import { tidyCategory } from "@/lib/format";
 import { FormCard, Select, TextArea, TextInput } from "@/components/forms";
 
 const NEW_CATEGORY = "__new__";
@@ -75,7 +75,7 @@ export function AddProductForm({ categories, onClose }: { categories: string[]; 
           label="Category"
           value={form.category}
           onChange={(event) => update({ category: event.target.value })}
-          options={[...categories.map((code) => ({ value: code, label: humanize(code) })), { value: NEW_CATEGORY, label: "A new category…" }]}
+          options={[...categories.map((code) => ({ value: code, label: tidyCategory(code) })), { value: NEW_CATEGORY, label: "A new category…" }]}
         />
         {isNewCategory && (
           <>

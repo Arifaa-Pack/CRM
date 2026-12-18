@@ -1,5 +1,5 @@
 import { type Change, useProducts } from "@/lib/api/catalogue";
-import { formatCount, formatDate, humanize } from "@/lib/format";
+import { formatCount, formatDate, humanize, valueText } from "@/lib/format";
 import { type Column, DataTable } from "@/components/DataTable";
 
 /** Short names for the logged actions; anything else is shown in words. */
@@ -24,7 +24,7 @@ const WORKBOOK_COUNTS: [string, string, string][] = [
 
 /** Internal values staff don't need (ids, file fingerprints, where the change came from). */
 const HIDDEN_FIELDS = new Set(["id", "product_id", "entity_id", "sha256", "file_sha256", "source", "valid_from"]);
-const FIELD_LABEL: Record<string, string> = { min_qty: "From", max_qty: "To", list_price: "Minimum", min_price: "Maximum", moq: "MOQ" };
+const FIELD_LABEL: Record<string, string> = { min_qty: "From", max_qty: "To", list_price: "Maximum", min_price: "Minimum", moq: "MOQ" };
 
 const isEmpty = (value: unknown) => value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0);
 const price = (value: unknown) => Number(value).toFixed(2);
@@ -34,8 +34,7 @@ function formatValue(key: string, value: unknown): string {
   if (isEmpty(value)) return "—";
   // CRM-13: a switch reads Yes / No (before any number formatting).
   if (typeof value === "boolean") return value ? "Yes" : "No";
-  if (Array.isArray(value)) return value.join(", ");
-  if (typeof value === "object") return JSON.stringify(value);
+  if (Array.isArray(value) || typeof value === "object") return valueText(value);
   if (/price/.test(key) && !Number.isNaN(Number(value))) return price(value);
   if (!Number.isNaN(Number(value))) return formatCount(String(value));
   return String(value);

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { type Company, type CompanyInput, type ContactDetail, type ContactEdit, claimDetails, createCompany, editCompany, saveContact } from "@/lib/api/records";
-import { countryName, formatDateTime, languageName } from "@/lib/format";
+import { formatDateTime, languageName, timeZoneName } from "@/lib/format";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { showToast } from "@/components/Toaster";
 import { Button } from "@/components/ui";
@@ -10,6 +10,7 @@ import { can } from "@/config/roles";
 import { useSession } from "@/store/session";
 import { DeleteRecord } from "@/components/DeleteRecord";
 import { FormCard, Select, TextArea, TextInput } from "@/components/forms";
+import { CountrySelect } from "@/components/CodePickers";
 
 const CHANNELS = [
   { value: "", label: "Not set" },
@@ -43,7 +44,7 @@ const TIME_ZONES = ["Asia/Dubai", "Asia/Riyadh", "Asia/Qatar", "Asia/Kuwait", "A
 /** Options for a code list, keeping the current value even when it isn't one of the usual ones. */
 const optionsFor = (codes: string[], current: string, label: (code: string) => string) =>
   [{ value: "", label: "Not set" }, ...[...new Set([...(current ? [current] : []), ...codes])].map((code) => ({ value: code, label: label(code) }))];
-const timeZoneLabel = (zone: string) => (zone.includes("/") ? `${zone.split("/")[1].replace(/_/g, " ")} (${zone})` : zone);
+const timeZoneLabel = timeZoneName;
 
 /**
  * Name, preferred channel, language, time zone (no designation for a client, bug 22), and (#216, 16 Dec) the buyer's phone, email and Telegram
@@ -65,6 +66,7 @@ export function ContactEditor({ contact, onClose }: { contact: ContactDetail; on
     note: "",
   });
   const update = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
+  const usesTelegram = Boolean(before.telegram) || form.preferred_channel === "telegram";
   /** The reason the API gave when another buyer holds a typed detail (409), with the note for the move. */
   const [conflict, setConflict] = useState<string | null>(null);
   const [claimNote, setClaimNote] = useState("");
@@ -112,10 +114,11 @@ export function ContactEditor({ contact, onClose }: { contact: ContactDetail; on
         </div>
         {canEditDetails ? (
           <>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {/* Telegram only for a buyer who uses it (team review, 18 Dec): it is rarely a buyer's channel. */}
+            <div className={`grid grid-cols-1 gap-3 ${usesTelegram ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
               <TextInput label="Phone" value={form.phone} onChange={(event) => update({ phone: event.target.value })} placeholder="+971 50 123 4567" maxLength={32} />
               <TextInput label="Email" type="email" value={form.email} onChange={(event) => update({ email: event.target.value })} maxLength={320} />
-              <TextInput label="Telegram id" value={form.telegram} onChange={(event) => update({ telegram: event.target.value })} maxLength={64} />
+              {usesTelegram && <TextInput label="Telegram" value={form.telegram} onChange={(event) => update({ telegram: event.target.value })} maxLength={64} />}
             </div>
             {Object.keys(changedDetails()).length > 0 && (
               <TextInput label="Why it changes (kept with the old value)" value={form.note} onChange={(event) => update({ note: event.target.value })} maxLength={500} />
@@ -194,7 +197,7 @@ export function CompanyEditor({ company, onClose }: { company: Company | null; o
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <TextInput label="Name" autoFocus={!company} value={form.name} onChange={(event) => update({ name: event.target.value })} maxLength={300} />
           <Select label="Customer type" value={form.customer_type} onChange={(event) => update({ customer_type: event.target.value as CustomerType | "" })} options={CUSTOMER_TYPES} />
-          <TextInput label={`Country code (e.g. AE)${/^[A-Z]{2}$/.test(form.country_code) ? ` · ${countryName(form.country_code)}` : ""}`} placeholder="AE" value={form.country_code} onChange={(event) => update({ country_code: event.target.value.toUpperCase() })} maxLength={2} />
+          <CountrySelect label="Country" value={form.country_code} onChange={(country_code) => update({ country_code })} emptyLabel="Not set" />
           <TextInput label="City" value={form.city} onChange={(event) => update({ city: event.target.value })} maxLength={200} />
           <TextInput label="VAT / TRN" value={form.vat_trn} onChange={(event) => update({ vat_trn: event.target.value })} maxLength={64} />
           <TextInput label="Website" value={form.website} onChange={(event) => update({ website: event.target.value })} maxLength={500} />

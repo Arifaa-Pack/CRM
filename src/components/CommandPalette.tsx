@@ -4,20 +4,8 @@ import { ArrowRight, CornerDownLeft, Search } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, type KeyboardEvent } from "react";
-import { stageLabel } from "@/config/stages";
-import { useDeals } from "@/lib/api/crm";
+import { type SearchResult, useGlobalSearch } from "@/components/search/useGlobalSearch";
 import { FADE, POPOVER_SPRING } from "@/config/motion";
-
-const DEAL_RESULT_LIMIT = 8;
-
-interface SearchResult {
-  key: string;
-  title: string;
-  subtitle: string;
-  /** Shown on the right, beside the arrow (the deal's stage). */
-  trailing: string;
-  href: string;
-}
 
 let isPaletteOpen = false;
 const listeners = new Set<() => void>();
@@ -37,17 +25,11 @@ function subscribe(notify: () => void) {
 }
 
 function PaletteDialog() {
-  const { data: deals } = useDeals();
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
 
-  const needle = query.trim().toLowerCase();
-  // Deals only (the pages are already in the side menu), by number or by the buyer's name (#180).
-  const results: SearchResult[] = (deals ?? [])
-    .filter((deal) => `${deal.number} ${deal.buyer_name ?? ""}`.toLowerCase().includes(needle))
-    .slice(0, DEAL_RESULT_LIMIT)
-    .map((deal) => ({ key: deal.id, title: deal.number, subtitle: deal.buyer_name ?? "", trailing: deal.stage === "READY_TO_CLOSE" ? "Ready" : stageLabel(deal.stage), href: `/deals/${deal.id}` }));
+  const results = useGlobalSearch(query);
   const selectedIndex = Math.min(activeIndex, results.length - 1);
 
   const openResult = (result: SearchResult | undefined) => {
@@ -97,18 +79,18 @@ function PaletteDialog() {
             }}
             onKeyDown={handleKeyDown}
             role="combobox"
-            aria-label="Search deals"
+            aria-label="Search deals, contacts, companies, products and orders"
             aria-controls="command-results"
             aria-expanded={results.length > 0}
             aria-activedescendant={results.length > 0 ? `command-result-${selectedIndex}` : undefined}
-            placeholder="Search"
+            placeholder="Search deals, contacts, products, orders"
             // The popup is only this field, so the site-wide keyboard ring would just box the text; the caret shows focus.
             className="h-14 flex-1 bg-transparent text-[15px] outline-none! placeholder:text-neutral-400"
           />
         </label>
 
         {/* Search-box pattern: the field above moves through these results (arrows, Enter); a click opens one too. */}
-        <ul id="command-results" className="max-h-[50vh] overflow-y-auto p-2" role="listbox" aria-label="Deals found">
+        <ul id="command-results" className="max-h-[50vh] overflow-y-auto p-2" role="listbox" aria-label="Results">
           {results.map((result, index) => (
             <li
               key={result.key}
@@ -139,7 +121,7 @@ function PaletteDialog() {
   );
 }
 
-/** Deal search, opened with Ctrl+K / ⌘K or the search box in the top bar. */
+/** Search across the CRM, opened with Ctrl+K / ⌘K or the search box in the top bar. */
 export function CommandPalette() {
   const isOpen = useSyncExternalStore(subscribe, () => isPaletteOpen, () => false);
 

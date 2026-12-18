@@ -5,7 +5,7 @@
  * edit and delete, and the picker that fixes a line "Request quote" could not price.
  */
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { can } from "@/config/roles";
 import { isClosedStage } from "@/config/stages";
 import { type Product, useProducts } from "@/lib/api/catalogue";
@@ -15,7 +15,8 @@ import { type DealLine, type DealLineInput, LINE_UNITS, type LineProblem, addDea
 import { countryName, formatCount, formatDate } from "@/lib/format";
 import { useSession } from "@/store/session";
 import { DateInput, FormCard, Select, TextInput } from "@/components/forms";
-import { Button, DetailList, Section } from "@/components/ui";
+import { Button, DetailList, Section } from "@/components/ui";
+import { CountrySelect } from "@/components/CodePickers";
 
 const SMALL = "press grid size-8 shrink-0 place-items-center rounded-full text-neutral-500 hover-white hover:text-black";
 const itemLabel = (product: Product) => `${product.name} · ${product.sku}`;
@@ -64,7 +65,7 @@ function LineForm({ deal, line, products, onClose }: { deal: DealDetail; line?: 
       <div className="grid grid-cols-2 gap-3">
         <TextInput label="Quantity" type="number" min="0" step="any" value={draft.quantity} onChange={(event) => update({ quantity: event.target.value })} />
         <Select label="Unit" value={draft.unit} onChange={(event) => update({ unit: event.target.value })} options={LINE_UNITS} />
-        <TextInput label="Country (2 letters)" value={draft.country} onChange={(event) => update({ country: event.target.value })} maxLength={2} />
+        <CountrySelect label="Country" value={draft.country} onChange={(country) => update({ country })} emptyLabel="Not set" />
         <TextInput label="City" value={draft.city} onChange={(event) => update({ city: event.target.value })} />
         <DateInput label="Needed by" className="col-span-2" value={draft.neededBy} onChange={(neededBy) => update({ neededBy })} />
         {line && (
@@ -102,6 +103,11 @@ export function DealLines({ deal }: { deal: DealDetail }) {
   // While an open request asks for another quantity, it shows on the line it is about (line 1 when it names none).
   const { data: openRequests } = useChangeRequests("open", deal.id);
   const [editing, setEditing] = useState<{ mode: "ADD" | "EDIT" | "DELETE"; lineId?: string } | null>(null);
+  const formRef = useRef<HTMLDivElement>(null);
+  // The form opens at the top of the card, like New company on Contacts (usability review, 18 Dec), and comes into view.
+  useEffect(() => {
+    if (editing) formRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [editing]);
   const canEdit = can(role, "EDIT_DEAL_LINES") && !isClosedStage(deal.stage);
   const lines = deal.requirements;
 
@@ -116,10 +122,27 @@ export function DealLines({ deal }: { deal: DealDetail }) {
 
   if (lines.length === 0 && !canEdit) return null;
   return (
-    <Section title={lines.length > 1 ? `Products (${lines.length})` : "Product"} index={5}>
+    <Section
+      title={lines.length > 1 ? `Products (${lines.length})` : "Product"}
+      index={5}
+      // A small button in the heading, not a full-width bar under the list (usability review, 18 Dec).
+      action={
+        canEdit &&
+        !editing && (
+          <Button variant="secondary" className="-my-2 h-8 px-3.5 text-xs" onClick={() => setEditing({ mode: "ADD" })}>
+            <Plus className="size-3.5" /> Add product
+          </Button>
+        )
+      }
+    >
+      <div ref={formRef} className="mb-3 scroll-mt-4 empty:hidden">
+        {editing?.mode === "ADD" && <LineForm deal={deal} products={products ?? []} onClose={() => setEditing(null)} />}
+        {editing?.mode === "EDIT" && editingLine && <LineForm key={editingLine.id} deal={deal} line={editingLine} products={products ?? []} onClose={() => setEditing(null)} />}
+        {editing?.mode === "DELETE" && editingLine && <DeleteLine deal={deal} line={editingLine} onClose={() => setEditing(null)} />}
+      </div>
       <ul className="-mt-2 divide-y divide-dashed divide-neutral-200">
         {lines.map((line, index) => {
-          const { units, cartons, printing } = lineExtras(line);
+          const { cartons, printing } = lineExtras(line);
           const requested = requestedFor(line, index);
           const item = products?.find((product) => product.id === line.product_id);
           return (
@@ -132,8 +155,8 @@ export function DealLines({ deal }: { deal: DealDetail }) {
                       "Quantity",
                       line.quantity && (
                         <span key="quantity" className="flex flex-wrap items-center gap-2">
+                          {/* Usability review (18 Dec): the quantity only ("10,000 pcs"), not "= 1 × 1,200" after it. */}
                           {formatCount(line.quantity)} {line.unit}
-                          {units && <span className="text-xs font-normal text-neutral-500">= {units}</span>}
                           {requested && <span className="rounded-full bg-black px-2.5 py-0.5 text-[11px] font-medium text-white">Change requested: {requested.requested}</span>}
                         </span>
                       ),
@@ -161,14 +184,6 @@ export function DealLines({ deal }: { deal: DealDetail }) {
         })}
       </ul>
       {lines.length === 0 && <p className="text-sm text-neutral-500">No product on this deal yet.</p>}
-      {editing?.mode === "ADD" && <LineForm deal={deal} products={products ?? []} onClose={() => setEditing(null)} />}
-      {editing?.mode === "EDIT" && editingLine && <LineForm key={editingLine.id} deal={deal} line={editingLine} products={products ?? []} onClose={() => setEditing(null)} />}
-      {editing?.mode === "DELETE" && editingLine && <DeleteLine deal={deal} line={editingLine} onClose={() => setEditing(null)} />}
-      {canEdit && !editing && (
-        <Button variant="secondary" className="mt-3" onClick={() => setEditing({ mode: "ADD" })}>
-          <Plus className="size-4" /> Add product
-        </Button>
-      )}
     </Section>
   );
 }

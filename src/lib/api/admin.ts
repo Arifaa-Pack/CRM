@@ -1,9 +1,12 @@
 "use client";
 
 /** §21 dashboards, §20.11 settings (business settings, users, channels, prices, kill switch) and my account. */
+import { useSyncExternalStore } from "react";
 import { api, markAuthenticatorOn, unwrap, type Schemas } from "./client";
 import { runAction } from "./crm";
 import { useApi } from "./use-api";
+import { isDemoMode, subscribeDemoMode } from "@/lib/demo/demo-api";
+import { sampleMdInsights } from "@/lib/demo/demo-md-insights";
 
 export type SalespersonBoard = Schemas["SalespersonBoard"];
 export type ManagerBoard = Schemas["ManagerBoard"];
@@ -28,12 +31,44 @@ const userPath = (id: string) => ({ params: { path: { user_id: id } } });
 
 // ---------- Dashboards (§21) ----------
 
-export const useSalespersonBoard = (period: Period) =>
-  useApi(`dashboards:sales:${periodKey(period)}`, async () => unwrap(await api.GET("/v1/dashboards/salesperson", { params: { query: periodQuery(period) } })));
+/** userId (manager / MD): another salesperson's numbers; empty is the signed-in user's own. */
+export const useSalespersonBoard = (period: Period, userId = "") =>
+  useApi(`dashboards:sales:${periodKey(period)}:${userId}`, async () => unwrap(await api.GET("/v1/dashboards/salesperson", { params: { query: { ...periodQuery(period), user_id: userId || undefined } } })));
 export const useManagerBoard = (period: Period, canSee: boolean) =>
   useApi(canSee ? `dashboards:manager:${periodKey(period)}` : null, async () => unwrap(await api.GET("/v1/dashboards/manager", { params: { query: periodQuery(period) } })));
 export const useMdBoard = (period: Period, canSee: boolean) =>
   useApi(canSee ? `dashboards:md:${periodKey(period)}` : null, async () => unwrap(await api.GET("/v1/dashboards/md", { params: { query: periodQuery(period) } })));
+/** §7A.3: how many deals are escalated to the manager. The API has no count yet, so the deals board is paged and counted. */
+export const useEscalatedCount = (canSee: boolean) =>
+  useApi(canSee ? "dashboards:escalated" : null, async () => {
+    let count = 0;
+    let cursor: string | undefined;
+    do {
+      const page = unwrap(await api.GET("/v1/deals", { params: { query: { escalated: true, limit: 100, cursor } } }));
+      count += page.items.length;
+      cursor = page.next_cursor ?? undefined;
+    } while (cursor);
+    return count;
+  });
+
+/**
+ * MD view (usability review, 18 Dec): website visitors, won-deal prices, best sellers and busy times. The API has no
+ * endpoint for these yet (asked for in the backend document), so they show with sample data only. Keys: hour "0"–"23",
+ * month "2026-11", date "2026-12-02".
+ */
+export interface MdInsights {
+  website: { visitors: number; became_buyers: number };
+  won_deals: { number: string; buyer: string; product: string; quantity: number; unit: string; unit_price_aed: number; total_aed: number; won_at: string }[];
+  best_sellers: { product: string; quantity: number; deals: number }[];
+  sales_by_hour: Record<string, number>;
+  sales_by_month: Record<string, number>;
+  sales_by_date: Record<string, number>;
+}
+
+export function useMdInsights(canSee: boolean) {
+  const isSampleData = useSyncExternalStore(subscribeDemoMode, isDemoMode, () => false);
+  return useApi(canSee && isSampleData ? "dashboards:md-insights" : null, async () => sampleMdInsights());
+}
 export const useDashboardSummary = (canSee: boolean) => useApi(canSee ? "dashboards:summary" : null, async () => unwrap(await api.GET("/v1/dashboard/summary")));
 
 // ---------- Business settings, feature switches, FX (§20.11, D38) ----------

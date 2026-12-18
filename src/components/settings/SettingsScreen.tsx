@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { type Permission, type Role, can } from "@/config/roles";
 import { useSession } from "@/store/session";
 import { BusinessSettings } from "@/components/settings/BusinessSettings";
@@ -13,6 +12,7 @@ import { PricesSettings } from "@/components/settings/PricesSettings";
 import { UsersSettings } from "@/components/settings/UsersSettings";
 import { LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
 import { Dropdown } from "@/components/Dropdown";
+import { useUrlTab } from "@/hooks/useRemembered";
 
 const TABS = [
   { id: "business", label: "Business" },
@@ -38,7 +38,7 @@ const tabsFor = (role: Role) => TABS.filter((item) => !TAB_PERMISSION[item.id] |
 /** §20.11 settings for manager, admin and MD (§5.2 message texts and §5.3 company details, 18 Nov). Who may change what is decided per tab (and again by the backend). */
 export function SettingsScreen() {
   const { user, role } = useSession();
-  const [tab, setTab] = useState<Tab>("business");
+  const [tab, setTab] = useUrlTab<Tab>("tab", "business", TABS.map((item) => item.id));
 
   // Wait for the signed-in person, then stop roles without Settings (e.g. Sales opening /settings by its address)
   // before any settings data is asked for.
