@@ -29,9 +29,9 @@ interface Draft {
 /** The quantity box, typed in the item's unit (sent unchanged as StockIn.unit). */
 function QuantityInput({ item, value, onChange, onEnter }: { item: StockItem; value: string; onChange: (value: string) => void; onEnter: () => void }) {
   return (
-    // The wrapper sets the width: INPUT is w-full, so a width on the input itself is overridden.
-    <span className="relative block w-full max-w-40">
-      {/* No up/down arrows: they took the room the number needs. */}
+    // Team review (19 Dec): the same plain box as every other form field, with nothing written inside it (the Unit
+    // column already says the unit). The wrapper sets the width: INPUT is w-full.
+    <span className="block w-full max-w-36">
       <input
         autoFocus
         type="number"
@@ -41,9 +41,8 @@ function QuantityInput({ item, value, onChange, onEnter }: { item: StockItem; va
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => event.key === "Enter" && onEnter()}
         aria-label={`Quantity on hand (${unitLabel(item.unit)})`}
-        className={`${INPUT} h-9 pr-12 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
+        className={`${INPUT} [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
       />
-      <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-xs text-neutral-400">{unitLabel(item.unit)}</span>
     </span>
   );
 }

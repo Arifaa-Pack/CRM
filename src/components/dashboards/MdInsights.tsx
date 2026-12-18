@@ -1,20 +1,25 @@
 "use client";
 
 import { Eye, UserCheck, Percent } from "lucide-react";
+import { useState } from "react";
 import { type MdInsights, type SalespersonBoard, useMdInsights } from "@/lib/api/admin";
 import { formatDate, formatMoney } from "@/lib/format";
 import { BarList } from "@/components/dashboards/BarList";
-import { type Column, DataTable } from "@/components/DataTable";
+import { type Column, DataTable, SearchBox } from "@/components/DataTable";
+import { PeakSales } from "@/components/dashboards/PeakSales";
 import { CAPS_LABEL, StatCard } from "@/components/ui";
 
 const aed = (value: number) => formatMoney(value, "AED");
 const minutes = (value: number | null) => (value === null ? "—" : value < 60 ? `${Math.round(value)} min` : `${(value / 60).toFixed(1)} h`);
 
-/** MD view (18 Dec): the five best salespeople: most deals won first; on a tie, the one who answers faster. */
-export function topSalespeople(salespeople: SalespersonBoard[]): SalespersonBoard[] {
+/** MD view (18 Dec): the best salespeople first: most deals won; on a tie, the one who answers faster. */
+export function rankSalespeople(salespeople: SalespersonBoard[]): SalespersonBoard[] {
   const response = (row: SalespersonBoard) => row.avg_response_minutes ?? Number.POSITIVE_INFINITY;
-  return [...salespeople].sort((a, b) => b.deals_won - a.deals_won || response(a) - response(b)).slice(0, 5);
+  return [...salespeople].sort((a, b) => b.deals_won - a.deals_won || response(a) - response(b));
 }
+
+/** A table that scrolls inside its own height once it is long (team review, 19 Dec): no page tabs. */
+const SCROLL_BOX = "scroll-thin max-h-[26rem] overflow-y-auto rounded-3xl";
 
 type Ranked = SalespersonBoard & { rank: number };
 
@@ -36,12 +41,22 @@ const TopCard = (row: Ranked) => (
   </>
 );
 
+/** Team review (19 Dec): every salesperson, best first, with a name search; a click opens their deals on Leads. */
 export function TopSalespeople({ salespeople, onPick }: { salespeople: SalespersonBoard[]; onPick?: (userId: string) => void }) {
-  const rows = topSalespeople(salespeople).map((row, index) => ({ ...row, rank: index + 1 }));
+  const [search, setSearch] = useState("");
+  const needle = search.trim().toLowerCase();
+  const rows = rankSalespeople(salespeople)
+    .map((row, index) => ({ ...row, rank: index + 1 }))
+    .filter((row) => !needle || row.name.toLowerCase().includes(needle));
   return (
     <section className="space-y-3">
-      <h3 className="text-lg font-medium tracking-tight">Top 5 salespeople</h3>
-      <DataTable rows={rows} columns={TOP_COLUMNS} rowKey={(row) => row.user_id} onRowClick={onPick && ((row) => onPick(row.user_id))} minWidth={420} emptyText="No salespeople" mobileCard={TopCard} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-lg font-medium tracking-tight">Top salespeople</h3>
+        <SearchBox value={search} onChange={setSearch} placeholder="Search" />
+      </div>
+      <div className={SCROLL_BOX}>
+        <DataTable rows={rows} columns={TOP_COLUMNS} rowKey={(row) => row.user_id} onRowClick={onPick && ((row) => onPick(row.user_id))} minWidth={420} pageSize={Infinity} emptyText={needle ? "Nobody matches your search" : "No salespeople"} mobileCard={TopCard} />
+      </div>
     </section>
   );
 }
@@ -68,22 +83,16 @@ const WonCard = (row: WonDeal) => (
   </>
 );
 
-const hourLabel = (hour: string) => `${hour.padStart(2, "0")}:00`;
-const monthLabel = (month: string) => new Date(`${month}-01T00:00:00`).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
-const dateLabel = (date: string) => formatDate(`${date}T00:00:00`);
-/** Busiest first. */
-const busiest = (map: Record<string, number>, label: (key: string) => string): [string, number][] =>
-  Object.entries(map)
-    .sort(([, a], [, b]) => b - a)
-    .map(([key, value]) => [label(key), value]);
-
 /**
  * Website visitors, the price each deal closed at, best sellers and busy times. The API has none of these yet, so the
  * section appears only with sample data and is marked so.
  */
 export function SampleInsights() {
   const { data } = useMdInsights(true);
+  const [search, setSearch] = useState("");
   if (!data) return null;
+  const needle = search.trim().toLowerCase();
+  const wonDeals = data.won_deals.filter((row) => !needle || `${row.number} ${row.buyer} ${row.product}`.toLowerCase().includes(needle));
   const { visitors, became_buyers } = data.website;
   return (
     <>
@@ -96,14 +105,19 @@ export function SampleInsights() {
         <StatCard index={3} icon={Percent} label="Visitors to buyers" value={visitors ? `${((became_buyers / visitors) * 100).toFixed(1)}%` : "—"} />
       </div>
       <section className="space-y-3">
-        <h3 className="text-lg font-medium tracking-tight">Won deals and their prices</h3>
-        <DataTable rows={data.won_deals} columns={WON_COLUMNS} rowKey={(row) => row.number} minWidth={720} emptyText="No deals won in this period" mobileCard={WonCard} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-lg font-medium tracking-tight">Deals and Prices</h3>
+          <SearchBox value={search} onChange={setSearch} placeholder="Search" />
+        </div>
+        <div className={SCROLL_BOX}>
+          <DataTable rows={wonDeals} columns={WON_COLUMNS} rowKey={(row) => row.number} minWidth={720} pageSize={Infinity} emptyText={needle ? "Nothing matches your search" : "No deals won in this period"} mobileCard={WonCard} />
+        </div>
       </section>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <BarList title="Best sellers (units sold)" entries={[...data.best_sellers].sort((a, b) => b.quantity - a.quantity).map((item) => [item.product, item.quantity])} />
-        <BarList title="Peak hours" entries={busiest(data.sales_by_hour, hourLabel)} format={(count) => `${count} won`} />
-        <BarList title="Peak days" entries={busiest(data.sales_by_date, dateLabel)} format={(count) => `${count} won`} />
-        <BarList title="Peak months" entries={busiest(data.sales_by_month, monthLabel)} format={(count) => `${count} won`} />
+        <BarList title="Best Sellers" entries={[...data.best_sellers].sort((a, b) => b.quantity - a.quantity).map((item) => [item.product, item.quantity])} />
+        <PeakSales grain="hour" counts={data.sales_by_hour} deals={data.won_deals} />
+        <PeakSales grain="day" counts={data.sales_by_date} deals={data.won_deals} />
+        <PeakSales grain="month" counts={data.sales_by_month} deals={data.won_deals} />
       </div>
     </>
   );

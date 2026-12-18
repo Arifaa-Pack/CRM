@@ -1,0 +1,55 @@
+"use client";
+
+import { ArrowRight } from "lucide-react";
+import Link from "next/link";
+import type { InboxItem } from "@/lib/api/crm";
+import { inboxKindLabel, isClosableTask } from "@/lib/api/tasks";
+import { dueText, TranslatedLine } from "@/components/lists";
+import type { Column } from "@/components/DataTable";
+import { SideDrawer } from "@/components/SideDrawer";
+import { TaskActions } from "@/components/TaskActions";
+
+export const inboxKey = (item: InboxItem) => `${item.kind}-${item.ref_id}`;
+
+/** Overdue first, then the soonest due; no deadline last. */
+export const byUrgency = (a: InboxItem, b: InboxItem) => Number(b.overdue) - Number(a.overdue) || (a.due_at ?? "~").localeCompare(b.due_at ?? "~");
+
+/**
+ * Team review (19 Dec): the Inbox and the Overview's "Waiting for you" are the same table (like the Catalog's), so
+ * they read the same: what, buyer · deal, type and when it is due.
+ */
+export function inboxColumns(now: number, buyerOf: (item: InboxItem) => string | undefined): Column<InboxItem>[] {
+  return [
+    { label: "What", cell: (item) => item.title, sub: (item) => item.title_en && <TranslatedLine text={item.title_en} />, width: "40%" },
+    { label: "Buyer", cell: (item) => [buyerOf(item), item.deal_number].filter(Boolean).join(" · "), width: "26%" },
+    { label: "Type", cell: (item) => inboxKindLabel(item.kind), width: "16%" },
+    { label: "Due", cell: (item) => <span className={item.overdue ? "font-semibold" : ""}>{dueText(item, now)}</span>, width: "18%" },
+  ];
+}
+
+/** One inbox item in the side panel: what it is, when it is due, and its buttons. */
+export function InboxDrawer({ item, now, buyerName, onClose }: { item: InboxItem; now: number; buyerName?: string; onClose: () => void }) {
+  const facts: [string, string][] = [
+    ["Buyer", [buyerName, item.deal_number].filter(Boolean).join(" · ")],
+    ["Type", inboxKindLabel(item.kind)],
+    ["Due", dueText(item, now)],
+  ];
+  return (
+    <SideDrawer title={item.title} subtitle={item.title_en ? <TranslatedLine text={item.title_en} /> : undefined} onClose={onClose}>
+      <dl className="panel grid grid-cols-[7rem_1fr] gap-x-4 gap-y-3 p-5 text-sm">
+        {facts.map(([label, value]) => (
+          <div key={label} className="contents">
+            <dt className="text-xs font-bold tracking-wide uppercase">{label}</dt>
+            <dd className={label === "Due" && item.overdue ? "font-semibold" : ""}>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="flex flex-wrap items-start gap-2">
+        <Link href={`/deals/${item.deal_id}`} className="press inline-flex h-10 items-center gap-2 rounded-full bg-black px-5 text-sm font-medium text-white shadow-md hover:bg-neutral-800">
+          Open deal <ArrowRight className="size-4" />
+        </Link>
+        {isClosableTask(item.kind) ? <TaskActions taskId={item.ref_id} /> : <p className="self-center text-xs text-neutral-500">Done on the deal page</p>}
+      </div>
+    </SideDrawer>
+  );
+}

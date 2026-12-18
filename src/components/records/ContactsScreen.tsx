@@ -13,7 +13,7 @@ import { showToast } from "@/components/Toaster";
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { ExportButtons } from "@/components/ExportButtons";
 import { CompanyEditor, ContactEditor } from "@/components/records/RecordEditors";
-import { Button, ConfirmedTick, ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
+import { Button, ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
 import { useUrlTab } from "@/hooks/useRemembered";
 
 const TABS = [
@@ -133,32 +133,36 @@ export function ContactsScreen() {
   };
 
   const contactColumns: Column<Contact>[] = [
-    { label: "Name", cell: (contact) => <span className="flex min-w-0 items-center gap-1.5"><span className="truncate">{contact.full_name ?? "—"}</span><ConfirmedTick confirmed={contact.confirmed} /></span>, sub: (contact) => contact.company?.name, width: "30%" },
-    { label: "Phone", cell: phoneOf, sub: (contact) => [phoneProblem(contact), contact.email].filter(Boolean).join(" · "), width: "34%" },
-    { label: "Contact via", cell: (contact) => (contact.preferred_channel ? channelLabel(contact.preferred_channel) : "—"), sub: (contact) => <ViewChannelLink contactId={contact.id} />, width: "18%" },
-    { label: "Added", cell: (contact) => formatDate(contact.created_at), sub: (contact) => contact.source && contactSourceLabel(contact.source), width: "18%" },
+    // Team review (19 Dec): no ✓✓ beside the name, and the email in its own column.
+    { label: "Name", cell: (contact) => contact.full_name ?? "—", sub: (contact) => contact.company?.name, width: "24%" },
+    { label: "Phone", cell: phoneOf, sub: (contact) => phoneProblem(contact), width: "20%" },
+    { label: "Email", cell: (contact) => contact.email ?? "—", width: "24%" },
+    { label: "Contact via", cell: (contact) => (contact.preferred_channel ? channelLabel(contact.preferred_channel) : "—"), sub: (contact) => <ViewChannelLink contactId={contact.id} />, width: "16%" },
+    { label: "Added", cell: (contact) => formatDate(contact.created_at), sub: (contact) => contact.source && contactSourceLabel(contact.source), width: "16%" },
   ];
   const teamColumns: Column<StaffMember>[] = [
-    { label: "Name", cell: (member) => personName(member.full_name), sub: (member) => member.email, width: "40%" },
-    { label: "Role", cell: (member) => ROLE_LABEL[toRole(member.role)], width: "30%" },
-    { label: "Status", cell: staffStatus, width: "30%" },
+    { label: "Name", cell: (member) => personName(member.full_name), width: "28%" },
+    { label: "Email", cell: (member) => member.email, width: "32%" },
+    { label: "Role", cell: (member) => ROLE_LABEL[toRole(member.role)], width: "20%" },
+    { label: "Status", cell: staffStatus, width: "20%" },
   ];
   const teamRows = staff.data?.filter((member) => !query || member.full_name.toLowerCase().includes(query.toLowerCase()));
   const nameOf = (person: Person) => (person.kind === "staff" ? personName(person.member.full_name) : (person.contact.full_name ?? "—"));
   const allColumns: Column<Person>[] = [
-    { label: "Name", cell: nameOf, sub: (person) => (person.kind === "staff" ? staffStatus(person.member) : person.contact.company?.name), width: "28%" },
-    { label: "Type", cell: (person) => (person.kind === "staff" ? "Internal Team" : "Client"), sub: (person) => (person.kind === "staff" ? ROLE_LABEL[toRole(person.member.role)] : undefined), width: "18%" },
+    { label: "Name", cell: nameOf, sub: (person) => (person.kind === "staff" ? staffStatus(person.member) : person.contact.company?.name), width: "22%" },
+    { label: "Type", cell: (person) => (person.kind === "staff" ? "Internal Team" : "Client"), sub: (person) => (person.kind === "staff" ? ROLE_LABEL[toRole(person.member.role)] : undefined), width: "14%" },
     {
       label: "Phone",
       cell: (person) => (person.kind === "staff" ? (person.member.phone_e164 ?? "—") : phoneOf(person.contact)),
-      sub: (person) => (person.kind === "staff" ? person.member.email : [phoneProblem(person.contact), person.contact.email].filter(Boolean).join(" · ")),
-      width: "34%",
+      sub: (person) => (person.kind === "staff" ? undefined : phoneProblem(person.contact)),
+      width: "20%",
     },
+    { label: "Email", cell: (person) => (person.kind === "staff" ? person.member.email : (person.contact.email ?? "—")), width: "26%" },
     {
       label: "Contact via",
       cell: (person) => (person.kind === "client" && person.contact.preferred_channel ? channelLabel(person.contact.preferred_channel) : "—"),
       sub: (person) => (person.kind === "client" ? <ViewChannelLink contactId={person.contact.id} /> : undefined),
-      width: "20%",
+      width: "18%",
     },
   ];
   const allRows: Person[] | undefined =

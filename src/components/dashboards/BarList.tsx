@@ -1,8 +1,10 @@
 "use client";
 
 import { motion } from "motion/react";
+import { type ReactNode, useState } from "react";
 import { EASE_SMOOTH, GROW_DURATION, STAGGER_STEP } from "@/config/motion";
 import { enterDelay } from "@/components/ui";
+import { SearchBox } from "@/components/DataTable";
 
 interface BarListProps {
   title: string;
@@ -13,17 +15,35 @@ interface BarListProps {
   index?: number;
   /** Opens the list behind a bar (team review, 18 Dec, item 80); each row becomes a button. */
   onPick?: (row: number) => void;
+  /** A search box over the rows (team review, 19 Dec). */
+  searchable?: boolean;
+  /** Shown at the top right, beside the title (a picker). */
+  action?: ReactNode;
+  emptyText?: string;
 }
 
 /** A titled card of horizontal bars (deals by country, pipeline by stage…), each value at the row's end. */
-export function BarList({ title, entries, format = (value) => value.toLocaleString(), isDark = false, index = 0, onPick }: BarListProps) {
-  const max = Math.max(1, ...entries.map(([, value]) => value));
+export function BarList({ title, entries: allEntries, format = (value) => value.toLocaleString(), isDark = false, index = 0, onPick, searchable = false, action, emptyText = "No data for this period" }: BarListProps) {
+  const [search, setSearch] = useState("");
+  const needle = search.trim().toLowerCase();
+  // Each row keeps its place in the full list, so a click still opens the right one while searching.
+  const entries = allEntries.map((entry, row) => ({ entry, row })).filter(({ entry: [label] }) => !needle || label.toLowerCase().includes(needle));
+  const max = Math.max(1, ...allEntries.map(([, value]) => value));
   return (
     <section className={`animate-enter lift p-6 ${isDark ? "panel-dark" : "panel"}`} style={enterDelay(index)}>
-      <h2 className="mb-5 text-lg font-medium tracking-tight">{title}</h2>
-      {entries.length === 0 && <p className={`text-sm ${isDark ? "text-neutral-500" : "text-neutral-400"}`}>No data for this period</p>}
-      <ul className="group/bars space-y-3">
-        {entries.map(([label, value], row) => (
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-medium tracking-tight">{title}</h2>
+        {action}
+      </div>
+      {searchable && allEntries.length > 0 && (
+        <div className="mb-4">
+          <SearchBox value={search} onChange={setSearch} placeholder="Search" />
+        </div>
+      )}
+      {entries.length === 0 && <p className={`text-sm ${isDark ? "text-neutral-500" : "text-neutral-400"}`}>{allEntries.length && needle ? "Nothing matches your search" : emptyText}</p>}
+      {/* A long list scrolls inside the card (team review, 19 Dec). */}
+      <ul className="group/bars scroll-thin max-h-80 space-y-3 overflow-y-auto pr-1">
+        {entries.map(({ entry: [label, value], row }) => (
           <li
             key={label}
             role={onPick ? "button" : undefined}

@@ -1,16 +1,16 @@
 "use client";
 
-import { CircleCheck } from "lucide-react";
 import { useState } from "react";
 import { type ChangeRequest, type RequestStatus, useChangeRequests } from "@/lib/api/change-requests";
 import { useDeals } from "@/lib/api/crm";
-import { humanize } from "@/lib/format";
+import { formatRelative, humanize } from "@/lib/format";
+import { useNow } from "@/hooks/useNow";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useStoredState, useUrlTab } from "@/hooks/useRemembered";
 import { RequestCard } from "@/components/requests/RequestCard";
-import { SearchBox } from "@/components/DataTable";
+import { type Column, DataTable, SearchBox } from "@/components/DataTable";
+import { SideDrawer } from "@/components/SideDrawer";
 import { Dropdown } from "@/components/Dropdown";
-import { Pagination, usePaging } from "@/components/Pagination";
 import { ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
 
 const TAB_LABEL: Record<RequestStatus, string> = { open: "Open", closed: "Closed" };
@@ -28,12 +28,17 @@ const NO_FILTERS: RequestFilters = { type: "", owner: "", escalated: "", deal: "
 /** Overdue and soonest due first (team review, 18 Dec, item 63). */
 const byDue = (a: ChangeRequest, b: ChangeRequest) => a.sla_due_at.localeCompare(b.sla_due_at);
 
-/** §13: every change request the buyer made, open ones overdue first; search, filters and pages. */
+/**
+ * §13: every change request the buyer made, open ones overdue first. Laid out like the Catalog (team review, 19 Dec):
+ * search and filters, one table, and a click opens the request in a side panel.
+ */
 export function RequestsScreen() {
   const [status, setStatus] = useUrlTab<RequestStatus>("tab", "open", ["open", "closed"]);
   const { data: requests, error } = useChangeRequests(status);
   const { data: deals } = useDeals();
   const { nameOf } = useStaffNames();
+  const now = useNow();
+  const [openId, setOpenId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useStoredState<RequestFilters>("requests.filters", NO_FILTERS);
   const dealOf = (dealId: string) => deals?.find((deal) => deal.id === dealId);
@@ -50,7 +55,6 @@ export function RequestsScreen() {
     .filter((request) => !filters.deal || request.deal_id === filters.deal)
     .filter((request) => !query || `${request.buyer_text} ${request.buyer_text_en ?? ""} ${humanize(request.type)} ${dealOf(request.deal_id)?.number ?? ""} ${buyerOf(request.deal_id) ?? ""}`.toLowerCase().includes(query))
     .sort(status === "open" ? byDue : (a, b) => b.created_at.localeCompare(a.created_at));
-  const paging = usePaging(shown, 10);
 
   // Only the shown tab is loaded, so a tab's count appears once it has been opened (no extra call for the other).
   const [counts, setCounts] = useState<Partial<Record<RequestStatus, number>>>({});
@@ -64,6 +68,21 @@ export function RequestsScreen() {
   const setFilter = (key: keyof RequestFilters) => (value: string) => setFilters({ ...filters, [key]: value });
   const isFiltered = Object.values(filters).some(Boolean) || Boolean(query);
 
+  const buyerLine = (request: ChangeRequest) => [buyerOf(request.deal_id), dealOf(request.deal_id)?.number].filter(Boolean).join(" · ") || "Deal";
+  const isOverdue = (request: ChangeRequest) => request.status === "open" && now !== null && new Date(request.sla_due_at).getTime() < now;
+  const dueOf = (request: ChangeRequest) => {
+    if (request.status !== "open" || now === null) return humanize(request.status);
+    return isOverdue(request) ? `${formatRelative(request.sla_due_at, now).replace(" ago", "")} overdue` : `Due ${formatRelative(request.sla_due_at, now)}`;
+  };
+  const columns: Column<ChangeRequest>[] = [
+    { label: "Request", cell: (request) => humanize(request.type), sub: (request) => request.buyer_text_en || request.buyer_text, width: "34%" },
+    { label: "Buyer", cell: buyerLine, width: "22%" },
+    { label: "Handled by", cell: (request) => (request.assigned_to ? nameOf(request.assigned_to) : "—"), sub: (request) => (request.escalated_at ? "Escalated" : undefined), width: "18%" },
+    { label: status === "open" ? "Due" : "Status", cell: (request) => <span className={isOverdue(request) ? "font-semibold" : ""}>{dueOf(request)}</span>, width: "14%" },
+    { label: "Asked", cell: (request) => (now === null ? "" : formatRelative(request.created_at, now)), width: "12%" },
+  ];
+  const openRequest = requests?.find((request) => request.id === openId);
+
   return (
     <>
       <PageHeader title="Requests">
@@ -71,7 +90,7 @@ export function RequestsScreen() {
       </PageHeader>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <SearchBox value={search} onChange={setSearch} placeholder="Search requests" />
+        <SearchBox value={search} onChange={setSearch} placeholder="Search" />
         <Dropdown label="Type" value={filters.type} options={[{ value: "", label: "All types" }, ...types.map((type) => ({ value: type, label: humanize(type) }))]} onChange={setFilter("type")} className={FILTER_CLASS} />
         <Dropdown label="Handled by" value={filters.owner} options={[{ value: "", label: "Everyone" }, ...owners.map((id) => ({ value: id, label: nameOf(id) }))]} onChange={setFilter("owner")} className={FILTER_CLASS} />
         <Dropdown label="Deal" value={filters.deal} options={[{ value: "", label: "All deals" }, ...dealIds.map((id) => ({ value: id, label: [buyerOf(id), dealOf(id)?.number].filter(Boolean).join(" · ") || "Deal" }))]} onChange={setFilter("deal")} className={FILTER_CLASS} />
@@ -89,20 +108,31 @@ export function RequestsScreen() {
         <ErrorState message={error.message} />
       ) : !requests ? (
         <LoadingState />
-      ) : shown.length === 0 ? (
-        <div className="animate-enter panel flex flex-col items-center py-16 text-center">
-          <CircleCheck className="size-6 text-neutral-400" />
-          <p className="mt-3 font-medium">{isFiltered ? "Nothing matches" : `No ${status} requests`}</p>
-        </div>
       ) : (
-        <>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            {paging.pageItems.map((request, index) => (
-              <RequestCard key={request.id} request={request} dealNumber={dealOf(request.deal_id)?.number} buyerName={buyerOf(request.deal_id)} index={index} />
-            ))}
-          </div>
-          <Pagination {...paging} />
-        </>
+        <DataTable
+          rows={shown}
+          columns={columns}
+          rowKey={(request) => request.id}
+          activeKey={openId}
+          onRowClick={(request) => setOpenId(request.id)}
+          minWidth={820}
+          emptyText={isFiltered ? "Nothing matches" : `No ${status} requests`}
+          mobileCard={(request) => (
+            <>
+              <p className="flex justify-between gap-3 text-sm font-semibold">
+                <span className="truncate">{humanize(request.type)}</span>
+                <span className="shrink-0">{dueOf(request)}</span>
+              </p>
+              <p className="mt-0.5 truncate text-xs text-neutral-600">{buyerLine(request)}</p>
+            </>
+          )}
+        />
+      )}
+
+      {openRequest && (
+        <SideDrawer title={humanize(openRequest.type)} subtitle={buyerLine(openRequest)} onClose={() => setOpenId(null)}>
+          <RequestCard request={openRequest} dealNumber={dealOf(openRequest.deal_id)?.number} buyerName={buyerOf(openRequest.deal_id)} isPage />
+        </SideDrawer>
       )}
     </>
   );

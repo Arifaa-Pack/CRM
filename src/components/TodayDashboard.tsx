@@ -1,7 +1,6 @@
 "use client";
 
 import { Activity, AlarmClock, BarChart3, CalendarClock, Inbox, type LucideIcon, PieChart, Trophy, UserRound } from "lucide-react";
-import { AnimatePresence } from "motion/react";
 import { type ReactNode, useState } from "react";
 import { STAGES, isClosedStage } from "@/config/stages";
 import { useSalespersonBoard } from "@/lib/api/admin";
@@ -11,11 +10,12 @@ import { localIsoDate, personName } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
-import { can } from "@/config/roles";
-import { SalespersonPicker } from "@/components/dashboards/SalespersonPicker";
 import { type ChartPoint, ColumnChart, DonutChart, LineChart } from "@/components/charts/OverviewCharts";
 import { FollowUpsPanel, groupFollowUps } from "@/components/FollowUpsPanel";
-import { EmptyRow, InboxRow, Panel } from "@/components/lists";
+import { byUrgency, inboxColumns, inboxKey } from "@/components/InboxTable";
+import { DataTable } from "@/components/DataTable";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { PageTitle } from "@/components/PageTitle";
 import { CAPS_LABEL, ErrorState, LoadingState, StatCard, enterDelay } from "@/components/ui";
 
@@ -65,41 +65,60 @@ function activityByDay(deals: Deal[], now: number): ChartPoint[] {
   });
 }
 
-/** What is waiting for this person, most urgent first (the same order as the Inbox page). */
-function InboxPanel({ items: unsorted, now }: { items: InboxItem[]; now: number }) {
-  const items = [...unsorted].sort((a, b) => Number(b.overdue) - Number(a.overdue) || (a.due_at ?? "~").localeCompare(b.due_at ?? "~"));
+/**
+ * What is waiting for this person, most urgent first: the same table as the Inbox (team review, 19 Dec), the six most
+ * urgent here and the rest on the Inbox page. A row opens its deal.
+ */
+function InboxPanel({ items: unsorted, now, deals }: { items: InboxItem[]; now: number; deals: Deal[] }) {
+  const router = useRouter();
+  const items = [...unsorted].sort(byUrgency);
+  const buyerOf = (item: InboxItem) => {
+    const deal = deals.find((each) => each.id === item.deal_id);
+    return deal && (deal.buyer_identified ? deal.buyer_name || undefined : "Website visitor");
+  };
   return (
-    <Panel title="Waiting for you" count={items.length} index={9}>
-      <ul className="space-y-2 px-4 pb-4">
-        <AnimatePresence initial={false}>
-          {items.slice(0, LIST_LIMIT).map((item) => (
-            <InboxRow key={`${item.kind}-${item.ref_id}`} item={item} now={now} />
-          ))}
-        </AnimatePresence>
-      </ul>
-      {items.length === 0 && <EmptyRow text="Nothing waiting" />}
-    </Panel>
+    <section className="animate-enter flex h-full flex-col gap-2" style={enterDelay(9)}>
+      <header className="flex items-center justify-between px-1">
+        <h2 className={CAPS_LABEL}>Waiting for you · {items.length}</h2>
+        <Link href="/inbox" className="press rounded-full px-3 py-1 text-xs font-medium text-neutral-600 hover-white hover:text-black">
+          View all
+        </Link>
+      </header>
+      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">
+        <DataTable
+          rows={items.slice(0, LIST_LIMIT)}
+          columns={inboxColumns(now, buyerOf)}
+          rowKey={inboxKey}
+          onRowClick={(item) => router.push(`/deals/${item.deal_id}`)}
+          minWidth={620}
+          pageSize={Infinity}
+          emptyText="Nothing waiting"
+          mobileCard={(item) => (
+            <>
+              <p className="truncate text-sm font-semibold">{item.title}</p>
+              <p className="mt-0.5 truncate text-xs text-neutral-600">{[buyerOf(item), item.deal_number].filter(Boolean).join(" · ")}</p>
+            </>
+          )}
+        />
+      </div>
+    </section>
   );
 }
 
 /** Overview (bugs 17, 19, 23): four key numbers, then statistics, analytics and graphs as charts (each card names its part), then the two lists that need action. */
 export function TodayDashboard() {
-  const { data: allDeals, error } = useDeals();
+  const { data: deals, error } = useDeals();
   const { data: inbox } = useInbox();
   // Worked out once when the page opens, so the request (and its cache key) stays the same while it is open.
   const [period] = useState(() => {
     const today = Date.now();
     return { from: isoDay(today - PERIOD_DAYS * DAY), to: isoDay(today) };
   });
-  const { user, role } = useSession();
-  // Team review (18 Dec): the manager and the MD can narrow the Overview to one salesperson.
-  const canSeeTeam = can(role, "SEE_MANAGER_BOARD");
-  const [viewedUserId, setViewedUserId] = useState("");
-  const { data: board } = useSalespersonBoard(period, viewedUserId);
+  const { user } = useSession();
+  const { data: board } = useSalespersonBoard(period);
   const { nameOf } = useStaffNames();
   const now = useNow();
 
-  const deals = viewedUserId ? allDeals?.filter((deal) => deal.owner_user_id === viewedUserId) : allDeals;
   if (error && !deals) return <ErrorState message={error.message} />;
   if (!deals || !inbox || now === null) return <LoadingState />;
 
@@ -115,13 +134,10 @@ export function TodayDashboard() {
 
   return (
     <div className="space-y-4 md:space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <PageTitle>
-          {greetingFor(now)}
-          {firstName ? `, ${firstName}` : ""}
-        </PageTitle>
-        {canSeeTeam && <SalespersonPicker value={viewedUserId} onChange={setViewedUserId} emptyLabel="Everyone" />}
-      </div>
+      <PageTitle>
+        {greetingFor(now)}
+        {firstName ? `, ${firstName}` : ""}
+      </PageTitle>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {/* Each number opens its work. "Inbox overdue" is the Inbox's overdue items, apart from the overdue follow-ups below. */}
@@ -162,7 +178,7 @@ export function TodayDashboard() {
 
       <div className="grid gap-4 md:gap-5 lg:grid-cols-3">
         <div className="lg:col-span-2 lg:h-80">
-          <InboxPanel items={inbox} now={now} />
+          <InboxPanel items={inbox} now={now} deals={deals} />
         </div>
         <div className="lg:h-80">
           <FollowUpsPanel deals={deals} now={now} ownerName={nameOf} index={10} />

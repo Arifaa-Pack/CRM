@@ -105,7 +105,7 @@ export function DealRow({ href, title, detail, trailing, isUrgent = false, leadi
 }
 
 /** When an inbox item is due, in words: "2h overdue", "Due in 1h", or how long ago it arrived when it has no deadline. */
-function dueText(item: InboxItem, now: number): string {
+export function dueText(item: InboxItem, now: number): string {
   if (!item.due_at) return formatRelative(item.created_at, now);
   const relative = formatRelative(item.due_at, now);
   return item.overdue ? `${relative.replace(" ago", "")} overdue` : `Due ${relative}`;

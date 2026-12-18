@@ -1,14 +1,14 @@
 "use client";
 
-import { ArrowRight, CheckCheck } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { stageLabel } from "@/config/stages";
 import type { BuyerCard } from "@/lib/api/crm";
 import { formatRelative } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
 import { type Column, DataTable } from "@/components/DataTable";
+import { SideDrawer } from "@/components/SideDrawer";
 
 /** "650 ml container", or "650 ml container +1" when the deal has more lines. */
 export function productsLine(products: string[] | undefined): string {
@@ -29,23 +29,18 @@ const byName = (a: BuyerCard, b: BuyerCard) => Number(!a.identified) - Number(!b
 /**
  * #180 (16 Dec): the pipeline by buyer, as a clean table like the reference (usability review, 18 Dec): one line per
  * buyer, one fact per column. A website visitor nobody can reach yet shows as "Website visitor (not identified)";
- * once their phone or email is known, the deal moves under the buyer's own row. A click on a row opens the buyer's
- * only deal; a buyer with more deals opens the list of them under the row, newest first, and a deal opens from there
- * (handoff 16 Dec §2.1: one card per buyer holding the buyer's deals, each with its stage).
+ * once their phone or email is known, the deal moves under the buyer's own row. Like the Catalog (team review, 19 Dec),
+ * a click on a row opens the buyer in a side panel with their deals, newest first; a deal opens from there (handoff
+ * 16 Dec §2.1: one card per buyer holding the buyer's deals, each with its stage).
  */
 export function BuyerBoard({ cards, ownerName }: { cards: BuyerCard[]; ownerName: (id: string | null) => string }) {
   const now = useNow();
-  const router = useRouter();
   const [openBuyerId, setOpenBuyerId] = useState<string | null>(null);
+  const openCard = cards.find((card) => card.contact_id === openBuyerId);
   const columns: Column<BuyerCard>[] = [
     {
       label: "Buyer",
-      cell: (card) => (
-        <span className="flex min-w-0 items-center gap-2">
-          <span className="truncate">{nameOf(card)}</span>
-          {card.confirmed && <CheckCheck className="size-4 shrink-0" aria-label="Confirmed by the buyer" />}
-        </span>
-      ),
+      cell: nameOf,
       width: "19%",
     },
     { label: "Company", cell: (card) => card.company?.name ?? "—", width: "16%" },
@@ -66,17 +61,13 @@ export function BuyerBoard({ cards, ownerName }: { cards: BuyerCard[]; ownerName
   ];
 
   return (
+    <>
     <DataTable
       rows={[...cards].sort(byName)}
       columns={columns}
       rowKey={(card) => card.contact_id}
       activeKey={openBuyerId}
-      onRowClick={(card) => {
-        if (card.deals.length > 1) return setOpenBuyerId(openBuyerId === card.contact_id ? null : card.contact_id);
-        const deal = latestDeal(card);
-        if (deal) router.push(`/deals/${deal.id}`);
-      }}
-      expanded={(card) => <BuyerDeals card={card} ownerName={ownerName} now={now} />}
+      onRowClick={(card) => setOpenBuyerId(card.contact_id)}
       minWidth={1080}
       emptyText="No buyers match"
       // Phone / tablet: one compact line per buyer, like a contact list: name, company · phone, stage and time.
@@ -85,10 +76,7 @@ export function BuyerBoard({ cards, ownerName }: { cards: BuyerCard[]; ownerName
         return (
           <div className="flex items-center gap-3">
             <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-1.5 text-sm font-semibold">
-                <span className="truncate">{nameOf(card)}</span>
-                {card.confirmed && <CheckCheck className="size-3.5 shrink-0" aria-label="Confirmed by the buyer" />}
-              </p>
+              <p className="truncate text-sm font-semibold">{nameOf(card)}</p>
               <p className="truncate text-xs font-medium text-neutral-600">{[card.company?.name, card.phone].filter(Boolean).join(" · ") || "—"}</p>
             </div>
             <div className="max-w-[40%] shrink-0 text-right text-xs">
@@ -99,6 +87,15 @@ export function BuyerBoard({ cards, ownerName }: { cards: BuyerCard[]; ownerName
         );
       }}
     />
+    {openCard && (
+      <SideDrawer title={nameOf(openCard)} subtitle={[openCard.company?.name, openCard.phone, openCard.email].filter(Boolean).join(" · ") || undefined} onClose={() => setOpenBuyerId(null)}>
+        <div className="space-y-2">
+          <p className="px-1 text-xs font-bold tracking-wide uppercase">Deals · {openCard.deals.length}</p>
+          <BuyerDeals card={openCard} ownerName={ownerName} now={now} />
+        </div>
+      </SideDrawer>
+    )}
+    </>
   );
 }
 
@@ -106,7 +103,7 @@ export function BuyerBoard({ cards, ownerName }: { cards: BuyerCard[]; ownerName
 function BuyerDeals({ card, ownerName, now }: { card: BuyerCard; ownerName: (id: string | null) => string; now: number | null }) {
   const deals = [...card.deals].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   return (
-    <ul className="divide-y divide-dashed divide-neutral-200 rounded-2xl border border-neutral-200 p-1">
+    <ul className="panel divide-y divide-dashed divide-neutral-200 p-1">
       {deals.map((deal) => (
         <li key={deal.id}>
           <Link href={`/deals/${deal.id}`} className="press group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors hover:bg-black/5">
