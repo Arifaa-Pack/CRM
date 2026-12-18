@@ -11,6 +11,22 @@ import { TaskActions } from "@/components/TaskActions";
 
 export const inboxKey = (item: InboxItem) => `${item.kind}-${item.ref_id}`;
 
+export type Due = "" | "overdue" | "today" | "later" | "none";
+export const DUE_OPTIONS: { value: Due; label: string }[] = [
+  { value: "", label: "Any time" },
+  { value: "overdue", label: "Overdue" },
+  { value: "today", label: "Due today" },
+  { value: "later", label: "Later" },
+  { value: "none", label: "No deadline" },
+];
+
+/** Which Due filter an item falls under. */
+export function dueGroupOf(item: InboxItem, now: number): Due {
+  if (item.overdue) return "overdue";
+  if (!item.due_at) return "none";
+  return new Date(item.due_at).getTime() <= new Date(now).setHours(23, 59, 59, 999) ? "today" : "later";
+}
+
 /** Overdue first, then the soonest due; no deadline last. */
 export const byUrgency = (a: InboxItem, b: InboxItem) => Number(b.overdue) - Number(a.overdue) || (a.due_at ?? "~").localeCompare(b.due_at ?? "~");
 

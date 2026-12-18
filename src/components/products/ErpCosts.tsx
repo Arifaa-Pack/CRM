@@ -25,7 +25,7 @@ export function ErpCosts() {
   if (!costs) return <LoadingState />;
 
   const columns: Column<ErpCost>[] = [
-    { label: "Item", cell: (item) => item.description, sub: (item) => [item.sku, item.brand, item.packing].filter(Boolean).join(" · ") },
+    { label: "Item", cell: (item) => item.description },
     { label: "Cost per pack", cell: (item) => money(item.cost_per_pack), width: "13%" },
     { label: "Cost per piece", cell: (item) => money(item.cost_per_unit), width: "13%" },
     { label: "Stock", cell: (item) => `${formatCount(item.stock)} ${item.unit}`, sub: (item) => money(item.stock_value), width: "15%" },
@@ -68,7 +68,6 @@ export function ErpCosts() {
         mobileCard={(item) => (
           <>
             <p className="text-sm font-semibold">{item.description}</p>
-            <p className="text-xs text-neutral-500">{[item.sku, item.packing].filter(Boolean).join(" · ")}</p>
             <p className="mt-2 text-xs text-neutral-600">
               {money(item.cost_per_pack)} per pack · {money(item.cost_per_unit)} per piece
             </p>

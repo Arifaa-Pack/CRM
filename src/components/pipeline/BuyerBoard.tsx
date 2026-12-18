@@ -106,11 +106,11 @@ function BuyerDeals({ card, ownerName, now }: { card: BuyerCard; ownerName: (id:
   const router = useRouter();
   type BuyerDeal = BuyerCard["deals"][number];
   const columns: Column<BuyerDeal>[] = [
-    { label: "Deal", cell: (deal) => deal.number, width: "16%" },
-    { label: "Product", cell: (deal) => productsLine(deal.products), width: "34%" },
+    { label: "Deal", cell: (deal) => deal.number, width: "14%" },
+    { label: "Product", cell: (deal) => productsLine(deal.products), width: "32%" },
     { label: "Stage", cell: stageOf, width: "20%" },
     { label: "Owner", cell: (deal) => ownerName(deal.owner_user_id), width: "16%" },
-    { label: "Updated", cell: (deal) => (now === null ? "" : formatRelative(deal.updated_at, now)), width: "14%" },
+    { label: "Updated", cell: (deal) => (now === null ? "" : formatRelative(deal.updated_at, now)), width: "18%" },
   ];
   return (
     <DataTable

@@ -10,7 +10,7 @@ import { inboxKindLabel, inboxTabLabel, inboxTabOf, isClosableTask, markTasksDon
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { Dropdown } from "@/components/Dropdown";
 import { ConfirmButton } from "@/components/ConfirmButton";
-import { InboxDrawer, byUrgency, inboxColumns, inboxKey } from "@/components/InboxTable";
+import { DUE_OPTIONS, type Due, InboxDrawer, byUrgency, dueGroupOf, inboxColumns, inboxKey } from "@/components/InboxTable";
 import { OrderHistoryList } from "@/components/records/OrderHistoryScreen";
 import { PageHeader, ErrorState, LoadingState, SegmentedControl } from "@/components/ui";
 
@@ -19,27 +19,12 @@ const ALL = "all";
 const ORDER_HISTORY = "order_history";
 const FILTER_CLASS = "glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white";
 
-type Due = "" | "overdue" | "today" | "later" | "none";
-const DUE_OPTIONS: { value: Due; label: string }[] = [
-  { value: "", label: "Any time" },
-  { value: "overdue", label: "Overdue" },
-  { value: "today", label: "Due today" },
-  { value: "later", label: "Later" },
-  { value: "none", label: "No deadline" },
-];
-
 /** The Inbox filters, kept in the browser after a refresh (team review, 19 Dec). */
 interface InboxFilters {
   due: Due;
   deal: string;
 }
 const NO_FILTERS: InboxFilters = { due: "", deal: "" };
-
-function dueGroupOf(item: InboxItem, now: number): Due {
-  if (item.overdue) return "overdue";
-  if (!item.due_at) return "none";
-  return new Date(item.due_at).getTime() <= new Date(now).setHours(23, 59, 59, 999) ? "today" : "later";
-}
 
 const buyerOfDeal = (deal: Deal | undefined) => deal && (deal.buyer_identified ? deal.buyer_name || undefined : "Website visitor");
 

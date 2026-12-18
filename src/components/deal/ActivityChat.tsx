@@ -15,7 +15,6 @@ import { CAPS_LABEL, Section } from "@/components/ui";
 
 const DAY = 86_400_000;
 const LOCALE = "en-AE";
-const FLASH_MS = 1600;
 
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString(LOCALE, { hour: "numeric", minute: "2-digit" });
 const dayKey = (iso: string) => new Date(iso).toDateString();
@@ -33,18 +32,9 @@ function dayLabel(iso: string, now: number | null) {
 const isMessage = (event: TimelineEvent) => event.kind === "message" || event.channel !== null;
 const isFromBuyer = (event: TimelineEvent) => event.direction === "in" || event.actor_type === "buyer";
 
-/** Team review (18 Dec, item 68): show everything, only messages, only updates, or one channel. */
-const BASE_FILTERS = [
-  { id: "all", label: "All" },
-  { id: "messages", label: "Messages" },
-  { id: "updates", label: "Updates" },
-];
-function matchesFilter(event: TimelineEvent, filter: string) {
-  if (filter === "all") return true;
-  if (filter === "messages") return isMessage(event);
-  if (filter === "updates") return !isMessage(event);
-  return event.channel === filter;
-}
+/** Team review (18 Dec, item 68): show everything or one channel (Messages / Updates taken off, 19 Dec). */
+const BASE_FILTERS = [{ id: "all", label: "All" }];
+const matchesFilter = (event: TimelineEvent, filter: string) => filter === "all" || event.channel === filter;
 
 /**
  * The stage a note moved the deal to, read from its words ("Moved to negotiation", "stage: QUOTATION → NEGOTIATION"):
@@ -122,12 +112,7 @@ export function ActivityChat({ deal, className }: { deal: DealDetail; className?
     if (element) element.scrollTop = element.scrollHeight;
   }, [newestId, isMaximized]);
 
-  useEffect(() => {
-    if (flashId === null) return;
-    const timer = setTimeout(() => setFlashId(null), FLASH_MS);
-    return () => clearTimeout(timer);
-  }, [flashId]);
-
+  // Team review (19 Dec): the stage picked stays outlined (no timer) until another stage is picked.
   const jumpTo = (stage: DealStage) => {
     const id = starts.get(stage);
     const target = scroller.current?.querySelector<HTMLElement>(`[data-event="${id}"]`);
@@ -177,7 +162,8 @@ export function ActivityChat({ deal, className }: { deal: DealDetail; className?
     </div>
   );
 
-  const filterBar = allHistory.length > 0 && (
+  // Only "All" left (one channel): no chips at all.
+  const filterBar = allHistory.length > 0 && filters.length > 1 && (
     <div className="mb-3 flex shrink-0 flex-wrap gap-1.5" aria-label="Show">
       {filters.map((item) => (
         <button key={item.id} type="button" aria-pressed={filter === item.id} onClick={() => setFilter(item.id)} className={`press rounded-full px-3 py-1 text-xs font-semibold transition-colors ${filter === item.id ? "bg-black text-white" : "bg-black/5 text-black hover:bg-black/10"}`}>

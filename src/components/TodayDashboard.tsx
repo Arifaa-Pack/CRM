@@ -5,14 +5,15 @@ import { type ReactNode, useState } from "react";
 import { STAGES, isClosedStage } from "@/config/stages";
 import { useSalespersonBoard } from "@/lib/api/admin";
 import { type Deal, type InboxItem, useDeals, useInbox } from "@/lib/api/crm";
-import { inboxTabLabel, inboxTabOf } from "@/lib/api/tasks";
+import { inboxKindLabel, inboxTabLabel, inboxTabOf } from "@/lib/api/tasks";
 import { localIsoDate, personName } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
 import { type ChartPoint, ColumnChart, DonutChart, LineChart } from "@/components/charts/OverviewCharts";
 import { FollowUpsPanel, groupFollowUps } from "@/components/FollowUpsPanel";
-import { byUrgency, inboxColumns, inboxKey } from "@/components/InboxTable";
+import { DUE_OPTIONS, type Due, byUrgency, dueGroupOf, inboxColumns, inboxKey } from "@/components/InboxTable";
+import { Dropdown } from "@/components/Dropdown";
 import { DataTable } from "@/components/DataTable";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,6 +21,7 @@ import { PageTitle } from "@/components/PageTitle";
 import { CAPS_LABEL, ErrorState, LoadingState, StatCard, enterDelay } from "@/components/ui";
 
 const LIST_LIMIT = 6;
+const FILTER_CLASS = "glass h-9 rounded-full px-4 text-xs font-semibold tracking-wide shadow-sm outline-none hover-white";
 const DAY = 24 * 60 * 60 * 1000;
 /** The sales numbers are for the last 30 days, said on the card (the dashboard API takes the dates). */
 const PERIOD_DAYS = 30;
@@ -71,7 +73,11 @@ function activityByDay(deals: Deal[], now: number): ChartPoint[] {
  */
 function InboxPanel({ items: unsorted, now, deals }: { items: InboxItem[]; now: number; deals: Deal[] }) {
   const router = useRouter();
-  const items = [...unsorted].sort(byUrgency);
+  // Team review (19 Dec): filter by type and by when it is due, like the Inbox.
+  const [type, setType] = useState("");
+  const [due, setDue] = useState<Due>("");
+  const types = [...new Set(unsorted.map((item) => item.kind))];
+  const items = unsorted.filter((item) => (!type || item.kind === type) && (!due || dueGroupOf(item, now) === due)).sort(byUrgency);
   const buyerOf = (item: InboxItem) => {
     const deal = deals.find((each) => each.id === item.deal_id);
     return deal && (deal.buyer_identified ? deal.buyer_name || undefined : "Website visitor");
@@ -80,9 +86,13 @@ function InboxPanel({ items: unsorted, now, deals }: { items: InboxItem[]; now: 
     <section className="animate-enter flex h-full flex-col gap-2" style={enterDelay(9)}>
       <header className="flex items-center justify-between px-1">
         <h2 className={CAPS_LABEL}>Waiting for you · {items.length}</h2>
-        <Link href="/inbox" className="press rounded-full px-3 py-1 text-xs font-medium text-neutral-600 hover-white hover:text-black">
-          View all
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Dropdown label="Type" value={type} options={[{ value: "", label: "All types" }, ...types.map((kind) => ({ value: kind, label: inboxKindLabel(kind) }))]} onChange={setType} className={`${FILTER_CLASS} ${type ? "text-black" : "text-neutral-600"}`} />
+          <Dropdown label="Due" value={due} options={DUE_OPTIONS} onChange={(next) => setDue(next as Due)} className={`${FILTER_CLASS} ${due ? "text-black" : "text-neutral-600"}`} />
+          <Link href="/inbox" className="press rounded-full px-3 py-1 text-xs font-medium text-neutral-600 hover-white hover:text-black">
+            View all
+          </Link>
+        </div>
       </header>
       <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">
         <DataTable
@@ -92,7 +102,7 @@ function InboxPanel({ items: unsorted, now, deals }: { items: InboxItem[]; now: 
           onRowClick={(item) => router.push(`/deals/${item.deal_id}`)}
           minWidth={620}
           pageSize={Infinity}
-          emptyText="Nothing waiting"
+          emptyText={type || due ? "Nothing matches" : "Nothing waiting"}
           mobileCard={(item) => (
             <>
               <p className="truncate text-sm font-semibold">{item.title}</p>

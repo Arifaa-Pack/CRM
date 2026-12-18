@@ -72,7 +72,7 @@ export function ErpItems() {
         ...crmColumns,
       ]
     : [
-        { label: "Item", cell: (item) => item.description, sub: (item) => [item.sku, item.part_no, item.brand].filter(Boolean).join(" · ") },
+        { label: "Item", cell: (item) => item.description },
         { label: "Packing", cell: (item) => item.packing ?? "—", width: "14%" },
         { label: "Category", cell: (item) => item.category ?? "—", width: "14%", wrap: true },
         { label: "Stock", cell: stockText, width: "14%" },
@@ -97,7 +97,6 @@ export function ErpItems() {
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold">{item.description}</p>
-                <p className="text-xs text-neutral-500">{[item.sku, item.brand, item.packing].filter(Boolean).join(" · ")}</p>
                 <p className="mt-2 text-xs text-neutral-600">
                   {stockText(item)} · {websiteText(item)}
                 </p>
