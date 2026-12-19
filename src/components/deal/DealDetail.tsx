@@ -93,7 +93,7 @@ export function DealDetail({ id }: { id: string }) {
         {/* 3.1 (19 Dec): the backend says why a deal is closed to this person (403 not_assigned / other_salesperson) */}
         <p className="text-sm text-neutral-500">
           {error.status === 403 && (error.reason === "not_assigned" || error.reason === "other_salesperson")
-            ? error.message
+            ? `${error.message.charAt(0).toUpperCase()}${error.message.slice(1)}.`.replace(/\.\.$/, ".")
             : error.status === 404
               ? "This deal doesn't exist (it may have been deleted)."
               : "This deal isn't assigned to you."}
