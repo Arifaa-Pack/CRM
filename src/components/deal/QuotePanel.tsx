@@ -178,7 +178,7 @@ function VersionView({ quote, isCurrent, onClose }: { quote: QuoteVersion; isCur
     <div className="animate-enter rounded-3xl border border-neutral-200 p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-semibold">
-          Version {quote.version_no} <span className="font-normal text-neutral-500">· {isCurrent ? "Current" : humanize(quote.status)}</span>
+          Version {quote.version_no} <span className="font-bold text-black">· {isCurrent ? "Current" : humanize(quote.status)}</span>
         </p>
         <div className="flex items-center gap-2">
           {quote.pdf_s3_key && (

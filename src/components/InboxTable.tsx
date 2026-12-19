@@ -37,8 +37,9 @@ export const byDueLatestFirst = (a: InboxItem, b: InboxItem) => (b.due_at ?? "")
  */
 export function inboxColumns(now: number, buyerOf: (item: InboxItem) => string | undefined): Column<InboxItem>[] {
   return [
-    { label: "What", cell: (item) => capitalize(item.title), sub: (item) => item.title_en && <TranslatedLine text={item.title_en} />, width: "40%" },
-    { label: "Buyer", cell: (item) => [buyerOf(item), item.deal_number].filter(Boolean).join(" · "), width: "26%" },
+    // Team review (19 Dec): whatever case the backend sends, every word starts with a capital ("Fresh Box Meals").
+    { label: "What", cell: (item) => <span className="capitalize">{capitalize(item.title)}</span>, sub: (item) => item.title_en && <TranslatedLine text={item.title_en} />, width: "40%" },
+    { label: "Buyer", cell: (item) => <span className="capitalize">{[buyerOf(item), item.deal_number].filter(Boolean).join(" · ")}</span>, width: "26%" },
     { label: "Type", cell: (item) => inboxKindLabel(item.kind), width: "16%" },
     { label: "Due", cell: (item) => <span className={item.overdue ? "font-semibold" : ""}>{dueText(item, now)}</span>, width: "18%" },
   ];
@@ -52,7 +53,7 @@ export function InboxDrawer({ item, now, buyerName, onClose }: { item: InboxItem
     ["Due", dueText(item, now)],
   ];
   return (
-    <SideDrawer title={capitalize(item.title)} subtitle={item.title_en ? <TranslatedLine text={item.title_en} /> : undefined} onClose={onClose}>
+    <SideDrawer title={<span className="capitalize">{capitalize(item.title)}</span>} subtitle={item.title_en ? <TranslatedLine text={item.title_en} /> : undefined} onClose={onClose}>
       <dl className="panel grid grid-cols-[7rem_1fr] gap-x-4 gap-y-3 p-5 text-sm">
         {facts.map(([label, value]) => (
           <div key={label} className="contents">

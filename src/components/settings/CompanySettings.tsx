@@ -17,7 +17,7 @@ const LABELS: Record<keyof Draft, string> = {
   address: "Address",
   trn: "TRN (15 digits)",
   phone: "Phone",
-  team_mobile: "Sales team mobile (printed on quotes)",
+  team_mobile: "Sales team mobile",
   email: "Email",
   account_name: "Account name",
   bank_name: "Bank",
@@ -107,7 +107,6 @@ function CompanyForm({ saved, printed, hasLogo, canEdit }: { saved: Draft; print
   const [isConfirmingBank, setIsConfirmingBank] = useState(false);
   const changes = changesOf(draft, saved);
   const hasChanges = Object.keys(changes).length > 0;
-  const printedDraft = draftOf(printed);
 
   const save = async () => {
     setIsConfirmingBank(false);
@@ -122,7 +121,8 @@ function CompanyForm({ saved, printed, hasLogo, canEdit }: { saved: Draft; print
       // The old message no longer fits once the field is being corrected.
       if (problem) setFieldErrors((current) => Object.fromEntries(Object.entries(current).filter(([field]) => field !== key && field !== `bank.${key}`)));
     };
-    const props = { label: LABELS[key], value: draft[key], placeholder: printedDraft[key], disabled: !canEdit, onChange };
+    // Team review (19 Dec): no grey example text in the boxes; the card on the right shows what is printed now.
+    const props = { label: LABELS[key], value: draft[key], disabled: !canEdit, onChange };
     return (
       <div key={key} className={isWide ? "sm:col-span-2" : undefined}>
         {key === "address" ? <TextArea {...props} rows={2} maxLength={500} /> : <TextInput {...props} maxLength={200} />}

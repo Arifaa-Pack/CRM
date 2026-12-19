@@ -139,8 +139,8 @@ export function PipelineToolbar({ view, areFiltersOpen, onToggleFilters, filters
             />
           )}
           {picker("buyerId", "Buyer", "All buyers", buyers)}
-          {has("from") && <DatePicker label="From" placeholder="From date" value={filters.from} max={filters.to || undefined} onChange={(from) => update({ from })} className={`${PICKER} sm:w-44`} />}
-          {has("to") && <DatePicker label="To" placeholder="To date" value={filters.to} min={filters.from || undefined} onChange={(to) => update({ to })} className={`${PICKER} sm:w-44`} />}
+          {has("from") && <DatePicker label="From" placeholder="From Date" value={filters.from} max={filters.to || undefined} onChange={(from) => update({ from })} className={`${PICKER} sm:w-44`} />}
+          {has("to") && <DatePicker label="To" placeholder="To Date" value={filters.to} min={filters.from || undefined} onChange={(to) => update({ to })} className={`${PICKER} sm:w-44`} />}
         </div>
       )}
     </div>

@@ -27,14 +27,14 @@ const placeholdersIn = (text: string) => new Set([...text.matchAll(/\{(\w+)\}/g)
 const textOf = (value: Record<string, unknown> | null) => String(value?.text ?? value?.en ?? Object.values(value ?? {}).find((item) => typeof item === "string") ?? "");
 
 function LanguageChips({ text }: { text: TextOut }) {
-  if (text.group === "staff") return <p className="text-xs text-neutral-400">English only</p>;
+  if (text.group === "staff") return <p className="text-xs font-medium text-neutral-600">English only</p>;
   return (
     <div className="flex flex-wrap gap-1.5">
       {text.languages.map((language) => (
         <span
           key={language.language}
           title={language.text ?? undefined}
-          className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${NEEDS_ATTENTION.includes(language.status) ? "bg-black text-white" : "bg-black/5 text-neutral-600"}`}
+          className={`rounded-full px-3 py-1 text-xs font-semibold ${NEEDS_ATTENTION.includes(language.status) ? "bg-black text-white" : "bg-black/5 text-neutral-700"}`}
         >
           {LANGUAGE_NAMES[language.language] ?? language.language.toUpperCase()} · {STATUS_WORDS[language.status] ?? humanize(language.status)}
         </span>
@@ -153,7 +153,6 @@ export function MessageTexts({ canEdit }: { canEdit: boolean }) {
           </Button>
         )}
       </div>
-      <p className="px-1 text-xs text-neutral-500">{TEXT_GROUPS.find((item) => item.id === group)?.hint}. Write in English; the AI translates.</p>
 
       {openText && <TextEditor key={`${openText.key}-${openText.en_version}`} text={openText} canEdit={canEdit} onClose={() => setOpenKey(null)} />}
 
@@ -161,15 +160,16 @@ export function MessageTexts({ canEdit }: { canEdit: boolean }) {
         {visible.length === 0 && <li className="py-6 text-sm text-neutral-400">No texts in this group</li>}
         {visible.map((text) => (
           <li key={text.key}>
-            <button onClick={() => setOpenKey(text.key)} className={`group w-full space-y-2 py-4 text-left ${openKey === text.key ? "opacity-50" : ""}`}>
+            {/* Team review (19 Dec): clearer text: the name in bold black, the English text dark and roomy, the note readable. */}
+            <button onClick={() => setOpenKey(text.key)} className={`group w-full space-y-2.5 py-5 text-left ${openKey === text.key ? "opacity-50" : ""}`}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="text-sm font-medium transition-transform duration-500 ease-(--ease-smooth) group-hover:translate-x-1">
+                <p className="text-base font-semibold text-black transition-transform duration-500 ease-(--ease-smooth) group-hover:translate-x-1">
                   {humanize(text.key.split(".").at(-1) ?? text.key)}
-                  {text.en !== text.builtin_en && <span className="ml-2 rounded-full bg-black/5 px-2 py-0.5 text-[11px] font-medium text-neutral-600">Edited</span>}
+                  {text.en !== text.builtin_en && <span className="ml-2 rounded-full bg-black px-2.5 py-0.5 text-[11px] font-semibold text-white">Edited</span>}
                 </p>
-                <p className="text-xs text-neutral-400">{text.note}</p>
+                <p className="text-xs font-medium text-neutral-500">{text.note}</p>
               </div>
-              <p className="text-sm text-neutral-600">{text.en}</p>
+              <p className="text-sm leading-relaxed text-neutral-800">{text.en}</p>
               <LanguageChips text={text} />
             </button>
           </li>

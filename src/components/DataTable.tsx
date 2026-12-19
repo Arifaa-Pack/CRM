@@ -4,6 +4,7 @@ import { Fragment, type ReactNode } from "react";
 import { Search, SearchX } from "lucide-react";
 import { CAPS_LABEL } from "@/components/ui";
 import { PAGE_SIZE, Pagination, usePaging } from "@/components/Pagination";
+import { titleCase } from "@/lib/format";
 
 export interface Column<Row> {
   label: string;
@@ -97,7 +98,10 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
                 className={onRowClick ? "cursor-pointer" : undefined}
               >
                 {columns.map((column) => {
-                  const value = column.cell(row);
+                  // Text from the backend: every word starts with a capital, whatever was typed (team review, 19 Dec).
+                  const raw = column.cell(row);
+                  const value = typeof raw === "string" ? titleCase(raw) : raw;
+                  const sub = column.sub?.(row);
                   return (
                   <td
                     key={column.label}
@@ -107,7 +111,7 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
                     <div className={`text-sm font-medium ${column.wrap ? "wrap-break-word" : "truncate"}`} title={!column.wrap && typeof value === "string" ? value : undefined}>
                       {value}
                     </div>
-                    {column.sub && <div className="mt-0.5 truncate text-xs text-neutral-500">{column.sub(row) ?? " "}</div>}
+                    {column.sub && <div className="mt-0.5 truncate text-xs text-neutral-500">{(typeof sub === "string" ? titleCase(sub) : sub) ?? " "}</div>}
                   </td>
                   );
                 })}

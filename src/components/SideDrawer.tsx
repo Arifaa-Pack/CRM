@@ -7,6 +7,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useDismiss } from "@/hooks/useDismiss";
 import { POPOVER_SPRING } from "@/config/motion";
+import { titleCase } from "@/lib/format";
 
 /**
  * The Catalog's side panel for any list (team review, 19 Dec): a row opens it on the right, with a title, a grey
@@ -39,7 +40,7 @@ export function SideDrawer({ title, subtitle, onClose, children }: { title: Reac
           {/* Team review (19 Dec): the title stays at the top while the panel scrolls, with little room above the form. */}
           <header className="sticky top-0 z-10 -mx-5 flex items-start justify-between gap-3 bg-neutral-50 px-5 pt-5 pb-2 md:-mx-7 md:px-7 md:pt-6">
             <div className="min-w-0">
-              <h2 className="text-2xl font-light tracking-tight">{title}</h2>
+              <h2 className="text-2xl font-light tracking-tight">{typeof title === "string" ? titleCase(title) : title}</h2>
               {subtitle && <p className="mt-1 text-sm text-neutral-500">{subtitle}</p>}
             </div>
             <button type="button" onClick={onClose} aria-label="Close" className="press grid size-9 shrink-0 place-items-center rounded-full hover-white">

@@ -145,7 +145,7 @@ export function DeletedItems() {
         <SegmentedControl options={FILTERS} value={kind} onChange={setKind} label="Type" />
       </div>
       <div className="flex flex-wrap items-end gap-2">
-        <SearchBox value={search} onChange={setSearch} placeholder="Search deleted items" />
+        <SearchBox value={search} onChange={setSearch} placeholder="Search" />
         <DateInput label="From" className="min-w-36 flex-1 sm:w-44 sm:flex-none" value={from} max={to || undefined} onChange={setFrom} />
         <DateInput label="To" className="min-w-36 flex-1 sm:w-44 sm:flex-none" value={to} min={from || undefined} onChange={setTo} />
         {(from || to) && (

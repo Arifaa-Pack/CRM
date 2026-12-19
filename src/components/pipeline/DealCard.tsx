@@ -8,7 +8,7 @@ import { isClosedStage, stageLabel } from "@/config/stages";
 import type { DealRequests } from "@/lib/api/change-requests";
 import type { DealStage } from "@/lib/api/client";
 import type { Deal } from "@/lib/api/crm";
-import { formatRelative } from "@/lib/format";
+import { formatRelative, titleCase } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
 import { ConfirmedTick, DealFlag, enterDelay } from "@/components/ui";
 import { productsLine } from "@/components/pipeline/BuyerBoard";
@@ -60,10 +60,10 @@ export function DealCard({ deal, ownerName, requests, index, isDragging, quickMo
         {/* #180: the buyer first, and what the deal is for */}
         {/* Team review (19 Dec): clearer text: the buyer in black, the details in one darker grey, the same size. */}
         <p className="mt-2 flex min-w-0 items-center gap-1 text-sm font-semibold">
-          <span className="truncate">{deal.buyer_identified ? deal.buyer_name || "Buyer" : "Website visitor"}</span>
+          <span className="truncate">{deal.buyer_identified ? titleCase(deal.buyer_name || "Buyer") : "Website visitor"}</span>
           <ConfirmedTick confirmed={deal.buyer_confirmed} />
         </p>
-        <p className="mt-1 truncate text-xs text-neutral-700">{productsLine(deal.products)}</p>
+        <p className="mt-1 truncate text-xs text-neutral-700">{titleCase(productsLine(deal.products))}</p>
         <p className={`mt-0.5 truncate text-xs ${isOverdue ? "font-semibold text-black" : "text-neutral-700"}`}>
           {deal.next_action_at && now !== null
             ? isOverdue
@@ -84,7 +84,7 @@ export function DealCard({ deal, ownerName, requests, index, isDragging, quickMo
           )}
         </div>
         <div className="mt-3 flex min-h-6 items-center border-t border-dashed border-neutral-200 pt-3">
-          <span className="truncate text-xs font-medium text-neutral-700">{ownerName}</span>
+          <span className="truncate text-xs font-bold text-black">{ownerName}</span>
         </div>
       </Link>
 

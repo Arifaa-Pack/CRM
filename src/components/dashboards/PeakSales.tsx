@@ -46,7 +46,7 @@ export function PeakSales({ grain, counts, deals }: { grain: Grain; counts: Reco
 
   const picker =
     grain === "day" ? (
-      <DatePicker label="Pick a day" placeholder="Pick a day" value={picked} onChange={setPicked} className={`${PICKER} w-40`} />
+      <DatePicker label="Pick a day" placeholder="Pick A Day" value={picked} onChange={setPicked} className={`${PICKER} w-40`} />
     ) : (
       <Dropdown
         label={grain === "hour" ? "Pick an hour" : "Pick a month"}

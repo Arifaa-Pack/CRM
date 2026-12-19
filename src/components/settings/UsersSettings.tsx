@@ -305,7 +305,7 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <SearchBox value={search} onChange={setSearch} placeholder="Search people" />
+        <SearchBox value={search} onChange={setSearch} placeholder="Search" />
         <CsvButton
           fileName="users"
           rows={shownStaff}

@@ -158,3 +158,11 @@ export function tidyCategory(category: string): string {
 
 /** The first letter in capitals ("pricing needed" → "Pricing needed"), whatever the backend sends (team review, 19 Dec). */
 export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/**
+ * Team review (19 Dec): the backend sends what was typed ("fresh box meals"), so text from it is shown with every word
+ * starting with a capital ("Fresh Box Meals"). Emails, links and words that start with a number ("450ml", "+91…") stay
+ * as they are.
+ */
+export const titleCase = (text: string) =>
+  text.replace(/\S+/g, (word) => (/[@/]|^[\d+]/.test(word) ? word : word.replace(/^([^\p{L}]*)(\p{L})/u, (_, before: string, letter: string) => before + letter.toUpperCase())));
