@@ -33,6 +33,8 @@ interface DataTableProps<Row> {
   pageSize?: number;
   /** Extra content opened under the active row (e.g. a buyer's deals), across the full width. */
   expanded?: (row: Row) => ReactNode;
+  /** A title and filters drawn inside the card, above the headings; the card then fills its height and only the rows scroll. */
+  header?: ReactNode;
 }
 
 /**
@@ -53,20 +55,21 @@ export const TABLE_HEAD_ROW = `text-left ${CAPS_LABEL}`;
 export const TABLE_TH = "px-4 py-3";
 export const TABLE_TD = "px-4 py-3.5 align-middle";
 export const TABLE_BODY = "divide-y divide-dashed divide-neutral-200";
+const STICKY_HEADINGS = "[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-white";
 
 /** The list layout every records screen shares: fixed columns, a main line and a grey line per cell. */
-export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, minWidth = 720, emptyText = "Nothing here", mobileCard, cardHasButtons = false, pageSize = PAGE_SIZE, expanded }: DataTableProps<Row>) {
+export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, minWidth = 720, emptyText = "Nothing here", mobileCard, cardHasButtons = false, pageSize = PAGE_SIZE, expanded, header }: DataTableProps<Row>) {
   const paging = usePaging(rows, pageSize);
-  if (rows.length === 0) {
-    return (
-      <div className="animate-enter panel flex flex-col items-center py-16 text-center">
-        <SearchX className="size-6 text-neutral-400" />
-        <p className="mt-3 font-medium">{emptyText}</p>
-      </div>
-    );
-  }
+  const empty = (
+    <div className={`flex flex-col items-center text-center ${header ? "flex-1 justify-center py-10" : "animate-enter panel py-16"}`}>
+      <SearchX className="size-6 text-neutral-400" />
+      <p className="mt-3 font-medium">{emptyText}</p>
+    </div>
+  );
+  if (rows.length === 0 && !header) return empty;
+  const tableClass = header ? `scroll-thin min-h-0 flex-1 overflow-auto ${STICKY_HEADINGS}` : `animate-enter lift ${TABLE_CARD} ${TABLE_LIMITS}`;
   const table = (
-    <div className={`animate-enter lift ${TABLE_CARD} ${TABLE_LIMITS} ${mobileCard ? "hidden lg:block" : ""}`}>
+    <div className={`${tableClass} ${mobileCard ? "hidden lg:block" : ""}`}>
       <table className="table-hover w-full table-fixed text-sm" style={{ minWidth }}>
         <colgroup>
           {columns.map((column) => (
@@ -124,11 +127,9 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
     </div>
   );
   const pages = <Pagination {...paging} />;
-  if (!mobileCard) return <>{table}{pages}</>;
-  return (
-    <>
-      {/* Phone / tablet: one white card with a compact row per record (like a contact list), not a card per row. */}
-      <ul className={`animate-enter panel p-1.5 lg:hidden ${TABLE_BODY}`}>
+  const mobileList = mobileCard && (
+      // Phone / tablet: one white card with a compact row per record (like a contact list), not a card per row.
+      <ul className={`lg:hidden ${header ? "p-0" : "animate-enter panel p-1.5"} ${TABLE_BODY}`}>
         {paging.pageItems.map((row) => (
           <li key={rowKey(row)}>
             {/* A row that opens something is a button; one with its own buttons inside (e.g. Stock's Edit) is a plain box. */}
@@ -143,6 +144,26 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
           </li>
         ))}
       </ul>
+  );
+  if (header) {
+    // Team review (19 Dec): the title and filters sit inside the card, which keeps its height; the rows scroll under fixed headings.
+    return (
+      <section className="animate-enter lift panel flex h-full flex-col p-2 [background:#fff]">
+        <div className="px-3 pt-3 pb-2">{header}</div>
+        {rows.length === 0 ? empty : (
+          <>
+            {mobileList}
+            {table}
+          </>
+        )}
+        {pages}
+      </section>
+    );
+  }
+  if (!mobileList) return <>{table}{pages}</>;
+  return (
+    <>
+      {mobileList}
       {table}
       {pages}
     </>

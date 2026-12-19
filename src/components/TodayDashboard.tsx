@@ -88,36 +88,34 @@ function InboxPanel({ items: unsorted, now, deals }: { items: InboxItem[]; now: 
     .filter((item) => !needle || `${item.title} ${item.title_en ?? ""} ${item.deal_number} ${buyerOf(item) ?? ""} ${inboxKindLabel(item.kind)}`.toLowerCase().includes(needle))
     .sort(byUrgency);
   return (
-    <section className="animate-enter flex h-full flex-col gap-2" style={enterDelay(9)}>
-      <header className="flex items-center justify-between px-1">
-        <h2 className={CAPS_LABEL}>Waiting for you · {items.length}</h2>
-        <div className="flex flex-wrap items-center gap-2">
-          <SearchBox value={search} onChange={setSearch} placeholder="Search" />
-          <Dropdown label="Type" value={type} options={[{ value: "", label: "All types" }, ...types.map((kind) => ({ value: kind, label: inboxKindLabel(kind) }))]} onChange={setType} className={`${FILTER_CLASS} ${type ? "text-black" : "text-neutral-600"}`} />
-          <Dropdown label="Due" value={due} options={DUE_OPTIONS} onChange={(next) => setDue(next as Due)} className={`${FILTER_CLASS} ${due ? "text-black" : "text-neutral-600"}`} />
-          <Link href="/inbox" className="press rounded-full px-3 py-1 text-xs font-medium text-neutral-600 hover-white hover:text-black">
-            View all
-          </Link>
-        </div>
-      </header>
-      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">
-        <DataTable
-          rows={items.slice(0, LIST_LIMIT)}
-          columns={inboxColumns(now, buyerOf)}
-          rowKey={inboxKey}
-          onRowClick={(item) => router.push(`/deals/${item.deal_id}`)}
-          minWidth={620}
-          pageSize={Infinity}
-          emptyText={type || due || needle ? "Nothing matches" : "Nothing waiting"}
-          mobileCard={(item) => (
-            <>
-              <p className="truncate text-sm font-semibold">{item.title}</p>
-              <p className="mt-0.5 truncate text-xs text-neutral-600">{[buyerOf(item), item.deal_number].filter(Boolean).join(" · ")}</p>
-            </>
-          )}
-        />
-      </div>
-    </section>
+    <DataTable
+      rows={items.slice(0, LIST_LIMIT)}
+      columns={inboxColumns(now, buyerOf)}
+      rowKey={inboxKey}
+      onRowClick={(item) => router.push(`/deals/${item.deal_id}`)}
+      minWidth={620}
+      pageSize={Infinity}
+      emptyText={type || due || needle ? "Nothing matches" : "Nothing waiting"}
+      header={
+        <header className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className={CAPS_LABEL}>Waiting for you · {items.length}</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <SearchBox value={search} onChange={setSearch} placeholder="Search" />
+            <Dropdown label="Type" value={type} options={[{ value: "", label: "All types" }, ...types.map((kind) => ({ value: kind, label: inboxKindLabel(kind) }))]} onChange={setType} className={`${FILTER_CLASS} ${type ? "text-black" : "text-neutral-600"}`} />
+            <Dropdown label="Due" value={due} options={DUE_OPTIONS} onChange={(next) => setDue(next as Due)} className={`${FILTER_CLASS} ${due ? "text-black" : "text-neutral-600"}`} />
+            <Link href="/inbox" className="press rounded-full px-3 py-1 text-xs font-medium text-neutral-600 hover-white hover:text-black">
+              View all
+            </Link>
+          </div>
+        </header>
+      }
+      mobileCard={(item) => (
+        <>
+          <p className="truncate text-sm font-semibold">{item.title}</p>
+          <p className="mt-0.5 truncate text-xs text-neutral-600">{[buyerOf(item), item.deal_number].filter(Boolean).join(" · ")}</p>
+        </>
+      )}
+    />
   );
 }
 
@@ -193,10 +191,10 @@ export function TodayDashboard() {
       </div>
 
       <div className="grid gap-4 md:gap-5 lg:grid-cols-3">
-        <div className="lg:col-span-2 lg:h-80">
+        <div className="lg:col-span-2 lg:h-96">
           <InboxPanel items={inbox} now={now} deals={deals} />
         </div>
-        <div className="lg:h-80">
+        <div className="lg:h-96">
           <FollowUpsPanel deals={deals} now={now} ownerName={nameOf} index={10} />
         </div>
       </div>
