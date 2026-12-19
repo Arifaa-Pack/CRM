@@ -44,8 +44,8 @@ function NavLinks({ activePath, onNavigate }: { activePath: string | null; onNav
             // No grow on hover: inside the scrolling sidebar it was clipped and jumped; only the colours fade.
             className={`flex shrink-0 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors duration-200 md:py-2 ${isActive ? "bg-black text-white shadow-md" : "text-neutral-500 hover:bg-neutral-200 hover:text-black"}`}
           >
-            <item.icon className="size-4" strokeWidth={1.75} />
-            {item.label}
+            <item.icon className="size-4 shrink-0" strokeWidth={1.75} />
+            <span className="whitespace-nowrap">{item.label}</span>
           </Link>
         );
       })}
@@ -104,7 +104,7 @@ export function Sidebar() {
   const scroller = useRef<HTMLDivElement>(null);
   useSmoothScroll(scroller);
   return (
-    <aside className="panel relative z-50 flex items-center justify-between gap-3 px-3 py-2.5 md:sticky md:top-4 md:h-[calc(100vh-2rem)] md:w-56 md:shrink-0 md:flex-col md:items-stretch md:justify-start md:p-4 md:pt-6">
+    <aside className="panel relative z-50 flex items-center justify-between gap-3 px-3 py-2.5 md:sticky md:top-4 md:h-[calc(100vh-2rem)] md:w-60 md:shrink-0 md:flex-col md:items-stretch md:justify-start md:p-4 md:pt-6">
       <PhoneMenu />
       <Link href="/" className="group hidden shrink-0 items-end gap-3 border-b border-neutral-200 px-3 pb-5 md:flex">
         <BrandMark size={40} className="transition-transform duration-500 group-hover:-rotate-6" />
