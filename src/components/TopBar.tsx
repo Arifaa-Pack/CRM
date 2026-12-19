@@ -4,7 +4,7 @@ import { Bell, Search, ShieldAlert } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { hasMfaSession } from "@/lib/api/client";
 import { useInbox } from "@/lib/api/crm";
 import { byAttention, inboxKindLabel, isPricingNeeded } from "@/lib/api/tasks";
@@ -15,7 +15,7 @@ import { useDismiss } from "@/hooks/useDismiss";
 import { useNow } from "@/hooks/useNow";
 import { openCommandPalette } from "@/components/CommandPalette";
 import { NotificationList } from "@/components/NotificationList";
-import { PAGE_TITLE_SLOT } from "@/components/PageTitle";
+import { PAGE_TITLE_SLOT, markTitleSlotReady } from "@/components/PageTitle";
 import { PricingNeededTag, TranslatedLine } from "@/components/lists";
 import { Avatar, SegmentedControl } from "@/components/ui";
 import { POPOVER_SPRING } from "@/config/motion";
@@ -139,6 +139,8 @@ const PAGES_WITHOUT_SEARCH = ["/pipeline"];
 
 export function TopBar() {
   const hasSearch = !PAGES_WITHOUT_SEARCH.includes(usePathname());
+  // The page's title is drawn into this bar only once it has hydrated (PageTitle).
+  useEffect(markTitleSlotReady, []);
   return (
     <header className="flex items-center justify-between gap-2 px-1 pt-1 pb-4 md:px-4 md:pb-5">
       {/* The page's title is drawn here (PageTitle). */}

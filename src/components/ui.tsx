@@ -54,9 +54,9 @@ interface StatCardProps {
 export const CAPS_LABEL = "text-xs font-bold tracking-wide text-black uppercase";
 
 export function StatCard({ label, value, index = 0, icon: Icon, href }: StatCardProps) {
-  const Box = href ? Link : "div";
-  return (
-    <Box href={href ?? ""} className="group animate-enter lift panel flex items-center gap-3 p-4" style={enterDelay(index)}>
+  const box = { className: "group animate-enter lift panel flex items-center gap-3 p-4", style: enterDelay(index) };
+  const content = (
+    <>
       {Icon && (
         <span className="hidden size-10 shrink-0 place-items-center rounded-full border border-neutral-200 transition-all sm:grid duration-500 group-hover:rotate-[-8deg] group-hover:border-black group-hover:bg-black group-hover:text-white">
           <Icon className="size-4" />
@@ -67,8 +67,10 @@ export function StatCard({ label, value, index = 0, icon: Icon, href }: StatCard
         <p className={`line-clamp-2 sm:truncate ${CAPS_LABEL}`}>{label}</p>
         <div className="mt-0.5 truncate text-xl font-semibold tracking-tight tabular-nums sm:text-2xl">{value}</div>
       </div>
-    </Box>
+    </>
   );
+  // A card without a target is a plain box (an empty href on a div was a console error on every board, 19 Dec).
+  return href ? <Link href={href} {...box}>{content}</Link> : <div {...box}>{content}</div>;
 }
 
 /** Pill-shaped switch between a few options, like Day / Week / Month. */

@@ -5,7 +5,7 @@
  * refresh cookie gets one. Then /auth/me says who this is. With no session, the person goes to /login.
  */
 import { useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
 import { type Role, toRole } from "@/config/roles";
 import { ApiError, api, handleSessionEnded, hasAccessToken, renewSession, setAccessToken, unwrap, type StaffUser } from "@/lib/api/client";
 import { clearApiCache, useApi } from "@/lib/api/use-api";
@@ -63,6 +63,20 @@ export function CrmOnly({ children }: { children: React.ReactNode }) {
       </div>
     </main>
   );
+}
+
+const noSubscribe = () => () => {};
+
+/**
+ * Sidebar and TopBar sit in their own <Suspense> (they read the URL), so they can hydrate after the session has
+ * loaded. Until they have hydrated they see the session as the server drew it (nobody yet), so their first render
+ * matches the server's HTML; then they show the person (19 Dec walk-through: a hydration error on four pages).
+ */
+export function HydrationSafeSession({ children }: { children: React.ReactNode }) {
+  const value = useSession();
+  const isHydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
+  const asServerSaw = useMemo<SessionValue>(() => ({ user: undefined, role: toRole(""), logOut: value.logOut }), [value.logOut]);
+  return <SessionContext.Provider value={isHydrated ? value : asServerSaw}>{children}</SessionContext.Provider>;
 }
 
 export function useSession(): SessionValue {
