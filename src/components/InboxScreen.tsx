@@ -8,7 +8,7 @@ import { useNow } from "@/hooks/useNow";
 import { useStoredState, useUrlTab } from "@/hooks/useRemembered";
 import { inboxKindLabel, inboxTabLabel, inboxTabOf, isClosableTask, markTasksDone } from "@/lib/api/tasks";
 import { capitalize } from "@/lib/format";
-import { type Column, DataTable, SearchBox } from "@/components/DataTable";
+import { DataTable, SearchBox } from "@/components/DataTable";
 import { Dropdown } from "@/components/Dropdown";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { DUE_OPTIONS, type Due, InboxDrawer, byDueLatestFirst, dueGroupOf, inboxColumns, inboxKey } from "@/components/InboxTable";
@@ -68,24 +68,8 @@ export function InboxScreen() {
   const closable = items.filter((item) => isClosableTask(item.kind)).map((item) => item.ref_id);
   const chosenIds = closable.filter((id) => chosen.has(id));
   const isAllChosen = closable.length > 0 && chosenIds.length === closable.length;
-  const toggle = (id: string) =>
-    setChosen((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  const columns: Column<InboxItem>[] = [
-    {
-      label: "",
-      cell: (item) =>
-        isClosableTask(item.kind) ? (
-          <input type="checkbox" checked={chosen.has(item.ref_id)} onChange={() => toggle(item.ref_id)} onClick={(event) => event.stopPropagation()} aria-label={`Select ${item.title}`} className="size-4 accent-black" />
-        ) : null,
-      width: "3rem",
-    },
-    ...inboxColumns(now, buyerOf),
-  ];
+  // Team review (19 Dec): no tick box on each row; "Select all tasks" above the table picks them all at once.
+  const columns = inboxColumns(now, buyerOf);
 
   return (
     <>

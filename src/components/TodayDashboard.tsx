@@ -123,11 +123,10 @@ function InboxPanel({ items: unsorted, now, deals }: { items: InboxItem[]; now: 
 export function TodayDashboard() {
   const { data: deals, error } = useDeals();
   const { data: inbox } = useInbox();
-  // Worked out once when the page opens, so the request (and its cache key) stays the same while it is open.
-  const [period] = useState(() => {
-    const today = Date.now();
-    return { from: isoDay(today - PERIOD_DAYS * DAY), to: isoDay(today) };
-  });
+  // The day comes from the browser (the page is pre-built without a clock, so reading Date.now() here broke the
+  // prerender); it changes once a day, so the request (and its cache key) stays the same while the page is open.
+  const today = useNow(DAY);
+  const period = today === null ? null : { from: isoDay(today - PERIOD_DAYS * DAY), to: isoDay(today) };
   const { user } = useSession();
   const { data: board } = useSalespersonBoard(period);
   const { nameOf } = useStaffNames();

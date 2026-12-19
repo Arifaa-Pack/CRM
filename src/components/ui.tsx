@@ -56,7 +56,8 @@ export const CAPS_LABEL = "text-xs font-bold tracking-wide text-black uppercase"
 export function StatCard({ label, value, index = 0, icon: Icon, href }: StatCardProps) {
   const Box = href ? Link : "div";
   return (
-    <Box href={href ?? ""} className="group animate-enter lift panel flex items-center gap-3 p-4" style={enterDelay(index)}>
+    // No href="" on a plain card (React warns about an empty link); a card with a link gets it.
+    <Box href={href!} className="group animate-enter lift panel flex items-center gap-3 p-4" style={enterDelay(index)}>
       {Icon && (
         <span className="hidden size-10 shrink-0 place-items-center rounded-full border border-neutral-200 transition-all sm:grid duration-500 group-hover:rotate-[-8deg] group-hover:border-black group-hover:bg-black group-hover:text-white">
           <Icon className="size-4" />

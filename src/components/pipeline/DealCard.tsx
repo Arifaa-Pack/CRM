@@ -55,15 +55,16 @@ export function DealCard({ deal, ownerName, requests, index, isDragging, quickMo
         {/* Team review (19 Dec): one line each, the same order on every card; the number never breaks. */}
         <div className="flex items-baseline justify-between gap-2">
           <p className="text-sm leading-snug font-semibold whitespace-nowrap">{deal.number}</p>
-          <DealStarted dealId={deal.id} className="shrink-0 text-xs font-medium" />
+          <DealStarted dealId={deal.id} className="shrink-0 text-xs font-medium text-neutral-600!" />
         </div>
         {/* #180: the buyer first, and what the deal is for */}
-        <p className="mt-1.5 flex min-w-0 items-center gap-1 text-xs font-semibold">
+        {/* Team review (19 Dec): clearer text: the buyer in black, the details in one darker grey, the same size. */}
+        <p className="mt-2 flex min-w-0 items-center gap-1 text-sm font-semibold">
           <span className="truncate">{deal.buyer_identified ? deal.buyer_name || "Buyer" : "Website visitor"}</span>
           <ConfirmedTick confirmed={deal.buyer_confirmed} />
         </p>
-        <p className="mt-0.5 truncate text-xs text-neutral-500">{productsLine(deal.products)}</p>
-        <p className={`mt-0.5 truncate text-xs ${isOverdue ? "font-medium text-black" : "text-neutral-500"}`}>
+        <p className="mt-1 truncate text-xs text-neutral-700">{productsLine(deal.products)}</p>
+        <p className={`mt-0.5 truncate text-xs ${isOverdue ? "font-semibold text-black" : "text-neutral-700"}`}>
           {deal.next_action_at && now !== null
             ? isOverdue
               ? `${formatRelative(deal.next_action_at, now).replace(" ago", "")} overdue`
@@ -83,7 +84,7 @@ export function DealCard({ deal, ownerName, requests, index, isDragging, quickMo
           )}
         </div>
         <div className="mt-3 flex min-h-6 items-center border-t border-dashed border-neutral-200 pt-3">
-          <span className="truncate text-xs text-neutral-500">{ownerName}</span>
+          <span className="truncate text-xs font-medium text-neutral-700">{ownerName}</span>
         </div>
       </Link>
 
