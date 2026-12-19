@@ -37,6 +37,28 @@ export const priceText = (line: Line, currency: string) => {
     : formatMoney(line.unit_price, currency);
 };
 
+/** The same two facts in the table, on two lines each, so the Total column stays inside the card: "120 units" over
+ * "60,000 pcs", "AED 56.35" over "per unit of 500 pcs". */
+function QuantityCell({ line }: { line: Line }) {
+  if (!perUnit(line)) return <>{quantityText(line)}</>;
+  return (
+    <>
+      {formatCount(line.units!)} units
+      <span className="block text-xs text-neutral-500">{formatCount(line.quantity)} {line.unit}</span>
+    </>
+  );
+}
+function PriceCell({ line, currency }: { line: Line; currency: string }) {
+  const per = perUnit(line);
+  if (!per || !line.unit_pack_price) return <>{priceText(line, currency)}</>;
+  return (
+    <>
+      {formatMoney(line.unit_pack_price, currency)}
+      <span className="block text-xs text-neutral-500">per unit of {formatCount(per)} {line.unit}</span>
+    </>
+  );
+}
+
 /**
  * Usability review (18 Dec): the quote as one table, like a bill: its items, then (under a line) the totals and
  * terms, each label on the left and its value on the right under the Total column. Empty facts are skipped.
@@ -94,8 +116,8 @@ export function QuoteLines({ quote, facts = [] }: { quote: QuoteVersion; facts?:
                     {itemName(line.description)}
                     <Grey text={isFreight(line) ? "Freight" : line.brand} />
                   </td>
-                  <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">{quantityText(line)}</td>
-                  <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">{priceText(line, quote.currency)}</td>
+                  <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums"><QuantityCell line={line} /></td>
+                  <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums"><PriceCell line={line} currency={quote.currency} /></td>
                   <td className="px-4 py-3 text-right font-medium whitespace-nowrap tabular-nums">{formatMoney(line.line_total, quote.currency)}</td>
                 </tr>
             ))}
