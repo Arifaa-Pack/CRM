@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CalendarDays, Check, CheckCheck, Clock, Package, UserRound, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, Check, CheckCheck, Clock, Package, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect } from "react";
 import { lostReasonLabel } from "@/config/stages";
@@ -37,9 +37,12 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 
 /** Requirement fields as people say them, for the "Missing:" line; any other code is humanized. */
 
-/** A detail with ✓ when the buyer gave it, or ✕ alone when it is still missing (team review, 18 Dec). */
+/**
+ * A detail with ✓ when the buyer gave it (team review, 18 Dec). 19 Dec walk-through (3.2): a missing one reads "Not
+ * given" in grey, not a ✕ (which looks like "wrong").
+ */
 function given(value: string | null | undefined) {
-  if (!value) return <X className="size-4 text-neutral-400" aria-label="Not given" />;
+  if (!value) return <span className="text-neutral-400">Not given</span>;
   return (
     <span className="flex min-w-0 items-start gap-2">
       <Check className="mt-0.5 size-4 shrink-0" aria-label="Given" />
@@ -87,7 +90,14 @@ export function DealDetail({ id }: { id: string }) {
   if (error && !deal) {
     return error.status === 404 || error.status === 403 ? (
       <div className="py-20 text-center">
-        <p className="text-sm text-neutral-500">This deal doesn&apos;t exist or isn&apos;t assigned to you.</p>
+        {/* 3.1 (19 Dec): the backend says why a deal is closed to this person (403 not_assigned / other_salesperson) */}
+        <p className="text-sm text-neutral-500">
+          {error.status === 403 && (error.reason === "not_assigned" || error.reason === "other_salesperson")
+            ? error.message
+            : error.status === 404
+              ? "This deal doesn't exist (it may have been deleted)."
+              : "This deal isn't assigned to you."}
+        </p>
         <Link href="/pipeline" className="mt-3 inline-block text-sm font-medium underline">
           Back to leads
         </Link>

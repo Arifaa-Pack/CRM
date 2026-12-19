@@ -50,7 +50,8 @@ export const TABLE_CARD = "panel [background:#fff] overflow-x-auto p-2";
 // 19 Dec: no top padding where it scrolls (the headings take that room instead), so rows never show above the headings.
 export const TABLE_LIMITS = "scroll-thin lg:max-h-[70vh] lg:overflow-y-auto lg:pt-0 lg:[&_thead_th]:pt-5 [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-white";
 export const TABLE_HEAD_ROW = `text-left ${CAPS_LABEL}`;
-export const TABLE_TH = "px-4 py-3";
+// 19 Dec walk-through (3.3): a heading never breaks inside a word ("OWNE / R")
+export const TABLE_TH = "px-4 py-3 break-keep";
 export const TABLE_TD = "px-4 py-3.5 align-middle";
 export const TABLE_BODY = "divide-y divide-dashed divide-neutral-200";
 
@@ -131,11 +132,23 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
       <ul className={`animate-enter panel p-1.5 lg:hidden ${TABLE_BODY}`}>
         {paging.pageItems.map((row) => (
           <li key={rowKey(row)}>
-            {/* A row that opens something is a button; one with its own buttons inside (e.g. Stock's Edit) is a plain box. */}
+            {/* A row that opens something acts as a button; one with its own buttons inside (e.g. Stock's Edit) is a plain
+                box. 19 Dec walk-through (3.6): a div with role="button", never a <button>, since a card may hold a button of
+                its own (Contacts' "View channel") and a button inside a button is invalid HTML (a hydration error). */}
             {onRowClick && !cardHasButtons ? (
-              <button type="button" onClick={() => onRowClick(row)} className={`press block w-full rounded-2xl px-3 py-3 text-left transition-colors hover-white ${activeKey === rowKey(row) ? "bg-white" : ""}`}>
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => onRowClick(row)}
+                onKeyDown={(event) => {
+                  if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
+                  event.preventDefault();
+                  onRowClick(row);
+                }}
+                className={`press block w-full cursor-pointer rounded-2xl px-3 py-3 text-left transition-colors hover-white ${activeKey === rowKey(row) ? "bg-white" : ""}`}
+              >
                 {mobileCard(row)}
-              </button>
+              </div>
             ) : (
               <div className="px-3 py-3">{mobileCard(row)}</div>
             )}

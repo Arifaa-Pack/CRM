@@ -242,7 +242,7 @@ export function createDemoState(now: number): DemoState {
     {
       // Delivered, so its flow is complete and it shows on Order history (bug 16).
       id: demoId("deal", 1009, 9), number: "O-1009", deal_id: demoId("deal", 1009), status: "delivered", production_started_on: toDate(now - 9 * DAY),
-      ready_on: toDate(now - 6 * DAY), shipped_on: toDate(now - 4 * DAY), delivered_on: toDate(now - 1 * DAY), tracking_ref: "DXB-448120", created_at: toIso(now - 10 * DAY),
+      ready_on: toDate(now - 6 * DAY), shipped_on: toDate(now - 4 * DAY), delivered_on: toDate(now - 1 * DAY), tracking_ref: "DXB-448120", created_at: toIso(now - 10 * DAY), more_lines: 0,
     },
   ];
   return state;
@@ -273,7 +273,7 @@ function createChangeRequests(state: DemoState, now: number): ChangeRequest[] {
     return {
       id: demoId("approval", dealNumber, 900), deal_id: dealId, quote_version_id: state.quotes[dealId][0]?.id ?? null, type: "change", buyer_text: "", buyer_text_en: null, fields: [],
       ai_notes: null, status: "open", assigned_to: state.deals.find((deal) => deal.id === dealId)?.owner_user_id ?? null, sla_due_at: toIso(now + 3 * HOUR), escalated_at: null,
-      resolved_version_id: null, decline_reason: null, created_at: toIso(now - HOUR), ...patch,
+      resolved_version_id: null, decline_reason: null, created_at: toIso(now - HOUR), buyer_identified: true, buyer_confirmed: false, ...patch,
     };
   };
   return [

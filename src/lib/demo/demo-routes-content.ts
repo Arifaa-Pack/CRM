@@ -74,7 +74,8 @@ const LANGUAGES = ["ar", "hi", "ta", "zh", "si"];
 function text(key: string, group: string, note: string, builtin: string, overrides: { en?: string; statuses?: Record<string, string> } = {}): TextOut {
   const placeholders = [...builtin.matchAll(/\{(\w+)\}/g)].map((match) => match[1]);
   const languages = group === "staff" ? [] : LANGUAGES.map((language) => ({ language, status: overrides.statuses?.[language] ?? "built-in", text: `[${language}] ${overrides.en ?? builtin}` }));
-  return { key, group, note, placeholders, builtin_en: builtin, en: overrides.en ?? builtin, en_version: overrides.en ? 2 : 1, updated_by: null, updated_at: overrides.en ? nowIso() : null, languages };
+  // BE-29 (19 Dec): every text has a readable title; the sample uses its note
+  return { key, title: note, group, note, placeholders, builtin_en: builtin, en: overrides.en ?? builtin, en_version: overrides.en ? 2 : 1, updated_by: null, updated_at: overrides.en ? nowIso() : null, languages };
 }
 
 const texts: TextOut[] = [

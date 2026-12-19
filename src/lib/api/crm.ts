@@ -82,6 +82,13 @@ export const fetchTimelinePage = async (id: string, cursor?: string) => unwrap(a
 export const useTimeline = (id: string) => useApi(`${dealKey(id)}:timeline`, () => fetchTimelinePage(id), POLL_MS);
 
 /**
+ * BE-29 (19 Dec): an internal note on the deal for the team (who wrote it and when). It goes to the deal's activity as a
+ * grey system line; it is never sent to the buyer and the AI never reads it.
+ */
+export const addDealNote = (id: string, text: string) =>
+  runAction(async () => unwrap(await api.POST("/v1/deals/{deal_id}/notes", { ...dealPath(id), body: { text } })), "Note added", [`${dealKey(id)}:timeline`]);
+
+/**
  * When the deal started: the time of its oldest timeline entry. The API sends no created date; the team counts this
  * as it (18 Dec). The timeline comes newest first, so its pages are followed to the last. Loaded once, never polled.
  */

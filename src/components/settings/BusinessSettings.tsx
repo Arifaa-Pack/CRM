@@ -47,8 +47,9 @@ function TermsInput({ value, disabled, onChange }: { value: Record<string, strin
 
 function SettingRow({ setting, canEdit }: { setting: Setting; canEdit: boolean }) {
   const [draft, setDraft] = useState<Value>(setting.value);
-  const label = nameOf(setting.key);
-  const unit = KNOWN[setting.key]?.unit;
+  // BE-27 (19 Dec): the backend names every setting and its unit; the screen's own names are the fallback
+  const label = setting.label ?? nameOf(setting.key);
+  const unit = setting.unit ?? KNOWN[setting.key]?.unit;
   const isChanged = JSON.stringify(draft) !== JSON.stringify(setting.value);
   // SettingOut.value has no fixed type, so the backend may send null (not set yet): it shows as an empty box.
   const isValid = draft !== "" && draft !== null && !(isList(draft) && draft.length === 0);

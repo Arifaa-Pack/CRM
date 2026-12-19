@@ -6,11 +6,12 @@ import { useState } from "react";
 import { type ChangeRequest, declineRequest, requestedChangesOf, resolveRequest, reviseForRequest, revisePrefillOf, startRequest } from "@/lib/api/change-requests";
 import { type QuoteVersion, useQuotes } from "@/lib/api/crm";
 import { useQuoteVersion } from "@/lib/api/deal-work";
-import { fieldLabel, formatCount, formatDateTime, formatMoney, formatRelative, humanize, isInternalField, valueText } from "@/lib/format";
+import { fieldLabel, formatDateTime, formatMoney, formatRelative, humanize, isInternalField, valueText } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { FormCard, TextArea } from "@/components/forms";
 import { QuoteEditForm } from "@/components/quote/QuoteEditForm";
+import { priceText, quantityText } from "@/components/quote/QuoteLines";
 import { Button, DetailList, enterDelay } from "@/components/ui";
 
 type QuoteLine = QuoteVersion["lines"][number];
@@ -44,8 +45,8 @@ function RequestResult({ request }: { request: ChangeRequest }) {
       <p className="mb-3 text-xs font-semibold tracking-wide text-neutral-500 uppercase">Result</p>
       <DetailList
         items={[
-          ["Quantity", perLine((line) => `${formatCount(line.quantity)} ${line.unit}`)],
-          ["Unit price", perLine((line) => formatMoney(line.unit_price, version.currency))],
+          ["Quantity", perLine(quantityText)],
+          ["Unit price", perLine((line) => priceText(line, version.currency))],
           ["Total", formatMoney(version.total, version.currency)],
           ["Delivery", [version.delivery_time_text, version.delivery_place].filter(Boolean).join(" · ")],
           [

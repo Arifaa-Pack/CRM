@@ -123,13 +123,17 @@ function InboxPanel({ items: unsorted, now, deals }: { items: InboxItem[]; now: 
 
 /** Overview (bugs 17, 19, 23): four key numbers, then statistics, analytics and graphs as charts (each card names its part), then the two lists that need action. */
 export function TodayDashboard() {
+  // 19 Dec walk-through (3.4): today comes from the browser (useNow), never read while the page is pre-built: a
+  // Date.now() during render stopped the production build ("unstable value Date.now() in a Client Component").
+  const today = useNow(DAY);
+  return today === null ? <LoadingState /> : <Overview today={today} />;
+}
+
+function Overview({ today }: { today: number }) {
   const { data: deals, error } = useDeals();
   const { data: inbox } = useInbox();
   // Worked out once when the page opens, so the request (and its cache key) stays the same while it is open.
-  const [period] = useState(() => {
-    const today = Date.now();
-    return { from: isoDay(today - PERIOD_DAYS * DAY), to: isoDay(today) };
-  });
+  const [period] = useState(() => ({ from: isoDay(today - PERIOD_DAYS * DAY), to: isoDay(today) }));
   const { user } = useSession();
   const { data: board } = useSalespersonBoard(period);
   const { nameOf } = useStaffNames();

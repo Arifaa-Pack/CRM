@@ -4,8 +4,8 @@ import { isFreight } from "@/components/quote/quoteStatus";
 import { type Fact, TABLE_BODY, TABLE_CARD, TABLE_HEAD_ROW } from "@/components/DataTable";
 import { CAPS_LABEL } from "@/components/ui";
 
-// The brand (or "Freight") under the item name. Usability review (18 Dec): no "= 40 units of 500 pcs" / "per unit of
-// 500 pcs" notes under Qty and Unit price any more: the quantity and the price only.
+// The brand (or "Freight") under the item name. Usability review (18 Dec): no notes under Qty and Unit price; an item
+// sold per unit says so in the cell itself (19 Dec, 2.3).
 const Grey = ({ text }: { text: string | null | undefined }) => (text ? <span className="block text-xs whitespace-normal text-neutral-500">{text}</span> : null);
 
 /** A tail of internal "key_name: value, …" pairs after " — " (the first key snake_case), as the live data shows it. */
@@ -18,6 +18,24 @@ const INTERNAL_TAIL = /\s+—\s+[a-z]+(?:_[a-z]+)+:[^,]*(?:,\s*[a-z]+(?:_[a-z]+)
 const itemName = (description: string) => description.replace(INTERNAL_TAIL, "");
 
 const hasValue = ([, value]: Fact) => value !== undefined && value !== null && value !== false && value !== "";
+
+type Line = QuoteVersion["lines"][number];
+const perUnit = (line: Line) => (line.pieces_per_unit && line.pieces_per_unit > 1 && line.units ? line.pieces_per_unit : null);
+
+/**
+ * #151 / #282 (19 Dec walk-through, 2.3): an item sold per unit of N pieces reads as the buyer was told it:
+ * "120 units (60,000 pcs)" and "AED 56.35 per unit of 500 pcs", never a rounded piece price that does not add up.
+ */
+export const quantityText = (line: Line) => {
+  const per = perUnit(line);
+  return per ? `${formatCount(line.units!)} units (${formatCount(line.quantity)} ${line.unit})` : `${formatCount(line.quantity)} ${line.unit}`;
+};
+export const priceText = (line: Line, currency: string) => {
+  const per = perUnit(line);
+  return per && line.unit_pack_price
+    ? `${formatMoney(line.unit_pack_price, currency)} per unit of ${formatCount(per)} ${line.unit}`
+    : formatMoney(line.unit_price, currency);
+};
 
 /**
  * Usability review (18 Dec): the quote as one table, like a bill: its items, then (under a line) the totals and
@@ -37,7 +55,7 @@ export function QuoteLines({ quote, facts = [] }: { quote: QuoteVersion; facts?:
                 <Grey text={isFreight(line) ? "Freight" : line.brand} />
                 <p className="mt-0.5 flex justify-between gap-3 text-neutral-500 tabular-nums">
                   <span>
-                    {formatCount(line.quantity)} {line.unit} × {formatMoney(line.unit_price, quote.currency)}
+                    {quantityText(line)} × {priceText(line, quote.currency)}
                   </span>
                   <span className="font-medium text-black">{formatMoney(line.line_total, quote.currency)}</span>
                 </p>
@@ -76,12 +94,8 @@ export function QuoteLines({ quote, facts = [] }: { quote: QuoteVersion; facts?:
                     {itemName(line.description)}
                     <Grey text={isFreight(line) ? "Freight" : line.brand} />
                   </td>
-                  <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
-                    {formatCount(line.quantity)} {line.unit}
-                  </td>
-                  <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
-                    {formatMoney(line.unit_price, quote.currency)}
-                  </td>
+                  <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">{quantityText(line)}</td>
+                  <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">{priceText(line, quote.currency)}</td>
                   <td className="px-4 py-3 text-right font-medium whitespace-nowrap tabular-nums">{formatMoney(line.line_total, quote.currency)}</td>
                 </tr>
             ))}

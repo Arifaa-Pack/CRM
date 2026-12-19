@@ -146,6 +146,9 @@ export const ADMIN_ROUTES: [string, RegExp, Handler][] = [
         .sort((a, b) => b.value_aed - a.value_aed)
         .slice(0, 5),
       takeover_queue: deals.filter((deal) => isOpen(deal.stage) && !deal.ai_enabled && !deal.taken_over_by).map((deal) => deal.id),
+      // BE-25 (19 Dec): the MD board's won deals, best sellers, sales by hour / day / month, escalations, website
+      won_deals: deals.filter((deal) => deal.stage === "WON").length, best_sellers: [], sales_by_hour: [], sales_by_day: [], sales_by_month: [],
+      escalated_count: 0, website: { website_deals: 0, became_buyers: 0 },
     } satisfies S["MdBoard"]);
   }],
   ["GET", /^\/v1\/dashboard\/summary$/, () => json(summary())],

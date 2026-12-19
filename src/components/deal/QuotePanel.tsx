@@ -324,6 +324,10 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
       {(currentQuote.approver_summary || currentQuote.change_summary) && (
         <p className="mt-4 text-sm text-neutral-600">{currentQuote.change_summary ?? currentQuote.approver_summary}</p>
       )}
+      {/* J3 (19 Dec): the buyer confirmed twice; the order is locked until Approval 2 (FRONTEND_CHANGES_16DEC "19 Dec" item 6) */}
+      {currentQuote.kind === "final" && (openApproval || currentQuote.approval?.status === "open") && (
+        <p className="mt-4 rounded-2xl bg-black px-4 py-2.5 text-sm font-medium text-white">Order locked: waiting for your approval</p>
+      )}
       <ApprovalStatus version={currentQuote} canList={can(role, "LIST_APPROVALS")} approvals={approvals} />
 
       {openApproval && mode === "VIEW" && <ApprovalActions approval={openApproval} dealId={deal.id} hasDelivery={Boolean(currentQuote.delivery_time_text?.trim())} />}

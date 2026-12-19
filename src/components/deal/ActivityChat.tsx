@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { STAGES } from "@/config/stages";
 import type { DealStage } from "@/lib/api/client";
-import { type DealDetail, type TimelineEvent, fetchTimelinePage, useTimeline } from "@/lib/api/crm";
+import { type DealDetail, type TimelineEvent, addDealNote, fetchTimelinePage, useTimeline } from "@/lib/api/crm";
 import { channelLabel, humanize } from "@/lib/format";
 import { useDismiss } from "@/hooks/useDismiss";
 import { useNow } from "@/hooks/useNow";
@@ -28,8 +28,12 @@ function dayLabel(iso: string, now: number | null) {
   return new Date(iso).toLocaleDateString(LOCALE, { day: "numeric", month: "short" });
 }
 
-/** Messages (WhatsApp, email, calls) are bubbles; everything else (approvals, stage moves) is a small note. */
-const isMessage = (event: TimelineEvent) => event.kind === "message" || event.channel !== null;
+/**
+ * Messages (WhatsApp, email, calls) are bubbles; everything else (approvals, stage moves) is a small note.
+ * 19 Dec walk-through (2.4): a line with direction "internal" (an opt-out, a change-request or negotiation note, an
+ * agreement, a handoff, a staff note) reached nobody, so it is never drawn as a message, even when it names a channel.
+ */
+const isMessage = (event: TimelineEvent) => event.direction !== "internal" && (event.kind === "message" || event.channel !== null);
 const isFromBuyer = (event: TimelineEvent) => event.direction === "in" || event.actor_type === "buyer";
 
 /** Team review (18 Dec, item 68): show everything or one channel (Messages / Updates taken off, 19 Dec). */
@@ -122,7 +126,8 @@ export function ActivityChat({ deal, className }: { deal: DealDetail; className?
   };
 
   const senderOf = (event: TimelineEvent) => {
-    if (event.actor_type === "staff") return nameOf(event.actor_id);
+    // BE-29 (19 Dec): the backend names the staff member (actor_name); the staff list is the fallback.
+    if (event.actor_type === "staff") return event.actor_name ?? nameOf(event.actor_id);
     if (isFromBuyer(event)) return deal.contact.full_name ?? "Buyer";
     return event.actor_type === "ai" ? "AI" : humanize(event.actor_type);
   };
@@ -231,7 +236,17 @@ export function ActivityChat({ deal, className }: { deal: DealDetail; className?
                   </div>
                 ) : (
                   <p className="mx-auto w-fit max-w-[90%] rounded-2xl bg-white/70 px-3 py-1.5 text-center text-[11px] text-neutral-600">
-                    <span className="font-semibold text-black">{senderOf(event)}</span> {event.summary.charAt(0).toLowerCase() + event.summary.slice(1)} · {timeOf(event.at)}
+                    {/* BE-29: a staff note keeps its own words (and capitals) after "Note by <name>:" */}
+                    {event.kind === "note" ? (
+                      <>
+                        <span className="font-semibold text-black">Note by {senderOf(event)}:</span> <span className="whitespace-pre-line">{event.summary}</span> · {timeOf(event.at)}
+                      </>
+                    ) : (
+                      <>
+                        <span className="font-semibold text-black">{senderOf(event)}</span> {event.summary.charAt(0).toLowerCase() + event.summary.slice(1)} · {timeOf(event.at)}
+                        {event.channel && <span> · {channelLabel(event.channel)}</span>}
+                      </>
+                    )}
                     {/* #182: "Probably Fatima ...": the saved buyer it points to, one click away */}
                     {event.ref_type === "contact" && event.ref_id && (
                       <Link href={`/contacts?contact=${event.ref_id}`} className="ml-1 font-semibold text-black underline underline-offset-2">
@@ -251,6 +266,7 @@ export function ActivityChat({ deal, className }: { deal: DealDetail; className?
   return (
     <Section title="Activity" action={sizeButton} index={5} className={className}>
       {isMaximized ? <p className="text-sm text-neutral-500">Open in full screen</p> : chat}
+      <NoteBox dealId={deal.id} />
       {/* Full screen on every device; drawn on the page body so the glass cards (backdrop-filter) can't trap it.
           A tap outside, Escape or the minimize button closes it. */}
       {isMaximized &&
@@ -267,5 +283,44 @@ export function ActivityChat({ deal, className }: { deal: DealDetail; className?
           document.body,
         )}
     </Section>
+  );
+}
+
+/** BE-29 (19 Dec): a note for the team on this deal; never sent to the buyer, never read by the AI. */
+function NoteBox({ dealId }: { dealId: string }) {
+  const [text, setText] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const save = async () => {
+    if (!text.trim()) return;
+    setIsSaving(true);
+    try {
+      if (await addDealNote(dealId, text.trim())) setText("");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+  return (
+    <form
+      className="mt-3 flex items-end gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+    >
+      <label className="min-w-0 flex-1">
+        <span className="sr-only">Note for the team</span>
+        <textarea
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          maxLength={4000}
+          rows={1}
+          placeholder="Note for the team (the buyer never sees it)"
+          className="glass block max-h-40 min-h-10 w-full resize-y rounded-2xl px-4 py-2.5 text-sm outline-none"
+        />
+      </label>
+      <button type="submit" disabled={isSaving || !text.trim()} className="press h-10 shrink-0 rounded-full bg-black px-4 text-sm font-medium text-white disabled:opacity-40">
+        {isSaving ? "Saving…" : "Add note"}
+      </button>
+    </form>
   );
 }

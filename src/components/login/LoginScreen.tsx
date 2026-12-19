@@ -211,7 +211,6 @@ export function LoginScreen() {
         {step.name === "CODE" && (
           <form onSubmit={handleCode(step.challenge, step.method)} className="mt-8 space-y-4">
             <p className="text-center text-sm font-semibold text-black">{step.method === "totp" ? "Enter the code from your authenticator app." : "Enter the code from your email."}</p>
-            {step.method === "email" && <p className="text-center text-sm font-medium text-black">An emailed code can’t approve quotes</p>}
             {codeField}
             {message && <p className="text-sm font-medium">{message}</p>}
             <SubmitButton isBusy={isBusy}>Login</SubmitButton>

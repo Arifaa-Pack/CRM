@@ -21,7 +21,7 @@ const NAV_ITEMS: { href: string; label: string; icon: typeof Inbox; matches: str
   { href: "/orders", label: "Orders", icon: Truck, matches: ["/orders"] },
   { href: "/products", label: "Catalog", icon: Package, matches: ["/products"] },
   { href: "/stock", label: "Inventory", icon: Boxes, matches: ["/stock"] },
-  { href: "/dashboards", label: "Personal Information", icon: BarChart3, matches: ["/dashboards"] },
+  { href: "/dashboards", label: "My dashboard", icon: BarChart3, matches: ["/dashboards"] },
   { href: "/settings", label: "Settings", icon: Settings, matches: ["/settings"], permission: "OPEN_SETTINGS" },
 ];
 

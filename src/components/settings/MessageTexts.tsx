@@ -6,7 +6,8 @@ import { TEXT_GROUPS, type TextChangeOut, type TextOut, resetText, saveText, tra
 import { formatDateTime, humanize } from "@/lib/format";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { TEXTAREA } from "@/components/forms";
-import { Button, ErrorState, LoadingState, SegmentedControl } from "@/components/ui";
+import { Button, ErrorState, LoadingState, SegmentedControl } from "@/components/ui";
+
 import { useUrlTab } from "@/hooks/useRemembered";
 
 type Group = (typeof TEXT_GROUPS)[number]["id"];
@@ -25,6 +26,9 @@ const NEEDS_ATTENTION = ["outdated", "missing"];
 const placeholdersIn = (text: string) => new Set([...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]));
 /** A history entry's text, whichever key the backend used. */
 const textOf = (value: Record<string, unknown> | null) => String(value?.text ?? value?.en ?? Object.values(value ?? {}).find((item) => typeof item === "string") ?? "");
+
+/** BE-29 (19 Dec): every text has a readable title from the backend ("Quote ready message"); the key is the fallback. */
+const textTitle = (text: { key: string; title?: string | null }) => text.title || humanize(text.key.split(".").at(-1) ?? text.key);
 
 function LanguageChips({ text }: { text: TextOut }) {
   if (text.group === "staff") return <p className="text-xs text-neutral-400">English only</p>;
@@ -78,7 +82,7 @@ function TextEditor({ text, canEdit, onClose }: { text: TextOut; canEdit: boolea
     <div className="animate-enter panel space-y-4 p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="text-sm font-bold tracking-wide text-black uppercase">{humanize(text.key.split(".").at(-1) ?? text.key)}</p>
+          <p className="text-sm font-bold tracking-wide text-black uppercase">{textTitle(text)}</p>
           <p className="text-xs text-neutral-500">{text.note}</p>
         </div>
         <button onClick={onClose} className="press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover-white hover:text-black">
@@ -164,7 +168,7 @@ export function MessageTexts({ canEdit }: { canEdit: boolean }) {
             <button onClick={() => setOpenKey(text.key)} className={`group w-full space-y-2 py-4 text-left ${openKey === text.key ? "opacity-50" : ""}`}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className="text-sm font-medium transition-transform duration-500 ease-(--ease-smooth) group-hover:translate-x-1">
-                  {humanize(text.key.split(".").at(-1) ?? text.key)}
+                  {textTitle(text)}
                   {text.en !== text.builtin_en && <span className="ml-2 rounded-full bg-black/5 px-2 py-0.5 text-[11px] font-medium text-neutral-600">Edited</span>}
                 </p>
                 <p className="text-xs text-neutral-400">{text.note}</p>

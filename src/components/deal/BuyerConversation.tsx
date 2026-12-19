@@ -112,16 +112,19 @@ export function BuyerConversation({ deal }: { deal: DealDetail }) {
               </div>
             </form>
           )}
-          <div className="flex flex-wrap items-center gap-1">
-            <button onClick={() => setIsRecordingStop(true)} className="press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
-              Buyer asked to stop?
+          {/* 19 Dec walk-through (3.2): two labelled buttons, each with one line saying what it records */}
+          <div className="flex flex-wrap items-start gap-2">
+            <button type="button" onClick={() => setIsRecordingStop(true)} title="Record a stop the buyer asked for by phone or in person" className="press rounded-full border border-neutral-300 px-3 py-1.5 text-left text-xs font-medium text-black hover-white">
+              Record a stop
+              <span className="block text-[11px] font-normal text-neutral-500">The buyer asked us to stop, by phone or in person</span>
             </button>
             {/* §14 practical notes: once recorded it stays on the deal. */}
             {deal.personal_contact_shared_at ? (
               <span className="px-3 py-1.5 text-xs text-neutral-400">Personal contact shared · {formatDateTime(deal.personal_contact_shared_at)}</span>
             ) : (
-              <ConfirmButton variant="plain" question="Did you share your personal contact?" detail="It stays recorded on this deal." confirmLabel="Yes, record it" onConfirm={() => void markPersonalContactShared(deal.id)} className="press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
+              <ConfirmButton variant="plain" question="Did you share your personal contact?" detail="It stays recorded on this deal." confirmLabel="Yes, record it" onConfirm={() => void markPersonalContactShared(deal.id)} className="press rounded-full border border-neutral-300 px-3 py-1.5 text-left text-xs font-medium text-black hover-white">
                 I shared my personal contact
+                <span className="block text-[11px] font-normal text-neutral-500">Record that you gave the buyer your own number</span>
               </ConfirmButton>
             )}
           </div>

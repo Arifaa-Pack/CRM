@@ -3,7 +3,7 @@
 import { AlarmClock, BadgeCheck, BotOff, FileClock, Inbox, ListTodo, Megaphone, Send, ShieldAlert, Trophy } from "lucide-react";
 import { useState } from "react";
 import { can } from "@/config/roles";
-import { type ManagerBoard, type MdBoard, type Period, type SalespersonBoard, useDashboardSummary, useEscalatedCount, useManagerBoard, useMdBoard, useSalespersonBoard } from "@/lib/api/admin";
+import { type ManagerBoard, type MdBoard, type Period, type SalespersonBoard, useDashboardSummary, useManagerBoard, useMdBoard, useSalespersonBoard } from "@/lib/api/admin";
 import { channelLabel, countryName, humanize, localIsoDate } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
 import { useSession } from "@/store/session";
@@ -61,7 +61,6 @@ const total = (map: Record<string, number>) => Object.values(map).reduce((sum, c
  * the API; the sales insights the API doesn't have yet show with sample data only (MdInsights.tsx).
  */
 function MdSection({ board, team }: { board: MdBoard; team: ManagerBoard | undefined }) {
-  const { data: escalated } = useEscalatedCount(true);
   const open = useOpenList();
   return (
     <>
@@ -69,9 +68,10 @@ function MdSection({ board, team }: { board: MdBoard; team: ManagerBoard | undef
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {/* Every deal in the period sits in exactly one channel, so the channel counts add up to the deals that came in. */}
         <StatCard index={1} icon={Inbox} label="Deals in" value={total(board.deals_by_channel)} />
-        <StatCard index={2} icon={BadgeCheck} label="Deals won" value={team ? team.salespeople.reduce((sum, row) => sum + row.deals_won, 0) : "—"} />
+        {/* BE-25 (19 Dec): the backend counts the won deals and the escalations of the period itself */}
+        <StatCard index={2} icon={BadgeCheck} label="Deals won" value={board.won_deals} />
         <StatCard index={3} icon={ShieldAlert} label="Waiting for takeover" value={board.takeover_queue.length} />
-        <StatCard index={4} icon={Megaphone} label="Escalated to manager" value={escalated ?? "—"} />
+        <StatCard index={4} icon={Megaphone} label="Escalated to manager" value={board.escalated_count} />
       </div>
       <TopSalespeople salespeople={team?.salespeople ?? []} onPick={open.bySalesperson} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -79,7 +79,37 @@ function MdSection({ board, team }: { board: MdBoard; team: ManagerBoard | undef
         <BarList title="Deals by category" entries={sortedEntries(board.deals_by_category)} searchable />
         <BarList title="Deals by channel" entries={sortedEntries(board.deals_by_channel, channelLabel)} />
       </div>
+      <BusinessInsights board={board} />
       <SampleInsights />
+    </>
+  );
+}
+
+const AED = (value: number) => `AED ${Math.round(value).toLocaleString("en-AE")}`;
+const HOUR = (key: string) => `${key.padStart(2, "0")}:00`;
+const MONTH = (key: string) => new Date(`${key}-01T00:00:00`).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+
+/**
+ * BE-25 (19 Dec): the MD board's own figures, no sample data: the website's deals and how many became buyers, the
+ * best sellers by value won, and when deals are won (hour, day, month, in the company's time zone). Page visitors
+ * are not counted in v1 (no web analytics), so there is no visitors figure.
+ */
+function BusinessInsights({ board }: { board: MdBoard }) {
+  const { website_deals, became_buyers } = board.website ?? { website_deals: 0, became_buyers: 0 };
+  return (
+    <>
+      <h2 className="pt-4 text-2xl font-light tracking-tight">Sales insights</h2>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <StatCard index={1} icon={Inbox} label="Website deals" value={website_deals} />
+        <StatCard index={2} icon={Trophy} label="Became buyers" value={became_buyers} />
+        <StatCard index={3} icon={BadgeCheck} label="Website to buyer" value={website_deals ? `${((became_buyers / website_deals) * 100).toFixed(1)}%` : "—"} />
+      </div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <BarList title="Best sellers (value won)" entries={board.best_sellers.map((item) => [`${item.name} (${item.sku})`, Number(item.won_aed)])} format={AED} searchable />
+        <BarList title="Deals won by hour" entries={board.sales_by_hour.map((point) => [HOUR(point.key), point.deals])} />
+        <BarList title="Deals won by day" entries={board.sales_by_day.map((point) => [point.key, point.deals])} />
+        <BarList title="Deals won by month" entries={board.sales_by_month.map((point) => [MONTH(point.key), point.deals])} />
+      </div>
     </>
   );
 }
@@ -101,7 +131,7 @@ function Dashboards({ today }: { today: number }) {
 
   return (
     <div className="space-y-4 md:space-y-5">
-      <PageHeader title="Personal Information">
+      <PageHeader title="My dashboard">
         <div className="flex w-full flex-wrap items-end gap-2 sm:w-auto">
           {QUICK_PERIODS.map(({ days, label }) => {
             const quick = { from: isoDate(today - days * DAY), to: isoDate(today) };

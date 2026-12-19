@@ -40,12 +40,12 @@ export function BuyerBoard({ cards, ownerName }: { cards: BuyerCard[]; ownerName
     {
       label: "Buyer",
       cell: nameOf,
-      width: "19%",
+      width: "17%",
     },
-    { label: "Company", cell: (card) => card.company?.name ?? "—", width: "16%" },
-    { label: "Phone", cell: (card) => card.phone ?? "—", width: "13%" },
-    { label: "Email", cell: (card) => card.email ?? "—", width: "18%" },
-    { label: "Deals", cell: (card) => card.deals.length, width: "7%" },
+    { label: "Company", cell: (card) => card.company?.name ?? "—", width: "14%" },
+    { label: "Phone", cell: (card) => card.phone ?? "—", width: "11%" },
+    { label: "Email", cell: (card) => card.email ?? "—", width: "16%" },
+    { label: "Deals", cell: (card) => card.deals.length, width: "6%" },
     {
       label: "Stage",
       // The newest deal's stage, as plain text (a status, not a button).
@@ -53,10 +53,11 @@ export function BuyerBoard({ cards, ownerName }: { cards: BuyerCard[]; ownerName
         const deal = latestDeal(card);
         return deal ? stageOf(deal) : "—";
       },
-      width: "12%",
+      width: "13%",
     },
-    { label: "Owner", cell: (card) => ownerName(latestDeal(card)?.owner_user_id ?? null), width: "7%" },
-    { label: "Last active", cell: (card) => (now === null ? "" : formatRelative(card.last_activity_at, now)), width: "8%" },
+    // 19 Dec walk-through (3.3): Owner and Last active wide enough for a name and "3 days ago" (about 120 px)
+    { label: "Owner", cell: (card) => ownerName(latestDeal(card)?.owner_user_id ?? null), width: "12%" },
+    { label: "Last active", cell: (card) => (now === null ? "" : formatRelative(card.last_activity_at, now)), width: "11%" },
   ];
 
   return (

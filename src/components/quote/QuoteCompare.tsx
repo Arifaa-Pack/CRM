@@ -1,14 +1,15 @@
 import { X } from "lucide-react";
 import type { QuoteVersion } from "@/lib/api/crm";
-import { formatCount, formatDate, formatMoney, humanize } from "@/lib/format";
+import { formatDate, formatMoney, humanize } from "@/lib/format";
 import { decisionText, sentText } from "@/components/quote/quoteStatus";
 import { TABLE_HEAD_ROW } from "@/components/DataTable";
+import { priceText, quantityText } from "@/components/quote/QuoteLines";
 
 /** The rows compared; a value that changed from the version before it is shown in bold. */
 function rowsOf(version: QuoteVersion): [label: string, value: string][] {
   return [
     ["Status", humanize(version.status)],
-    ...version.lines.map((line): [string, string] => [line.description, `${formatCount(line.quantity)} ${line.unit} × ${formatMoney(line.unit_price, version.currency)}`]),
+    ...version.lines.map((line): [string, string] => [line.description, `${quantityText(line)} × ${priceText(line, version.currency)}`]),
     ["Total", formatMoney(version.total, version.currency)],
     ["Incoterm", version.incoterm],
     ["Delivery", [version.delivery_time_text, version.delivery_place].filter(Boolean).join(" · ") || "—"],

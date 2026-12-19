@@ -2,12 +2,12 @@
 
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
-import { changeMyPassword, confirmAuthenticator, setAvailability, startAuthenticatorSetup, telegramAlertLink, useStaffAccounts } from "@/lib/api/admin";
+import { changeMyPassword, confirmAuthenticator, setAvailability, startAuthenticatorSetup, telegramAlertLink, useBackups } from "@/lib/api/admin";
 import { MIN_PASSWORD_LENGTH } from "@/lib/api/auth";
 import { hasAuthenticator } from "@/lib/api/client";
 import { personName } from "@/lib/format";
 import { useSession } from "@/store/session";
-import { ROLE_LABEL, can } from "@/config/roles";
+import { ROLE_LABEL } from "@/config/roles";
 import { FormCard, Select, TextInput } from "@/components/forms";
 import { PushAlerts } from "@/components/account/PushAlerts";
 import { Button, LoadingState, PageHeader, Section } from "@/components/ui";
@@ -64,10 +64,10 @@ function AuthenticatorSetup() {
 
 /** §9.3 away / holiday: the backup covers this person's deals meanwhile. */
 function Availability({ userId, isAway }: { userId: string; isAway: boolean }) {
-  const { role } = useSession();
-  const { data: staff } = useStaffAccounts(can(role, "LIST_STAFF"));
+  // 2.5 (19 Dec): the backup list every role may read (GET /v1/users/backups), not the staff list (managers only)
+  const { data: colleagues } = useBackups();
   const [backupId, setBackupId] = useState("");
-  const backups = staff?.filter((member) => member.id !== userId && member.is_active) ?? [];
+  const backups = colleagues?.filter((member) => member.id !== userId) ?? [];
 
   if (isAway) return <Button onClick={() => void setAvailability(userId, false, null)}>I&apos;m back</Button>;
   return (

@@ -38,6 +38,8 @@ type Person = { kind: "staff"; member: StaffMember } | { kind: "client"; contact
 
 const staffStatus = (member: StaffMember) => (!member.is_active ? "Inactive" : member.is_away ? "Away" : "Active");
 
+// 3.6 (19 Dec): a buyer who gave no name yet (often a website visitor) is named as the pipeline names them, never "—"
+const contactName = (contact: Contact) => contact.full_name ?? "Buyer (name not given)";
 const phoneOf = (contact: Contact) => contact.phone_e164 ?? contact.whatsapp_e164 ?? "—";
 // phone_status is the backend's check of the number: only a problem is worth showing ("valid" and "unknown" are not).
 const phoneProblem = (contact: Contact) => phoneStatusLabel(contact.phone_status);
@@ -66,7 +68,7 @@ function ContactCard({ contact }: { contact: Contact }) {
   return (
     <>
       <p className="truncate font-medium" title={contact.full_name ?? undefined}>
-        {contact.full_name ?? "—"}
+        {contactName(contact)}
       </p>
       {contact.company && <p className="text-xs text-neutral-500">{contact.company.name}</p>}
       <p className="mt-2 text-sm">{[phoneOf(contact), phoneProblem(contact)].filter(Boolean).join(" · ")}</p>
@@ -134,7 +136,7 @@ export function ContactsScreen() {
 
   const contactColumns: Column<Contact>[] = [
     // Team review (19 Dec): no ✓✓ beside the name, and the email in its own column.
-    { label: "Name", cell: (contact) => contact.full_name ?? "—", sub: (contact) => contact.company?.name, width: "24%" },
+    { label: "Name", cell: contactName, sub: (contact) => contact.company?.name, width: "24%" },
     { label: "Phone", cell: phoneOf, sub: (contact) => phoneProblem(contact), width: "20%" },
     { label: "Email", cell: (contact) => contact.email ?? "—", width: "24%" },
     { label: "Contact via", cell: (contact) => (contact.preferred_channel ? channelLabel(contact.preferred_channel) : "—"), sub: (contact) => <ViewChannelLink contactId={contact.id} />, width: "16%" },
@@ -147,7 +149,7 @@ export function ContactsScreen() {
     { label: "Status", cell: staffStatus, width: "20%" },
   ];
   const teamRows = staff.data?.filter((member) => !query || member.full_name.toLowerCase().includes(query.toLowerCase()));
-  const nameOf = (person: Person) => (person.kind === "staff" ? personName(person.member.full_name) : (person.contact.full_name ?? "—"));
+  const nameOf = (person: Person) => (person.kind === "staff" ? personName(person.member.full_name) : contactName(person.contact));
   const allColumns: Column<Person>[] = [
     { label: "Name", cell: nameOf, sub: (person) => (person.kind === "staff" ? staffStatus(person.member) : person.contact.company?.name), width: "22%" },
     { label: "Type", cell: (person) => (person.kind === "staff" ? "Internal Team" : "Client"), sub: (person) => (person.kind === "staff" ? ROLE_LABEL[toRole(person.member.role)] : undefined), width: "14%" },

@@ -7,7 +7,7 @@ import { can } from "@/config/roles";
 import { useDeals } from "@/lib/api/crm";
 import type { Order } from "@/lib/api/deal-work";
 import { useOrders } from "@/lib/api/records";
-import { formatDate } from "@/lib/format";
+import { formatCount, formatDate, formatMoney } from "@/lib/format";
 import { useSession } from "@/store/session";
 import { SearchBox } from "@/components/DataTable";
 import { ExportButtons } from "@/components/ExportButtons";
@@ -38,6 +38,16 @@ function OrderCard({ order, dealNumber, buyerName, canUpdate, canCancel }: { ord
           <p className="text-xs text-neutral-500">
             {[buyerName && order.number, dealNumber].filter(Boolean).join(" · ") || "Deal"} · ordered {formatDate(order.created_at)}
           </p>
+          {/* BE-07 (19 Dec): what was ordered, how much and for what value, and when the buyer may order again */}
+          {order.product && (
+            <p className="mt-1 text-sm">
+              {order.product}
+              {order.more_lines > 0 && <span className="text-neutral-500"> + {order.more_lines} more</span>}
+              {order.quantity && <span className="text-neutral-500"> · {formatCount(order.quantity)} {order.unit ?? ""}</span>}
+              {order.value && <span className="font-medium"> · {formatMoney(order.value, order.currency ?? "AED")}</span>}
+            </p>
+          )}
+          {order.expected_reorder_date && <p className="text-xs text-neutral-500">Expected reorder {formatDate(order.expected_reorder_date)}</p>}
         </div>
         <Link href={`/deals/${order.deal_id}`} className="press flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-neutral-600 hover-white hover:text-black">
           Open deal <ArrowRight className="size-3.5" />
@@ -68,12 +78,14 @@ export function OrdersScreen() {
   const canCancel = can(role, "CANCEL_ORDERS");
   const dealOf = (order: Order) => deals?.find((deal) => deal.id === order.deal_id);
   const dealNumberOf = (order: Order) => dealOf(order)?.number;
+  // BE-07 (19 Dec): the order names its buyer and company itself; the deal list is the fallback
   const buyerOf = (order: Order) => {
+    if (order.buyer_name) return order.company_name ? `${order.buyer_name} · ${order.company_name}` : order.buyer_name;
     const deal = dealOf(order);
     return deal && (deal.buyer_identified ? deal.buyer_name || undefined : "Website visitor");
   };
   const needle = search.trim().toLowerCase();
-  const shown = orders?.filter((order) => !needle || `${order.number} ${dealNumberOf(order) ?? ""} ${buyerOf(order) ?? ""}`.toLowerCase().includes(needle)) ?? [];
+  const shown = orders?.filter((order) => !needle || `${order.number} ${dealNumberOf(order) ?? ""} ${buyerOf(order) ?? ""} ${order.product ?? ""}`.toLowerCase().includes(needle)) ?? [];
   const paging = usePaging(shown);
 
   const tabs = FILTERS.map((filter) => {

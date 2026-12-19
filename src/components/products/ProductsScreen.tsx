@@ -44,7 +44,13 @@ const columnsFor = (stockOf: (productId: string) => StockOnHand | undefined, cat
   // Usability review (18 Dec): the MOQ number only, no "1 unit = 500 pcs" line under it.
   { label: "MOQ", cell: (product) => moqOf(product, stockOf(product.id))?.toLocaleString() ?? "—", width: "14%" },
   { label: "In stock", cell: (product) => stockText(stockOf(product.id)), width: "16%" },
-  { label: "Price", cell: (product) => (product.is_quotable ? "Quotable" : "Not quotable"), sub: (product) => (product.is_active ? undefined : "Inactive"), width: "16%" },
+  // BE-08 (19 Dec): the lowest current list price ("from AED 0.35"); "Quotable" / "Not quotable" underneath
+  {
+    label: "Price",
+    cell: (product) => (product.list_price_from ? `from ${formatMoney(product.list_price_from, product.currency ?? "AED")}` : product.is_quotable ? "Quotable" : "Not quotable"),
+    sub: (product) => (product.is_active ? (product.list_price_from ? (product.is_quotable ? "Quotable" : "Not quotable") : undefined) : "Inactive"),
+    width: "16%",
+  },
 ];
 
 /** Only the on-hand count (team request): no unit, no label. */

@@ -181,7 +181,7 @@ const DEAL_ROUTES: [string, RegExp, Handler][] = [
     changeDeal(deal, { stage: "WON", ai_enabled: false, ai_paused_reason: null, next_action_at: null }, `Marked won${paid}`);
     const order = {
       id: demoId("deal", dealNumberOf(deal), 9), number: `O-${dealNumberOf(deal)}`, deal_id: deal.id, status: "in_production", production_started_on: nowIso().slice(0, 10),
-      ready_on: null, shipped_on: null, delivered_on: null, tracking_ref: null, created_at: nowIso(),
+      ready_on: null, shipped_on: null, delivered_on: null, tracking_ref: null, created_at: nowIso(), more_lines: 0,
     };
     getState().orders.push(order);
     return json({ ...order, final_quote_version_id: getState().quotes[deal.id][0]?.id ?? deal.id, expected_reorder_date: (body.expected_reorder_date as string) ?? null }, 201);
