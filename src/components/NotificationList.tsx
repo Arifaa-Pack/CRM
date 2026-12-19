@@ -19,7 +19,8 @@ export function NotificationList({ items, unread, now, onOpen }: { items: Notifi
   const loadOlder = async () => {
     setIsLoadingOlder(true);
     try {
-      const page = await fetchOlderNotifications(all[all.length - 1].id);
+      // BE-31 (19 Dec): `before` is the oldest shown notification's time, not its id
+      const page = await fetchOlderNotifications(all[all.length - 1].created_at);
       setOlder((current) => [...current, ...page]);
       setHasOlder(page.length >= NOTIFICATION_PAGE_SIZE);
     } catch {

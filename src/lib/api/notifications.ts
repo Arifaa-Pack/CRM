@@ -95,7 +95,7 @@ export async function turnOffPush(): Promise<PushState> {
 /** The backend sends 50 at a time; a full page means there may be older ones. */
 export const NOTIFICATION_PAGE_SIZE = 50;
 
-/** Team review (18 Dec): the page of notifications before the oldest one shown (`before` = its id). */
+/** Team review (18 Dec): the page of notifications before the oldest one shown (`before` = its created_at, BE-31). */
 export async function fetchOlderNotifications(before: string): Promise<Notification[]> {
   return unwrap(await api.GET("/v1/notifications", { params: { query: { before } } })).items;
 }
