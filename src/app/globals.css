@@ -264,3 +264,20 @@ input[role="combobox"]::placeholder {
   font-weight: 600;
   letter-spacing: 0.025em;
 }
+
+/* Team review (19 Dec): no up / down arrows in number boxes anywhere; the number is typed. */
+input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Team review (19 Dec): a button in a table cell doesn't grow on hover: the cell cuts off what spills out, so only part
+   of its edge showed. Its edge and fill still change. */
+td .press:hover {
+  scale: none;
+}

@@ -7,14 +7,14 @@ import { can } from "@/config/roles";
 import { useDeals } from "@/lib/api/crm";
 import type { Order } from "@/lib/api/deal-work";
 import { useOrders } from "@/lib/api/records";
-import { formatDate } from "@/lib/format";
+import { formatDate, humanize } from "@/lib/format";
 import { useSession } from "@/store/session";
-import { SearchBox } from "@/components/DataTable";
+import { type Column, DataTable, SearchBox } from "@/components/DataTable";
+import { SideDrawer } from "@/components/SideDrawer";
 import { ExportButtons } from "@/components/ExportButtons";
 import { OrderNextStep, OrderProgress, statusLine } from "@/components/orders/OrderFlow";
 import { ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
 import { useUrlTab } from "@/hooks/useRemembered";
-import { Pagination, usePaging } from "@/components/Pagination";
 
 const FILTERS = [
   { id: "", label: "All" },
@@ -26,6 +26,8 @@ const FILTERS = [
 ] as const;
 
 type Filter = (typeof FILTERS)[number]["id"];
+
+const statusLabel = (status: string) => FILTERS.find((filter) => filter.id === status)?.label ?? humanize(status);
 
 /** One order as a card (the same on a phone): number, deal, progress, the dated status, tracking and the next step. */
 function OrderCard({ order, dealNumber, buyerName, canUpdate, canCancel }: { order: Order; dealNumber: string | undefined; buyerName: string | undefined; canUpdate: boolean; canCancel: boolean }) {
@@ -73,8 +75,17 @@ export function OrdersScreen() {
     return deal && (deal.buyer_identified ? deal.buyer_name || undefined : "Website visitor");
   };
   const needle = search.trim().toLowerCase();
-  const shown = orders?.filter((order) => !needle || `${order.number} ${dealNumberOf(order) ?? ""} ${buyerOf(order) ?? ""}`.toLowerCase().includes(needle)) ?? [];
-  const paging = usePaging(shown);
+  // Team review (19 Dec): the newest order first.
+  const shown = (orders?.filter((order) => !needle || `${order.number} ${dealNumberOf(order) ?? ""} ${buyerOf(order) ?? ""}`.toLowerCase().includes(needle)) ?? []).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  // Team review (19 Dec): the orders in a table; a row opens the order's card (unchanged) in a side panel.
+  const [openId, setOpenId] = useState<string | null>(null);
+  const openOrder = orders?.find((order) => order.id === openId);
+  const columns: Column<Order>[] = [
+    { label: "Buyer", cell: (order) => buyerOf(order) ?? "—", sub: (order) => order.number, width: "32%" },
+    { label: "Deal", cell: (order) => dealNumberOf(order) ?? "—", width: "22%" },
+    { label: "Status", cell: (order) => statusLabel(order.status), width: "24%" },
+    { label: "Ordered", cell: (order) => formatDate(order.created_at), width: "22%" },
+  ];
 
   const tabs = FILTERS.map((filter) => {
     const count = allOrders?.filter((order) => !filter.id || order.status === filter.id).length;
@@ -107,14 +118,30 @@ export function OrdersScreen() {
           <p className="mt-1 text-sm text-neutral-500">{status ? "Orders show here when they reach this step." : "Orders appear when a deal is marked Won."}</p>
         </div>
       ) : (
-        <>
-          <ul className="space-y-3">
-            {paging.pageItems.map((order) => (
-              <OrderCard key={order.id} order={order} dealNumber={dealNumberOf(order)} buyerName={buyerOf(order)} canUpdate={canUpdate} canCancel={canCancel} />
-            ))}
+        <DataTable
+          rows={shown}
+          columns={columns}
+          rowKey={(order) => order.id}
+          activeKey={openId}
+          onRowClick={(order) => setOpenId(order.id)}
+          minWidth={600}
+          mobileCard={(order) => (
+            <>
+              <p className="flex justify-between gap-3 text-sm font-medium">
+                <span className="truncate">{buyerOf(order) ?? order.number}</span>
+                <span className="shrink-0 text-xs text-neutral-500">{statusLabel(order.status)}</span>
+              </p>
+              <p className="mt-0.5 truncate text-xs text-neutral-500">{[dealNumberOf(order), formatDate(order.created_at)].filter(Boolean).join(" · ")}</p>
+            </>
+          )}
+        />
+      )}
+      {openOrder && (
+        <SideDrawer title="Order" onClose={() => setOpenId(null)}>
+          <ul>
+            <OrderCard order={openOrder} dealNumber={dealNumberOf(openOrder)} buyerName={buyerOf(openOrder)} canUpdate={canUpdate} canCancel={canCancel} />
           </ul>
-          <Pagination {...paging} />
-        </>
+        </SideDrawer>
       )}
     </>
   );

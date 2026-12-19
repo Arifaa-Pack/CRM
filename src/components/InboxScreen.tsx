@@ -7,10 +7,11 @@ import { useOrders } from "@/lib/api/records";
 import { useNow } from "@/hooks/useNow";
 import { useStoredState, useUrlTab } from "@/hooks/useRemembered";
 import { inboxKindLabel, inboxTabLabel, inboxTabOf, isClosableTask, markTasksDone } from "@/lib/api/tasks";
+import { capitalize } from "@/lib/format";
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { Dropdown } from "@/components/Dropdown";
 import { ConfirmButton } from "@/components/ConfirmButton";
-import { DUE_OPTIONS, type Due, InboxDrawer, byUrgency, dueGroupOf, inboxColumns, inboxKey } from "@/components/InboxTable";
+import { DUE_OPTIONS, type Due, InboxDrawer, byDueLatestFirst, dueGroupOf, inboxColumns, inboxKey } from "@/components/InboxTable";
 import { OrderHistoryList } from "@/components/records/OrderHistoryScreen";
 import { PageHeader, ErrorState, LoadingState, SegmentedControl } from "@/components/ui";
 
@@ -58,7 +59,7 @@ export function InboxScreen() {
     .filter((item) => !filters.due || dueGroupOf(item, now) === filters.due)
     .filter((item) => !filters.deal || item.deal_id === filters.deal)
     .filter((item) => !query || `${item.title} ${item.title_en ?? ""} ${item.deal_number} ${buyerOf(item) ?? ""} ${inboxKindLabel(item.kind)}`.toLowerCase().includes(query))
-    .sort(byUrgency);
+    .sort(byDueLatestFirst);
   const dealOptions = [...new Map(inbox.map((item) => [item.deal_id, [buyerOf(item), item.deal_number].filter(Boolean).join(" · ")])).entries()].map(([value, label]) => ({ value, label }));
   const isFiltered = Boolean(filters.due || filters.deal || query);
   const openItem = inbox.find((item) => inboxKey(item) === openKey);
@@ -128,7 +129,7 @@ export function InboxScreen() {
             mobileCard={(item) => (
               <>
                 <p className="flex justify-between gap-3 text-sm font-semibold">
-                  <span className="truncate">{item.title}</span>
+                  <span className="truncate">{capitalize(item.title)}</span>
                   <span className={`shrink-0 text-xs ${item.overdue ? "font-bold" : "font-medium text-neutral-500"}`}>{inboxColumns(now, buyerOf)[3].cell(item)}</span>
                 </p>
                 <p className="mt-0.5 truncate text-xs text-neutral-600">{[buyerOf(item), item.deal_number, inboxKindLabel(item.kind)].filter(Boolean).join(" · ")}</p>

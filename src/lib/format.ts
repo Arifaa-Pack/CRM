@@ -155,3 +155,6 @@ export function tidyCategory(category: string): string {
   const text = words === words.toUpperCase() ? words.toLowerCase() : words;
   return text.replace(/(^|\s)(\S)/g, (_, space: string, letter: string) => space + letter.toUpperCase());
 }
+
+/** The first letter in capitals ("pricing needed" → "Pricing needed"), whatever the backend sends (team review, 19 Dec). */
+export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

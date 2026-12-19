@@ -60,7 +60,9 @@ export function Dropdown({
   }, [isOpen]);
   const selectedIndex = options.findIndex((option) => option.value === value);
   const needle = query.trim().toLowerCase();
-  const shown = needle ? options.filter((option) => option.label.toLowerCase().includes(needle)) : options;
+  // Team review (19 Dec): "in" lists India first (starts with it), then the other names that contain it, each A to Z as given.
+  const startsWithNeedle = (option: { label: string }) => option.label.toLowerCase().startsWith(needle);
+  const shown = needle ? [...options.filter(startsWithNeedle), ...options.filter((option) => !startsWithNeedle(option) && option.label.toLowerCase().includes(needle))] : options;
 
   // The row the keys are on stays in view in a long list.
   useEffect(() => {

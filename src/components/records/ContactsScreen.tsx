@@ -13,6 +13,8 @@ import { showToast } from "@/components/Toaster";
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { ExportButtons } from "@/components/ExportButtons";
 import { CompanyEditor, ContactEditor } from "@/components/records/RecordEditors";
+import { UserEditor } from "@/components/settings/UsersSettings";
+import { useStaffAccounts } from "@/lib/api/admin";
 import { Button, ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
 import { useUrlTab } from "@/hooks/useRemembered";
 
@@ -90,7 +92,7 @@ function CompanyCard({ company }: { company: Company }) {
 
 /** §20.6 contacts and companies: search, open one to edit it, add a company. */
 export function ContactsScreen() {
-  const { role } = useSession();
+  const { role, user } = useSession();
   const canSeeTeam = can(role, "LIST_STAFF");
   const linked = useSearchParams();
   // /contacts?company=<id> opens that company (#211), like ?contact=<id> opens a contact
@@ -101,6 +103,10 @@ export function ContactsScreen() {
   // The clients are listed on Client, and on All with the staff.
   const listsClients = tab === "contacts" && !showTeam;
   const staff = useStaff(showAll || showTeam);
+  // Team review (19 Dec): a team member's row opens their form too (the same form as Settings > Users).
+  const staffAccounts = useStaffAccounts(showAll || showTeam);
+  const [openStaffId, setOpenStaffId] = useState<string | null>(null);
+  const openStaff = staffAccounts.data?.find((account) => account.id === openStaffId);
   const [search, setSearch] = useState("");
   const query = useDebounced(search.trim());
   // #182: /contacts?contact=<id> opens that contact (the link on a deal's "Probably ..." line)
@@ -109,8 +115,8 @@ export function ContactsScreen() {
   const editorRef = useRef<HTMLDivElement>(null);
   // The form opens above the list: bring it into view, or a tap low on a phone's list seems to do nothing.
   useEffect(() => {
-    if (openId || isAddingCompany) editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [openId, isAddingCompany]);
+    if (openId || openStaffId || isAddingCompany) editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [openId, openStaffId, isAddingCompany]);
   const contacts = useContacts(listsClients ? query : null);
   const companies = useCompanies(tab === "companies" ? query : null);
   // The backend searches company names only, so a city or country is matched here, in the full list.
@@ -212,6 +218,9 @@ export function ContactsScreen() {
       </div>
 
       <div ref={editorRef} className="mb-4 scroll-mt-4 empty:hidden">
+        {(showAll || showTeam) && openStaff && staffAccounts.data && (
+          <UserEditor key={openStaff.id} account={openStaff} staff={staffAccounts.data} canManage={can(role, "MANAGE_USERS")} selfId={user?.id} onClose={() => setOpenStaffId(null)} />
+        )}
         {listsClients &&
           openId &&
           (openContact.data?.id === openId ? (
@@ -241,9 +250,9 @@ export function ContactsScreen() {
             rows={allRows}
             columns={allColumns}
             rowKey={(person) => `${person.kind}-${person.kind === "staff" ? person.member.id : person.contact.id}`}
-            activeKey={openId ? `client-${openId}` : null}
-            // A client opens their form; a staff member has nothing to edit here.
-            onRowClick={(person) => person.kind === "client" && setOpenId(person.contact.id)}
+            activeKey={openId ? `client-${openId}` : openStaffId ? `staff-${openStaffId}` : null}
+            // A client opens their contact form, a team member their staff form.
+            onRowClick={(person) => (person.kind === "client" ? (setOpenStaffId(null), setOpenId(person.contact.id)) : (setOpenId(null), setOpenStaffId(person.member.id)))}
             emptyText="No contacts found"
             mobileCard={(person) =>
               person.kind === "client" ? (
@@ -271,6 +280,8 @@ export function ContactsScreen() {
             rows={teamRows}
             columns={teamColumns}
             rowKey={(member) => member.id}
+            activeKey={openStaffId}
+            onRowClick={(member) => setOpenStaffId(member.id)}
             emptyText="No staff found"
             mobileCard={(member) => (
               <>

@@ -58,15 +58,25 @@ export function TopSalespeople({ salespeople, onPick }: { salespeople: Salespers
     .map((row, index) => ({ ...row, rank: index + 1 }))
     .filter((row) => !needle || row.name.toLowerCase().includes(needle));
   return (
-    <section className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-lg font-medium tracking-tight">Top salespeople</h3>
-        <SearchBox value={search} onChange={setSearch} placeholder="Search" />
-      </div>
-      <div className={SCROLL_BOX}>
-        <DataTable rows={rows} columns={TOP_COLUMNS} rowKey={(row) => row.user_id} onRowClick={onPick && ((row) => onPick(row.user_id))} minWidth={420} pageSize={Infinity} emptyText={needle ? "Nobody matches your search" : "No salespeople"} mobileCard={TopCard} />
-      </div>
-    </section>
+    // Team review (19 Dec): its own card, the title and search inside it; a long list scrolls under fixed headings.
+    <div className="flex max-h-[26rem] flex-col [&>section]:min-h-0">
+      <DataTable
+        rows={rows}
+        columns={TOP_COLUMNS}
+        rowKey={(row) => row.user_id}
+        onRowClick={onPick && ((row) => onPick(row.user_id))}
+        minWidth={420}
+        pageSize={Infinity}
+        emptyText={needle ? "Nobody matches your search" : "No salespeople"}
+        mobileCard={TopCard}
+        header={
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-lg font-medium tracking-tight">Top salespeople</h3>
+            <SearchBox value={search} onChange={setSearch} placeholder="Search" />
+          </div>
+        }
+      />
+    </div>
   );
 }
 

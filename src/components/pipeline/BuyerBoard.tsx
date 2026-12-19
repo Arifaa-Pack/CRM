@@ -102,15 +102,22 @@ export function BuyerBoard({ cards, ownerName }: { cards: BuyerCard[]; ownerName
  * One buyer's deals, newest first, in the same table as every list (team review, 19 Dec: with headings, white hover);
  * a row opens the deal.
  */
+/** "D-2026-00010" → "D-10": the deal's own count, without the year and the leading zeros. */
+const shortDealNumber = (number: string) => {
+  const count = Number(number.split("-").at(-1));
+  return Number.isFinite(count) ? `D-${count}` : number;
+};
+
 function BuyerDeals({ card, ownerName, now }: { card: BuyerCard; ownerName: (id: string | null) => string; now: number | null }) {
   const router = useRouter();
   type BuyerDeal = BuyerCard["deals"][number];
   const columns: Column<BuyerDeal>[] = [
-    { label: "Deal", cell: (deal) => deal.number, width: "14%" },
-    { label: "Product", cell: (deal) => productsLine(deal.products), width: "32%" },
-    { label: "Stage", cell: stageOf, width: "20%" },
-    { label: "Owner", cell: (deal) => ownerName(deal.owner_user_id), width: "16%" },
-    { label: "Updated", cell: (deal) => (now === null ? "" : formatRelative(deal.updated_at, now)), width: "18%" },
+    // Team review (19 Dec): the short number (D-2026-00010 → D-10); the full one shows on hover.
+    { label: "Deal", cell: (deal) => <span className="whitespace-nowrap" title={deal.number}>{shortDealNumber(deal.number)}</span>, width: "14%" },
+    { label: "Product", cell: (deal) => productsLine(deal.products), wrap: true, width: "32%" },
+    { label: "Stage", cell: stageOf, wrap: true, width: "20%" },
+    { label: "Owner", cell: (deal) => ownerName(deal.owner_user_id), wrap: true, width: "16%" },
+    { label: "Updated", cell: (deal) => (now === null ? "" : formatRelative(deal.updated_at, now)), wrap: true, width: "16%" },
   ];
   return (
     <DataTable
@@ -118,7 +125,7 @@ function BuyerDeals({ card, ownerName, now }: { card: BuyerCard; ownerName: (id:
       columns={columns}
       rowKey={(deal) => deal.id}
       onRowClick={(deal) => router.push(`/deals/${deal.id}`)}
-      minWidth={560}
+      minWidth={480}
       pageSize={Infinity}
       emptyText="No deals"
       mobileCard={(deal) => (

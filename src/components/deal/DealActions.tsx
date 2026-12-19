@@ -77,6 +77,7 @@ function WonForm({ deal, onClose }: { deal: DealDetail; onClose: () => void }) {
 
   return (
     <FormCard
+      plain
       submitLabel="Mark won"
       canSubmit={!advance.amount || advance.currency.trim().length === 3}
       onCancel={onClose}

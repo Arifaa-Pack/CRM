@@ -34,15 +34,12 @@ export function BarList({ title, entries: allEntries, format = (value) => value.
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-medium tracking-tight">{title}</h2>
         {action}
+        {/* Team review (19 Dec): the search at the top right, beside the title. */}
+        {searchable && allEntries.length > 0 && <SearchBox value={search} onChange={setSearch} placeholder="Search" />}
       </div>
-      {searchable && allEntries.length > 0 && (
-        <div className="mb-4">
-          <SearchBox value={search} onChange={setSearch} placeholder="Search" />
-        </div>
-      )}
       {entries.length === 0 && <p className={`text-sm ${isDark ? "text-neutral-500" : "text-neutral-400"}`}>{allEntries.length && needle ? "Nothing matches your search" : emptyText}</p>}
-      {/* A long list scrolls inside the card (team review, 19 Dec). */}
-      <ul className="group/bars scroll-thin max-h-80 space-y-3 overflow-y-auto pr-1">
+      {/* A long list scrolls inside the card (team review, 19 Dec); a searchable one keeps the same height while it narrows. */}
+      <ul className={`group/bars scroll-thin space-y-3 overflow-y-auto pr-1 ${searchable && allEntries.length > 0 ? "h-64" : "max-h-80"}`}>
         {entries.map(({ entry: [label, value], row }) => (
           <li
             key={label}

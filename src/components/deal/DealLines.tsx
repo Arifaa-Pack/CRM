@@ -97,6 +97,9 @@ function DeleteLine({ deal, line, onClose }: { deal: DealDetail; line: DealLine;
 }
 
 /** Every product line of the deal; staff who may edit the deal add, change or delete lines. */
+/** Sent when a product form opens on the deal page, so the quote comparison closes (team review, 19 Dec). */
+export const DEAL_FORM_OPENED = "deal-form-opened";
+
 export function DealLines({ deal }: { deal: DealDetail }) {
   const { role } = useSession();
   const { data: products } = useProducts();
@@ -106,7 +109,9 @@ export function DealLines({ deal }: { deal: DealDetail }) {
   const formRef = useRef<HTMLDivElement>(null);
   // The form opens at the top of the card, like New company on Contacts (usability review, 18 Dec), and comes into view.
   useEffect(() => {
-    if (editing) formRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    if (!editing) return;
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    window.dispatchEvent(new Event(DEAL_FORM_OPENED));
   }, [editing]);
   const canEdit = can(role, "EDIT_DEAL_LINES") && !isClosedStage(deal.stage);
   const lines = deal.requirements;

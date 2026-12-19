@@ -26,7 +26,8 @@ interface RequestFilters {
 const NO_FILTERS: RequestFilters = { type: "", owner: "", escalated: "", deal: "" };
 
 /** Overdue and soonest due first (team review, 18 Dec, item 63). */
-const byDue = (a: ChangeRequest, b: ChangeRequest) => a.sla_due_at.localeCompare(b.sla_due_at);
+// Team review (19 Dec): the latest due time first, like every time list.
+const byDue = (a: ChangeRequest, b: ChangeRequest) => b.sla_due_at.localeCompare(a.sla_due_at);
 
 /**
  * §13: every change request the buyer made, open ones overdue first. Laid out like the Catalog (team review, 19 Dec):

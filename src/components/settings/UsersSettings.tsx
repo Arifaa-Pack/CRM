@@ -103,7 +103,7 @@ function NewUserForm({ onClose }: { onClose: () => void }) {
  * Name, role, phone, active, and what the person is given (§9: languages, countries, product categories) and how
  * they are alerted; plus away with a backup (§9.3). Admin edits users; the manager can set availability.
  */
-function UserEditor({ account, staff, canManage, selfId, onClose }: { account: StaffAccount; staff: StaffAccount[]; canManage: boolean; selfId: string | undefined; onClose: () => void }) {
+export function UserEditor({ account, staff, canManage, selfId, onClose }: { account: StaffAccount; staff: StaffAccount[]; canManage: boolean; selfId: string | undefined; onClose: () => void }) {
   const [fullName, setFullName] = useState(account.full_name);
   const [role, setRole] = useState(account.role);
   const [phone, setPhone] = useState(account.phone_e164 ?? "");

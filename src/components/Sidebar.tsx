@@ -11,6 +11,7 @@ import { useSession } from "@/store/session";
 import { BrandMark } from "@/components/BrandMark";
 import { ProfileMenu } from "@/components/ProfileMenu";
 import { useSmoothScroll } from "@/hooks/useSmoothScroll";
+import { useTypedNumbers } from "@/hooks/useTypedNumbers";
 
 const NAV_ITEMS: { href: string; label: string; icon: typeof Inbox; matches: string[]; permission?: Permission }[] = [
   { href: "/", label: "Overview", icon: LayoutDashboard, matches: [] },
@@ -103,6 +104,8 @@ function PhoneMenu() {
 export function Sidebar() {
   const scroller = useRef<HTMLDivElement>(null);
   useSmoothScroll(scroller);
+  // The sidebar is on every CRM screen, so number boxes everywhere are typed only.
+  useTypedNumbers();
   return (
     <aside className="panel relative z-50 flex items-center justify-between gap-3 px-3 py-2.5 md:sticky md:top-4 md:h-[calc(100vh-2rem)] md:w-60 md:shrink-0 md:flex-col md:items-stretch md:justify-start md:p-4 md:pt-6">
       <PhoneMenu />

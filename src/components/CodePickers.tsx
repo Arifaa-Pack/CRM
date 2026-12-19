@@ -30,7 +30,8 @@ interface CodeSelectProps {
 
 export function CountrySelect({ label, value, onChange, className, emptyLabel }: CodeSelectProps) {
   const options = optionsOf(COUNTRY_CODES, [value], countryName);
-  return <Select label={label} className={className} value={value} onChange={(event) => onChange(event.target.value)} options={emptyLabel ? [{ value: "", label: emptyLabel }, ...options] : options} />;
+  // Team review (19 Dec): every country list has a search box.
+  return <Select label={label} className={className} value={value} onChange={(event) => onChange(event.target.value)} options={emptyLabel ? [{ value: "", label: emptyLabel }, ...options] : options} searchable />;
 }
 
 export function LanguageSelect({ label, value, onChange, className, emptyLabel }: CodeSelectProps) {
@@ -48,7 +49,7 @@ interface CodeListProps {
 }
 
 /** Several codes as black name pills (× removes one) and an "Add…" list for the rest. */
-function CodeList({ label, values, onChange, className, emptyText, codes, nameOf }: CodeListProps & { codes: string[]; nameOf: (code: string) => string }) {
+function CodeList({ label, values, onChange, className, emptyText, codes, nameOf, searchable }: CodeListProps & { codes: string[]; nameOf: (code: string) => string; searchable?: boolean }) {
   const remaining = optionsOf(codes, [], nameOf).filter((option) => !values.includes(option.value));
   return (
     <Field label={label} className={className}>
@@ -63,12 +64,12 @@ function CodeList({ label, values, onChange, className, emptyText, codes, nameOf
         ))}
         {values.length === 0 && emptyText && <span className="text-sm text-neutral-500">{emptyText}</span>}
         {remaining.length > 0 && (
-          <Dropdown label={`Add to ${label}`} value="" options={[{ value: "", label: "Add…" }, ...remaining]} onChange={(code) => code && onChange([...values, code])} className={`${INPUT} w-44`} />
+          <Dropdown label={`Add to ${label}`} value="" options={[{ value: "", label: "Add…" }, ...remaining]} onChange={(code) => code && onChange([...values, code])} className={`${INPUT} w-44`} searchable={searchable} />
         )}
       </div>
     </Field>
   );
 }
 
-export const CountryList = (props: CodeListProps) => <CodeList {...props} codes={COUNTRY_CODES} nameOf={countryName} />;
+export const CountryList = (props: CodeListProps) => <CodeList {...props} codes={COUNTRY_CODES} nameOf={countryName} searchable />;
 export const LanguageList = (props: CodeListProps) => <CodeList {...props} codes={LANGUAGE_CODES} nameOf={languageName} />;

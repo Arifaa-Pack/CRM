@@ -3,8 +3,9 @@ import type { QuoteVersion } from "@/lib/api/crm";
 import { formatCount, formatDate, formatMoney, humanize } from "@/lib/format";
 import { decisionText, sentText } from "@/components/quote/quoteStatus";
 import { TABLE_HEAD_ROW } from "@/components/DataTable";
+import { CAPS_LABEL } from "@/components/ui";
 
-/** The rows compared; a value that changed from the version before it is shown in bold. */
+/** The rows compared; a value that changed from the version before it gets a small black dot. */
 function rowsOf(version: QuoteVersion): [label: string, value: string][] {
   return [
     ["Status", humanize(version.status)],
@@ -42,14 +43,14 @@ export function QuoteCompare({ versions, onClose }: { versions: QuoteVersion[]; 
   const labels = [...new Set(rows.flatMap((row) => [...row.keys()]))];
 
   return (
-    <div className="animate-enter mt-5 overflow-x-auto rounded-3xl border border-neutral-200 bg-white/60 p-3">
+    <div className="animate-enter overflow-x-auto rounded-3xl border border-neutral-200 bg-white/60 p-3">
       <div className="flex items-center justify-between px-3 pb-2">
-        <p className="text-sm font-semibold">Compare versions</p>
+        <p className={CAPS_LABEL}>Compare versions</p>
         <button onClick={onClose} aria-label="Close comparison" className="press grid size-8 place-items-center rounded-full hover-white">
           <X className="size-4" />
         </button>
       </div>
-      {versions.length > 1 && <p className="px-3 pb-3 text-sm text-neutral-600">{summaryOf(versions, rows, labels)}</p>}
+      {versions.length > 1 && <p className="px-3 pb-3 text-sm font-medium">{summaryOf(versions, rows, labels)}</p>}
       <table className="table-hover w-full table-fixed text-sm" style={{ minWidth: 160 + versions.length * 180 }}>
         <thead>
           <tr className={TABLE_HEAD_ROW}>
@@ -62,14 +63,20 @@ export function QuoteCompare({ versions, onClose }: { versions: QuoteVersion[]; 
         <tbody className="divide-y divide-dashed divide-neutral-200">
           {labels.map((label) => (
             <tr key={label}>
-              <td className="truncate px-3 py-2.5 text-xs text-neutral-500">{label}</td>
+              {/* Team review (19 Dec): one look for every row: the labels like the quote table's, every value the same black
+                  and weight; a change is marked with a dot, not with bold or grey. */}
+              <td className={`truncate px-3 py-2.5 ${CAPS_LABEL}`} title={label}>
+                {label}
+              </td>
               {rows.map((row, index) => {
                 const value = row.get(label) ?? "—";
                 const isChanged = index > 0 && value !== (rows[index - 1].get(label) ?? "—");
-                const isNewest = index === rows.length - 1;
                 return (
-                  <td key={versions[index].id} className={`px-3 py-2.5 ${isChanged ? "font-semibold" : ""} ${isNewest || isChanged ? "" : "text-neutral-500"}`}>
-                    {value}
+                  <td key={versions[index].id} className="px-3 py-2.5 font-medium">
+                    <span className="inline-flex items-center gap-2">
+                      {value}
+                      {isChanged && <span className="size-1.5 shrink-0 rounded-full bg-black" title="Changed from the version before" aria-label="changed" />}
+                    </span>
                   </td>
                 );
               })}

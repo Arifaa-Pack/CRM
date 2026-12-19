@@ -8,8 +8,9 @@ import { formatCount, humanize, tidyCategory, unitLabel } from "@/lib/format";
 import { useSession } from "@/store/session";
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { Dropdown } from "@/components/Dropdown";
+import { INPUT } from "@/components/forms";
 import { CONTROL, ClearFiltersButton, FiltersButton } from "@/components/pipeline/PipelineToolbar";
-import { Button, ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
+import { ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
 import { useUrlTab } from "@/hooks/useRemembered";
 import { CsvButton } from "@/components/ExportButtons";
 
@@ -28,11 +29,10 @@ interface Draft {
 /** The quantity box, typed in the item's unit (sent unchanged as StockIn.unit). */
 function QuantityInput({ item, value, onChange, onEnter }: { item: StockItem; value: string; onChange: (value: string) => void; onEnter: () => void }) {
   return (
-    // Team review (19 Dec): a simple box: one thin grey line (black while typing), no glow or second ring, and
-    // nothing written inside it (the Unit column already says the unit).
+    // Team review (19 Dec): the same box as every other form field, not highlighted when Edit opens it, and nothing
+    // written inside it (the Unit column already says the unit).
     <span className="block w-full max-w-36">
       <input
-        autoFocus
         type="number"
         min="0"
         step="any"
@@ -40,7 +40,7 @@ function QuantityInput({ item, value, onChange, onEnter }: { item: StockItem; va
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => event.key === "Enter" && onEnter()}
         aria-label={`Quantity on hand (${unitLabel(item.unit)})`}
-        className="h-9 w-full rounded-full border border-neutral-300 bg-white px-4 text-sm tabular-nums outline-none! focus:border-black [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        className={`${INPUT} h-9 tabular-nums`}
       />
     </span>
   );
@@ -81,23 +81,25 @@ export function StockScreen() {
       </span>
     ) : (
       <span className="flex">
-        <Button variant="secondary" className="h-8 px-4 text-xs" onClick={() => setDraft({ id: item.id, value: item.quantity })}>
+        {/* Team review (19 Dec): shaped like a form's text box; on hover or click the whole edge turns black, all round.
+            No grow-on-hover: inside the table cell (which cuts off what spills out) only part of the edge showed. */}
+        <button type="button" onClick={() => setDraft({ id: item.id, value: item.quantity })} className="h-9 shrink-0 cursor-pointer rounded-full border border-neutral-300 bg-neutral-50 px-5 text-sm font-medium outline-none! transition-colors hover:border-black hover:bg-white focus:border-black focus:bg-white">
           Edit
-        </Button>
+        </button>
       </span>
     );
 
   const onHand = (item: StockItem) => (isEditing(item) && draft ? <QuantityInput item={item} value={draft.value} onChange={(value) => setDraft({ id: item.id, value })} onEnter={() => save(item)} /> : formatCount(item.quantity));
 
-  // A steady rhythm: the four figure columns the same width, all left-aligned, Edit one step after Available.
-  // Item takes what is left; Edit's column is only as wide as the button, so it ends near the right edge.
+  // Team review (19 Dec): even spacing across the card: Item a little wider, then Unit, On hand, Available and Edit in
+  // equal columns, so Edit sits one even step after Available instead of far off at the right edge.
   const columns: Column<StockItem>[] = [
-    { label: "Item", cell: (item) => nameOf(item), sub: (item) => humanize(item.item_type) },
+    { label: "Item", cell: (item) => nameOf(item), sub: (item) => humanize(item.item_type), width: "32%" },
     // Its own column (team request), so the numbers are plain counts in this unit.
-    { label: "Unit", cell: (item) => unitLabel(item.unit), width: "15%" },
-    { label: "On hand", cell: onHand, width: "15%" },
-    { label: "Available", cell: (item) => <span className="font-semibold">{formatCount(availableOf(item))}</span>, width: "15%" },
-    { label: "", cell: actions, width: "6rem" },
+    { label: "Unit", cell: (item) => unitLabel(item.unit), width: "17%" },
+    { label: "On hand", cell: onHand, width: "17%" },
+    { label: "Available", cell: (item) => <span className="font-semibold">{formatCount(availableOf(item))}</span>, width: "17%" },
+    { label: "", cell: actions, width: "17%" },
   ];
 
   /** One item as a card on a phone, with the same edit box and buttons. */

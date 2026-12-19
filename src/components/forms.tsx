@@ -53,25 +53,29 @@ export function Select({
   options,
   value,
   onChange,
+  searchable,
 }: {
   label: string;
   className?: string;
   options: readonly { value: string; label: string }[];
   value: string;
   onChange: (event: { target: { value: string } }) => void;
+  /** A search box at the top of the list (long lists such as countries). */
+  searchable?: boolean;
 }) {
   return (
     <Field label={label} className={className}>
-      <Dropdown label={label} value={value} options={options} onChange={(next) => onChange({ target: { value: next } })} className={INPUT} />
+      <Dropdown label={label} value={value} options={options} onChange={(next) => onChange({ target: { value: next } })} className={INPUT} searchable={searchable} />
     </Field>
   );
 }
 
 /** A form inside a card: its fields, then Save / Cancel at the bottom. */
-export function FormCard({ title, submitLabel, canSubmit = true, onSubmit, onCancel, children }: { title?: string; submitLabel: string; canSubmit?: boolean; onSubmit: () => void; onCancel: () => void; children: ReactNode }) {
+export function FormCard({ title, submitLabel, canSubmit = true, onSubmit, onCancel, children, plain = false }: { title?: string; submitLabel: string; canSubmit?: boolean; onSubmit: () => void; onCancel: () => void; children: ReactNode; plain?: boolean }) {
   return (
     <form
-      className="animate-enter panel space-y-4 p-5 sm:p-6"
+      // `plain`: no card of its own, for a form that already sits in a panel (Mark won's side panel, team review 19 Dec).
+      className={plain ? "space-y-4" : "animate-enter panel space-y-4 p-5 sm:p-6"}
       onSubmit={(event) => {
         event.preventDefault();
         if (canSubmit) onSubmit();

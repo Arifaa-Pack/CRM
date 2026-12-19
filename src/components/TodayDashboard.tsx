@@ -6,13 +6,13 @@ import { STAGES, isClosedStage } from "@/config/stages";
 import { useSalespersonBoard } from "@/lib/api/admin";
 import { type Deal, type InboxItem, useDeals, useInbox } from "@/lib/api/crm";
 import { inboxKindLabel, inboxTabLabel, inboxTabOf } from "@/lib/api/tasks";
-import { localIsoDate, personName } from "@/lib/format";
+import { capitalize, localIsoDate, personName } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
 import { type ChartPoint, ColumnChart, DonutChart, LineChart } from "@/components/charts/OverviewCharts";
 import { FollowUpsPanel, groupFollowUps } from "@/components/FollowUpsPanel";
-import { DUE_OPTIONS, type Due, byUrgency, dueGroupOf, inboxColumns, inboxKey } from "@/components/InboxTable";
+import { DUE_OPTIONS, type Due, byDueLatestFirst, dueGroupOf, inboxColumns, inboxKey } from "@/components/InboxTable";
 import { Dropdown } from "@/components/Dropdown";
 import { DataTable, SearchBox } from "@/components/DataTable";
 import Link from "next/link";
@@ -86,7 +86,7 @@ function InboxPanel({ items: unsorted, now, deals }: { items: InboxItem[]; now: 
   const items = unsorted
     .filter((item) => (!type || item.kind === type) && (!due || dueGroupOf(item, now) === due))
     .filter((item) => !needle || `${item.title} ${item.title_en ?? ""} ${item.deal_number} ${buyerOf(item) ?? ""} ${inboxKindLabel(item.kind)}`.toLowerCase().includes(needle))
-    .sort(byUrgency);
+    .sort(byDueLatestFirst);
   return (
     <DataTable
       rows={items.slice(0, LIST_LIMIT)}
@@ -111,7 +111,7 @@ function InboxPanel({ items: unsorted, now, deals }: { items: InboxItem[]; now: 
       }
       mobileCard={(item) => (
         <>
-          <p className="truncate text-sm font-semibold">{item.title}</p>
+          <p className="truncate text-sm font-semibold">{capitalize(item.title)}</p>
           <p className="mt-0.5 truncate text-xs text-neutral-600">{[buyerOf(item), item.deal_number].filter(Boolean).join(" · ")}</p>
         </>
       )}
