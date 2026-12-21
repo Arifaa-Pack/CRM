@@ -3,6 +3,7 @@ import { GlassBackdrop } from "@/components/GlassBackdrop";
 import { NavigationSpinner } from "@/components/PageSpinner";
 import { Sidebar } from "@/components/Sidebar";
 import { TopBar } from "@/components/TopBar";
+import { Suspense } from "react";
 import { SessionProvider } from "@/store/session";
 
 /** The CRM screens: glass backdrop, sidebar and top bar around every page. */
@@ -18,7 +19,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
       </div>
       <CommandPalette />
-      <NavigationSpinner />
+      {/* Reads the URL, so it waits inside Suspense (deal pages are made at runtime). */}
+      <Suspense fallback={null}>
+        <NavigationSpinner />
+      </Suspense>
     </SessionProvider>
   );
 }

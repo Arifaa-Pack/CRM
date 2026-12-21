@@ -4,7 +4,7 @@ import { Bell, Search, ShieldAlert } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useRef, useState } from "react";
+import { Suspense, useCallback, useRef, useState } from "react";
 import { hasMfaSession } from "@/lib/api/client";
 import { useInbox } from "@/lib/api/crm";
 import { byAttention, inboxKindLabel, isPricingNeeded } from "@/lib/api/tasks";
@@ -137,28 +137,38 @@ function EmailCodeNotice() {
 /** Leads has its own search, owner and filters, so the deal search is left out of the bar there (usability review, 18 Dec). */
 const PAGES_WITHOUT_SEARCH = ["/pipeline"];
 
+/** Reads the URL, so it waits inside Suspense: deal pages are made at runtime (the Sidebar does the same). */
+function SearchForPage() {
+  return PAGES_WITHOUT_SEARCH.includes(usePathname()) ? null : <GlobalSearchButton />;
+}
+
+function GlobalSearchButton() {
+  return (
+    <button
+      onClick={openCommandPalette}
+      aria-label="Global search: deals, contacts, companies, products and orders"
+      title="Search deals, contacts, companies, products and orders (Ctrl+K)"
+      className="group press glass flex h-11 flex-1 items-center gap-3 rounded-full py-1.5 pr-4 pl-1.5 text-sm text-neutral-400 shadow-sm hover-white hover:text-black lg:w-80 lg:flex-none"
+    >
+      <span className="grid size-8 place-items-center rounded-full bg-black text-white transition-transform duration-500 group-hover:rotate-90">
+        <Search className="size-3.5" />
+      </span>
+      {/* Looks like the other search boxes' placeholder (usability review, 18 Dec). */}
+      <span className="min-w-0 flex-1 truncate text-left font-semibold tracking-wide text-neutral-600 group-hover:text-black">Global Search</span>
+    </button>
+  );
+}
+
 export function TopBar() {
-  const hasSearch = !PAGES_WITHOUT_SEARCH.includes(usePathname());
   return (
     <header className="flex items-center justify-between gap-2 px-1 pt-1 pb-4 md:px-4 md:pb-5">
       {/* The page's title is drawn here (PageTitle). */}
       <div id={PAGE_TITLE_SLOT} className="max-w-[60%] min-w-0 shrink-0" />
       <EmailCodeNotice />
       <div className="flex flex-1 items-center justify-end gap-2">
-        {hasSearch && (
-        <button
-          onClick={openCommandPalette}
-          aria-label="Global search: deals, contacts, companies, products and orders"
-          title="Search deals, contacts, companies, products and orders (Ctrl+K)"
-          className="group press glass flex h-11 flex-1 items-center gap-3 rounded-full py-1.5 pr-4 pl-1.5 text-sm text-neutral-400 shadow-sm hover-white hover:text-black lg:w-80 lg:flex-none"
-        >
-          <span className="grid size-8 place-items-center rounded-full bg-black text-white transition-transform duration-500 group-hover:rotate-90">
-            <Search className="size-3.5" />
-          </span>
-          {/* Looks like the other search boxes' placeholder (usability review, 18 Dec). */}
-          <span className="min-w-0 flex-1 truncate text-left font-semibold tracking-wide text-neutral-600 group-hover:text-black">Global Search</span>
-        </button>
-        )}
+        <Suspense fallback={<GlobalSearchButton />}>
+          <SearchForPage />
+        </Suspense>
         <AttentionBell />
       </div>
     </header>

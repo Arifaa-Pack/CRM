@@ -22,7 +22,7 @@ import { QuoteEditForm } from "@/components/quote/QuoteEditForm";
 import { FinalQuoteForm } from "@/components/quote/FinalQuoteForm";
 import { decisionText, sentText } from "@/components/quote/quoteStatus";
 import { QuoteLines } from "@/components/quote/QuoteLines";
-import { Button, Section } from "@/components/ui";
+import { Button, CAPS_LABEL, Section } from "@/components/ui";
 import { Dropdown } from "@/components/Dropdown";
 import { QuoteCosts } from "@/components/quote/QuoteCosts";
 
@@ -377,9 +377,10 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
 
       {currentQuote.cover_note && <p className="mt-4 rounded-2xl bg-black/[0.03] px-4 py-3 text-sm">“{currentQuote.cover_note}”</p>}
       {currentQuote.clauses.length > 0 && (
-        <div className="mt-4">
-          <p className="mb-1 text-xs text-neutral-500">Clauses</p>
-          <ol className="list-decimal space-y-0.5 pl-5 text-sm text-neutral-700">
+        // Team review (21 Dec): the same bold heading as Cost and margin, the clauses in dark text on a light panel.
+        <div className="mt-5 space-y-2">
+          <p className={`px-1 ${CAPS_LABEL}`}>Clauses</p>
+          <ol className="list-decimal space-y-1.5 rounded-2xl bg-black/[0.03] py-3 pr-4 pl-9 text-sm leading-relaxed text-neutral-800 marker:font-semibold marker:text-black">
             {currentQuote.clauses.map((clause) => (
               <li key={clause}>{clause}</li>
             ))}
