@@ -140,6 +140,13 @@ const SAMPLE_CARTON = 500;
 /** Versions the buyer received (sent, then maybe accepted). */
 export const SENT_STATUSES = ["sent", "accepted"];
 
+/** Clauses on D-1045's quotes (team review, 21 Dec), so the Clauses section can be seen with sample data. */
+const SAMPLE_CLAUSES = [
+  "Prices are valid for 7 days from the quotation date.",
+  "Delivery dates are estimates and are confirmed by our team when the order is placed.",
+  "Ex works (EXW) factory; freight can be quoted separately.",
+];
+
 /** One quote version (the backend builds every quote; the demo copies that): priced from the list, or by hand. */
 export function buildQuoteVersion(dealNumber: number, version: number, lines: QuoteLineDraft[], status: string, createdMs: number, kind = "price_list"): QuoteVersion {
   const subtotal = lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
@@ -147,7 +154,7 @@ export function buildQuoteVersion(dealNumber: number, version: number, lines: Qu
   return {
     id: demoId("quote", dealNumber, version), quote_id: demoId("quote", dealNumber), version_no: version, kind, status, currency: "INR",
     subtotal: subtotal.toFixed(2), vat_rate: String(VAT_RATE), vat_amount: vat.toFixed(2), total: (subtotal + vat).toFixed(2), total_aed: ((subtotal + vat) * INR_TO_AED).toFixed(2),
-    incoterm: "EXW", validity_days: 15, valid_until: toDate(createdMs + 15 * DAY), clauses: [], approver_summary: null,
+    incoterm: "EXW", validity_days: 15, valid_until: toDate(createdMs + 15 * DAY), clauses: dealNumber === 1045 ? SAMPLE_CLAUSES : [], approver_summary: null,
     delivery_time_text: "10–12 days", delivery_place: null, payment_terms_text: null,
     // A quote the buyer received has its stored PDF (CRM-16).
     pdf_s3_key: SENT_STATUSES.includes(status) ? `quotes/${dealNumber}-v${version}.pdf` : null, created_at: toIso(createdMs),

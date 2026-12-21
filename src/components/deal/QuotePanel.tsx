@@ -359,12 +359,16 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
 
       {currentQuote.cover_note && <p className="mt-4 rounded-2xl bg-black/[0.03] px-4 py-3 text-sm">“{currentQuote.cover_note}”</p>}
       {currentQuote.clauses.length > 0 && (
-        // Team review (21 Dec): the same bold heading as Cost and margin; the clauses plain, in black, evenly spaced.
-        <div className="mt-6 space-y-2">
+        // Team review (21 Dec): a white card like the quote table above: the heading inside, each clause with its number in
+        // a small black circle, dark text, a dashed line between clauses.
+        <div className="panel mt-5 px-5 py-4 [background:#fff]">
           <p className={CAPS_LABEL}>Clauses</p>
-          <ol className="list-decimal space-y-1 pl-5 text-sm leading-6 text-black marker:text-neutral-500">
-            {currentQuote.clauses.map((clause) => (
-              <li key={clause}>{clause}</li>
+          <ol className="mt-2 divide-y divide-dashed divide-neutral-200">
+            {currentQuote.clauses.map((clause, index) => (
+              <li key={clause} className="flex items-start gap-3 py-2.5 text-sm leading-6 font-medium text-black">
+                <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-black text-[11px] font-semibold text-white">{index + 1}</span>
+                {clause}
+              </li>
             ))}
           </ol>
         </div>
