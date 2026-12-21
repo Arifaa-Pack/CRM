@@ -32,14 +32,14 @@ export function QuoteLines({ quote, facts = [] }: { quote: QuoteVersion; facts?:
       <div className={`sm:hidden ${TABLE_CARD} px-4`}>
         <ul className={TABLE_BODY}>
           {quote.lines.map((line) => (
-              <li key={line.line_no} className="py-2.5 text-sm">
+              <li key={line.line_no} className="py-2.5 text-sm font-semibold text-black">
                 <p>{itemName(line.description)}</p>
                 <Grey text={isFreight(line) ? "Freight" : line.brand} />
-                <p className="mt-0.5 flex justify-between gap-3 text-neutral-500 tabular-nums">
+                <p className="mt-0.5 flex justify-between gap-3 tabular-nums">
                   <span>
                     {formatCount(line.quantity)} {line.unit} × {formatMoney(line.unit_price, quote.currency)}
                   </span>
-                  <span className="font-medium text-black">{formatMoney(line.line_total, quote.currency)}</span>
+                  <span>{formatMoney(line.line_total, quote.currency)}</span>
                 </p>
               </li>
           ))}
@@ -49,7 +49,7 @@ export function QuoteLines({ quote, facts = [] }: { quote: QuoteVersion; facts?:
             {shownFacts.map(([label, value]) => (
               <div key={label} className="flex items-start justify-between gap-4 py-2.5 text-sm">
                 <dt className={`${CAPS_LABEL} pt-0.5`}>{label}</dt>
-                <dd className="min-w-0 text-right wrap-break-word">{value}</dd>
+                <dd className="min-w-0 text-right font-semibold wrap-break-word text-black">{value}</dd>
               </div>
             ))}
           </dl>
@@ -58,6 +58,7 @@ export function QuoteLines({ quote, facts = [] }: { quote: QuoteVersion; facts?:
       {/* Real data (18 Dec): the Qty, Unit price and Total headings and amounts stay on one line ("QT Y" and "AED 9. 50"
           broke in a narrow card); the item column takes the rest and wraps. A very narrow card scrolls sideways. */}
       <div className={`hidden sm:block ${TABLE_CARD}`}>
+        {/* Team review (21 Dec): every value in black semibold, like Total, not only the Total row. */}
         <table className="table-hover w-full text-sm">
           {quote.lines.length > 0 && (
             <thead>
@@ -71,7 +72,7 @@ export function QuoteLines({ quote, facts = [] }: { quote: QuoteVersion; facts?:
           )}
           <tbody className={TABLE_BODY}>
             {quote.lines.map((line) => (
-                <tr key={line.line_no} className="align-top">
+                <tr key={line.line_no} className="align-top font-semibold text-black">
                   <td className="min-w-48 px-4 py-3">
                     {itemName(line.description)}
                     <Grey text={isFreight(line) ? "Freight" : line.brand} />
@@ -82,7 +83,7 @@ export function QuoteLines({ quote, facts = [] }: { quote: QuoteVersion; facts?:
                   <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
                     {formatMoney(line.unit_price, quote.currency)}
                   </td>
-                  <td className="px-4 py-3 text-right font-medium whitespace-nowrap tabular-nums">{formatMoney(line.line_total, quote.currency)}</td>
+                  <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">{formatMoney(line.line_total, quote.currency)}</td>
                 </tr>
             ))}
           </tbody>
@@ -92,7 +93,7 @@ export function QuoteLines({ quote, facts = [] }: { quote: QuoteVersion; facts?:
                 <tr key={label}>
                   {/* A td, not a th: the white row hover covers td cells, so the whole row lights up. */}
                   <td className={`px-4 py-3 text-left whitespace-nowrap ${CAPS_LABEL}`}>{label}</td>
-                  <td colSpan={3} className="px-4 py-3 text-right tabular-nums">
+                  <td colSpan={3} className="px-4 py-3 text-right font-semibold text-black tabular-nums">
                     {value}
                   </td>
                 </tr>

@@ -243,7 +243,7 @@ export function ContactsScreen() {
       </div>
 
       {active.error && !active.data ? (
-        <ErrorState message={active.error.message} />
+        <ErrorState message={active.error.message} status={active.error.status} />
       ) : showAll ? (
         allRows ? (
           <DataTable

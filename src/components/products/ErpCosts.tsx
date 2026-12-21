@@ -22,7 +22,7 @@ export function ErpCosts() {
   const { data: costs, error } = useErpCosts(isBelowCostOnly, can(role, "SEE_ERP_COSTS") && hasMfa);
 
   if (!hasMfa) return <p className="animate-enter glass rounded-full px-5 py-3 text-sm shadow-sm">ERP costs need the two-step sign-in (authenticator app or emailed code).</p>;
-  if (error && !costs) return <ErrorState message={error.message} />;
+  if (error && !costs) return <ErrorState message={error.message} status={error.status} />;
   if (!costs) return <LoadingState />;
 
   const columns: Column<ErpCost>[] = [

@@ -71,7 +71,7 @@ export function Select({
 }
 
 /** A form inside a card: its fields, then Save / Cancel at the bottom. */
-export function FormCard({ title, submitLabel, canSubmit = true, onSubmit, onCancel, children, plain = false }: { title?: string; submitLabel: string; canSubmit?: boolean; onSubmit: () => void; onCancel: () => void; children: ReactNode; plain?: boolean }) {
+export function FormCard({ title, submitLabel, canSubmit = true, onSubmit, onCancel, children, plain = false, extraActions }: { title?: string; submitLabel: string; canSubmit?: boolean; onSubmit: () => void; onCancel: () => void; children: ReactNode; plain?: boolean; extraActions?: ReactNode }) {
   return (
     <form
       // `plain`: no card of its own, for a form that already sits in a panel (Mark won's side panel, team review 19 Dec).
@@ -91,6 +91,8 @@ export function FormCard({ title, submitLabel, canSubmit = true, onSubmit, onCan
         <Button type="button" variant="secondary" onClick={onCancel}>
           Cancel
         </Button>
+        {/* Other actions on the same row, at the right (the user form's Reset authenticator and Unlock, 21 Dec). */}
+        {extraActions && <div className="ml-auto flex flex-wrap gap-2">{extraActions}</div>}
       </div>
     </form>
   );

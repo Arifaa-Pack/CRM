@@ -2,21 +2,24 @@ import { CheckCheck, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
 import { PageTitle } from "@/components/PageTitle";
+import { StatusPage } from "@/components/StatusPage";
 import { stageLabel } from "@/config/stages";
 import type { DealStage } from "@/lib/api/client";
 import type { Deal } from "@/lib/api/crm";
 
-export type ButtonVariant = "primary" | "secondary";
+export type ButtonVariant = "primary" | "secondary" | "field";
 
 const BUTTON_STYLES: Record<ButtonVariant, string> = {
   primary: "bg-black text-white shadow-md hover:bg-neutral-800 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:shadow-none",
   secondary: "border border-neutral-300 bg-white/70 text-black backdrop-blur hover:border-black disabled:text-neutral-400",
+  // Team review (21 Dec): looks and hovers like an input box (a darker grey edge), no black edge and no growing.
+  field: "border border-neutral-300 bg-neutral-50 text-black transition-colors hover:border-neutral-400 hover:bg-white disabled:text-neutral-400 disabled:hover:border-neutral-300 disabled:hover:bg-neutral-50",
 };
 
 export function Button({ variant = "primary", className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
   return (
     <button
-      className={`press inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed ${BUTTON_STYLES[variant]} ${className}`}
+      className={`${variant === "field" ? "" : "press "}inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed ${BUTTON_STYLES[variant]} ${className}`}
       {...props}
     />
   );
@@ -189,7 +192,9 @@ export function ConfirmedTick({ confirmed }: { confirmed: boolean | null | undef
 }
 
 /** A read that failed: the backend's own message. */
-export function ErrorState({ message }: { message: string }) {
+/** Team review (21 Dec): a page the backend refuses for this role (403) shows the "no access" page, on every page. */
+export function ErrorState({ message, status }: { message: string; status?: number }) {
+  if (status === 403) return <StatusPage code="403" title="You Don't Have Access" text="Your role can't open this page. Ask your manager if you need it." />;
   return (
     <div className="animate-enter panel py-16 text-center">
       <p className="font-medium">Couldn&apos;t load this</p>

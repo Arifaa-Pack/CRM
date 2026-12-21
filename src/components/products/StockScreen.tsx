@@ -94,12 +94,14 @@ export function StockScreen() {
   // Team review (19 Dec): even spacing across the card: Item a little wider, then Unit, On hand, Available and Edit in
   // equal columns, so Edit sits one even step after Available instead of far off at the right edge.
   const columns: Column<StockItem>[] = [
-    { label: "Item", cell: (item) => nameOf(item), sub: (item) => humanize(item.item_type), width: "32%" },
+    { label: "Item", cell: (item) => nameOf(item), width: "30%" },
+    // Team review (21 Dec): the type (Finished…) in its own column, like a status.
+    { label: "Type", cell: (item) => humanize(item.item_type), width: "12%" },
     // Its own column (team request), so the numbers are plain counts in this unit.
-    { label: "Unit", cell: (item) => unitLabel(item.unit), width: "17%" },
-    { label: "On hand", cell: onHand, width: "17%" },
-    { label: "Available", cell: (item) => <span className="font-semibold">{formatCount(availableOf(item))}</span>, width: "17%" },
-    { label: "", cell: actions, width: "17%" },
+    { label: "Unit", cell: (item) => unitLabel(item.unit), width: "15%" },
+    { label: "On hand", cell: onHand, width: "15%" },
+    { label: "Available", cell: (item) => <span className="font-semibold">{formatCount(availableOf(item))}</span>, width: "14%" },
+    { label: "", cell: actions, width: "14%" },
   ];
 
   /** One item as a card on a phone, with the same edit box and buttons. */
@@ -170,7 +172,7 @@ export function StockScreen() {
         )}
       </div>
       {error && !stock ? (
-        <ErrorState message={error.message} />
+        <ErrorState message={error.message} status={error.status} />
       ) : stock ? (
         <DataTable rows={shown} columns={columns} rowKey={(item) => item.id} minWidth={900} emptyText="No stock yet" mobileCard={card} />
       ) : (

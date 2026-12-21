@@ -27,7 +27,7 @@ export function RequestPage({ id }: { id: string }) {
       <Link href="/requests" className="press glass mb-4 inline-flex h-11 items-center gap-2 rounded-full px-4 text-sm font-medium shadow-sm hover-white">
         <ArrowLeft className="size-4" /> Requests
       </Link>
-      {error && !request ? <ErrorState message={error.message} /> : !request ? <LoadingState /> : <RequestWithDeal request={request} />}
+      {error && !request ? <ErrorState message={error.message} status={error.status} /> : !request ? <LoadingState /> : <RequestWithDeal request={request} />}
     </>
   );
 }

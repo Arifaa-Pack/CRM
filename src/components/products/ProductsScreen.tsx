@@ -339,7 +339,7 @@ export function ProductsScreen() {
           )}
 
           {error && !products ? (
-            <ErrorState message={error.message} />
+            <ErrorState message={error.message} status={error.status} />
           ) : products ? (
             <DataTable
               rows={visible}

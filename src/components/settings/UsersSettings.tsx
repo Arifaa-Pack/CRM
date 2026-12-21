@@ -12,8 +12,8 @@ import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { Dropdown } from "@/components/Dropdown";
 import { FIELD_LABEL, FormCard, Select, TextInput } from "@/components/forms";
 import { Button, ErrorState, LoadingState } from "@/components/ui";
-import { useSession } from "@/store/session";
-import { CountryList, LanguageList } from "@/components/CodePickers";
+import { useSession } from "@/store/session";
+import { CodeList, CountryList, LanguageList } from "@/components/CodePickers";
 import { CsvButton } from "@/components/ExportButtons";
 
 // Backend 4 Dec (Bug_Fix_1): exactly one MD, never given or removed by an edit (422 md_exists / md_protected)
@@ -114,7 +114,6 @@ export function UserEditor({ account, staff, canManage, selfId, onClose }: { acc
   // The catalogue's categories to pick from (plus any already set that no product uses now).
   const { data: products } = useProducts();
   const categoryOptions = [...new Set([...(products ?? []).map((product) => product.category_code), ...categories])].sort();
-  const toggleCategory = (code: string) => setCategories((current) => (current.includes(code) ? current.filter((item) => item !== code) : [...current, code]));
   const [alertChannels, setAlertChannels] = useState<string[]>(account.alert_channels ?? []);
   const [isAway, setIsAway] = useState(account.is_away);
   const [issued, setIssued] = useState<{ temporary_password: string; expires_at: string } | null>(null);
@@ -145,7 +144,34 @@ export function UserEditor({ account, staff, canManage, selfId, onClose }: { acc
   };
 
   return (
-    <FormCard title={personName(account.full_name)} submitLabel="Save" canSubmit={(!phone || PHONE_PATTERN.test(phone)) && fullName.trim() !== "" && countriesValid} onSubmit={() => void save()} onCancel={onClose}>
+    // Team review (21 Dec): a tighter form: Alerts by beside Countries with the same heading style, and Reset
+    // authenticator / Unlock on the Save row instead of a row of their own under a divider.
+    <FormCard
+      title={personName(account.full_name)}
+      submitLabel="Save"
+      canSubmit={(!phone || PHONE_PATTERN.test(phone)) && fullName.trim() !== "" && countriesValid}
+      onSubmit={() => void save()}
+      onCancel={onClose}
+      extraActions={
+        canManage && (
+          <>
+            <ConfirmButton variant="field" question={`Reset ${account.full_name}'s authenticator?`} detail="Their current authenticator app stops working; they set up a new one at the next sign-in." confirmLabel="Reset" onConfirm={() => void resetStaffMfa(account)}>
+              Reset authenticator
+            </ConfirmButton>
+            {/* #280 / #334: never for one's own account (the backend refuses it: use Change password). */}
+            {account.id !== selfId && (
+              <ConfirmButton variant="field" question={`New one-time password for ${account.full_name}?`} detail="Their current password stops working." confirmLabel="Make password" onConfirm={() => void issueOneTimePassword(account).then((result) => result && setIssued(result))}>
+                New one-time password
+              </ConfirmButton>
+            )}
+            {/* Always offered (team decision): the admin can lift a lock-out whenever someone asks. */}
+            <ConfirmButton variant="field" question={`Unlock ${account.full_name}?`} detail="Every locked PC of theirs can sign in again." confirmLabel="Unlock" onConfirm={() => void unlockStaff(account)}>
+              Unlock
+            </ConfirmButton>
+          </>
+        )
+      }
+    >
       {canManage && (
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -156,35 +182,28 @@ export function UserEditor({ account, staff, canManage, selfId, onClose }: { acc
               <Select label="Role" value={role} onChange={(event) => setRole(event.target.value)} options={ROLE_OPTIONS} />
             )}
             <TextInput label="Phone" value={phone} onChange={(event) => setPhone(event.target.value.trim())} />
-            <LanguageList label="Languages" values={toList(languages)} onChange={(codes) => setLanguages(joinList(codes))} emptyText="None yet" />
-            <CountryList label="Countries" values={toList(countries, true)} onChange={(codes) => setCountries(joinList(codes))} emptyText="None yet" />
-          </div>
-          <div>
-            <p className={`mb-1.5 px-1 ${FIELD_LABEL}`}>Product categories</p>
-            <div className="flex flex-wrap gap-2">
-              {categoryOptions.map((code) => (
-                <button key={code} type="button" aria-pressed={categories.includes(code)} onClick={() => toggleCategory(code)} className={`press h-8 rounded-full px-3 text-xs shadow-sm transition-colors ${categories.includes(code) ? "bg-black font-medium text-white" : "glass text-neutral-600 hover-white"}`}>
-                  {humanize(code)}
-                </button>
-              ))}
-              {categoryOptions.length === 0 && <p className="px-1 text-xs text-neutral-500">No product categories yet</p>}
+            <LanguageList label="Languages" values={toList(languages)} onChange={(codes) => setLanguages(joinList(codes))} />
+            <CountryList label="Countries" values={toList(countries, true)} onChange={(codes) => setCountries(joinList(codes))} />
+            <div>
+              <p className={`mb-1.5 px-1 ${FIELD_LABEL}`}>Alerts by</p>
+              <div className="flex h-10 flex-wrap items-center gap-4 px-1">
+                {ALERT_CHANNELS.map((option) => (
+                  <label key={option.value} className="flex cursor-pointer items-center gap-2 text-sm">
+                    <input type="checkbox" checked={alertChannels.includes(option.value)} onChange={() => toggleAlert(option.value)} className="size-4 accent-black" /> {option.label}
+                  </label>
+                ))}
+              </div>
             </div>
           </div>
-          <div>
-            <p className="mb-1.5 px-1 text-xs text-neutral-500">Alerts by</p>
-            <div className="flex flex-wrap gap-4">
-              {ALERT_CHANNELS.map((option) => (
-                <label key={option.value} className="flex cursor-pointer items-center gap-2 text-sm">
-                  <input type="checkbox" checked={alertChannels.includes(option.value)} onChange={() => toggleAlert(option.value)} className="size-4 accent-black" /> {option.label}
-                </label>
-              ))}
-            </div>
-          </div>
+          {/* Team review (21 Dec): a dropdown like Countries and Languages; each chosen category is a black pill. */}
+          <CodeList label="Product categories" values={categories} codes={categoryOptions} nameOf={humanize} onChange={setCategories} />
         </>
       )}
-      <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Select label="Backup while away" value={backupId} onChange={(event) => setBackupId(event.target.value)} options={[{ value: "", label: "None" }, ...backups.map((member) => ({ value: member.id, label: personName(member.full_name) }))]} />
-        <div className="flex flex-wrap gap-5 pb-2.5">
+        <div>
+          <p className={`mb-1.5 px-1 ${FIELD_LABEL}`}>Status</p>
+          <div className="flex h-10 flex-wrap items-center gap-5 px-1">
           <label className="flex cursor-pointer items-center gap-2 text-sm">
             <input type="checkbox" checked={isAway} onChange={(event) => setIsAway(event.target.checked)} className="size-4 accent-black" /> Away
           </label>
@@ -193,26 +212,10 @@ export function UserEditor({ account, staff, canManage, selfId, onClose }: { acc
               <input type="checkbox" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} className="size-4 accent-black" /> Active
             </label>
           )}
+          </div>
         </div>
       </div>
       {canManage && <LockedPcs userId={account.id} />}
-      {canManage && (
-        <div className="flex flex-wrap gap-2 border-t border-dashed border-neutral-200 pt-4">
-          <ConfirmButton question={`Reset ${account.full_name}'s authenticator?`} detail="Their current authenticator app stops working; they set up a new one at the next sign-in." confirmLabel="Reset" onConfirm={() => void resetStaffMfa(account)}>
-            Reset authenticator
-          </ConfirmButton>
-          {/* #280 / #334: never for one's own account (the backend refuses it: use Change password). */}
-          {account.id !== selfId && (
-            <ConfirmButton question={`New one-time password for ${account.full_name}?`} detail="Their current password stops working." confirmLabel="Make password" onConfirm={() => void issueOneTimePassword(account).then((result) => result && setIssued(result))}>
-              New one-time password
-            </ConfirmButton>
-          )}
-          {/* Always offered (team decision): the admin can lift a lock-out whenever someone asks. */}
-          <ConfirmButton question={`Unlock ${account.full_name}?`} detail="Every locked PC of theirs can sign in again." confirmLabel="Unlock" onConfirm={() => void unlockStaff(account)}>
-            Unlock
-          </ConfirmButton>
-        </div>
-      )}
       {issued && (
         <div className="rounded-2xl border border-black p-4 text-sm">
           <p>
@@ -238,7 +241,7 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
 
-  if (error && !staff) return <ErrorState message={error.message} />;
+  if (error && !staff) return <ErrorState message={error.message} status={error.status} />;
   if (!staff) return <LoadingState />;
   const query = search.trim().toLowerCase();
   const shownStaff = staff
@@ -246,23 +249,26 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
     .filter((account) => !query || `${account.full_name} ${account.email} ${account.phone_e164 ?? ""}`.toLowerCase().includes(query));
 
   const columns: Column<StaffAccount>[] = [
-    { label: "Name", cell: (account) => personName(account.full_name), sub: (account) => account.email, width: "24%" },
+    // Team review (21 Dec): the email in its own column; no "Authenticator set up" line; long values wrap, not cut.
+    { label: "Name", cell: (account) => personName(account.full_name), width: "15%", wrap: true },
+    { label: "Email", cell: (account) => <span className="break-all">{account.email}</span>, width: "20%", wrap: true },
     {
       label: "Role",
       cell: (account) => roleName(account.role),
       sub: (account) => account.phone_e164,
-      width: "14%",
+      width: "12%",
     },
-    { label: "Status", cell: statusOf, sub: (account) => oneTimePasswordLine(account) ?? (account.totp_enrolled ? "Authenticator set up" : "No authenticator"), width: "16%" },
+    { label: "Status", cell: statusOf, sub: oneTimePasswordLine, width: "11%", wrap: true },
     {
       label: "Gets deals in",
       cell: (account) => dealsIn(account) || "—",
       sub: (account) => (account.category_codes ?? []).map(tidyCategory).join(", ") || undefined,
-      width: "18%",
+      width: "16%",
+      wrap: true,
     },
-    { label: "Alerts", cell: (account) => (account.alert_channels ?? []).map(alertLabel).join(", ") || "—", width: "14%" },
+    { label: "Alerts", cell: (account) => (account.alert_channels ?? []).map(alertLabel).join(", ") || "—", width: "14%", wrap: true },
     // backup_user_id: the colleague who covers this person while they are away (§9.3).
-    { label: "Backup", cell: (account) => backupOf(account) ?? "—", width: "14%" },
+    { label: "Backup", cell: (account) => backupOf(account) ?? "—", width: "12%", wrap: true },
   ];
   const backupOf = (account: StaffAccount) => {
     const backup = staff.find((member) => member.id === account.backup_user_id);
@@ -274,7 +280,7 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
       <p className="font-medium">{personName(account.full_name)}</p>
       <p className="text-xs text-neutral-500">{account.email}</p>
       <p className="mt-2 text-sm">
-        {roleName(account.role)} · {statusOf(account)} · {account.totp_enrolled ? "Authenticator set up" : "No authenticator"}
+        {roleName(account.role)} · {statusOf(account)}
       </p>
       {dealsIn(account) && <p className="mt-0.5 text-xs text-neutral-500">Gets deals in {dealsIn(account)}</p>}
       {backupOf(account) && <p className="mt-0.5 text-xs text-neutral-500">Backup: {backupOf(account)}</p>}
@@ -313,7 +319,7 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
         />
         <Dropdown label="Role" value={roleFilter} options={[{ value: "", label: "All roles" }, ...(Object.keys(ROLE_LABEL) as Role[]).map((role) => ({ value: role, label: ROLE_LABEL[role] }))]} onChange={setRoleFilter} className={`glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white ${roleFilter ? "text-black" : "text-neutral-600"}`} />
       </div>
-      <DataTable rows={shownStaff} emptyText="Nobody matches" columns={columns} rowKey={(account) => account.id} activeKey={openId} onRowClick={(account) => (setOpenId(account.id), setIsAdding(false))} mobileCard={card} />
+      <DataTable rows={shownStaff} emptyText="Nobody matches" columns={columns} minWidth={960} rowKey={(account) => account.id} activeKey={openId} onRowClick={(account) => (setOpenId(account.id), setIsAdding(false))} mobileCard={card} />
     </div>
   );
 }

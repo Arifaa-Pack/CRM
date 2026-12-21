@@ -162,7 +162,7 @@ export function DeletedItems() {
       {!hasMfa && <p className="px-1 text-xs font-medium">Restoring needs the two-step sign-in (the authenticator app or the emailed code).</p>}
       {openItem && <ItemDetails item={openItem} onClose={() => setOpenKey(null)} />}
       {error && !items ? (
-        <ErrorState message={error.message} />
+        <ErrorState message={error.message} status={error.status} />
       ) : items ? (
         <DataTable
           rows={shownItems}

@@ -73,7 +73,7 @@ export function PricesSettings({ canSeeFx }: { canSeeFx: boolean }) {
         </div>
       </div>
       {isSettingFx && <FxOverride onClose={() => setIsSettingFx(false)} />}
-      {error && !fxRates ? <ErrorState message={error.message} /> : !fxRates ? <LoadingState /> : <DataTable rows={fxRates} columns={FX_COLUMNS} rowKey={(row) => row.currency} minWidth={480} mobileCard={FxCard} />}
+      {error && !fxRates ? <ErrorState message={error.message} status={error.status} /> : !fxRates ? <LoadingState /> : <DataTable rows={fxRates} columns={FX_COLUMNS} rowKey={(row) => row.currency} minWidth={480} mobileCard={FxCard} />}
     </div>
   );
 }

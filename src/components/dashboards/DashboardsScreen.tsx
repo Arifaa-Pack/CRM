@@ -147,7 +147,7 @@ function Dashboards({ today }: { today: number }) {
         </div>
       </PageHeader>
       {/* Mine, Team and Business: one full-width card each (team review, 19 Dec). */}
-      {sales.error && !sales.data ? <ErrorState message={sales.error.message} /> : sales.data ? <SalesSection board={sales.data} /> : <LoadingState />}
+      {sales.error && !sales.data ? <ErrorState message={sales.error.message} status={sales.error.status} /> : sales.data ? <SalesSection board={sales.data} /> : <LoadingState />}
       {/* #257 (16 Dec): a refused board says why (e.g. 422 unknown_parameter names the parameter); a board the role
           may not see (403) is left out entirely (18 Dec) */}
       {can(role, "SEE_MANAGER_BOARD") && (manager.error && !manager.data ? manager.error.status !== 403 && <ErrorState message={manager.error.message} /> : manager.data ? <ManagerSection board={manager.data} /> : <LoadingState />)}

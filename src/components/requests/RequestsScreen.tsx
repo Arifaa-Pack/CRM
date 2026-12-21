@@ -20,10 +20,9 @@ const FILTER_CLASS = "glass h-10 rounded-full px-4 text-sm font-semibold trackin
 interface RequestFilters {
   type: string;
   owner: string;
-  escalated: "" | "yes";
   deal: string;
 }
-const NO_FILTERS: RequestFilters = { type: "", owner: "", escalated: "", deal: "" };
+const NO_FILTERS: RequestFilters = { type: "", owner: "", deal: "" };
 
 /** Overdue and soonest due first (team review, 18 Dec, item 63). */
 // Team review (19 Dec): the latest due time first, like every time list.
@@ -52,7 +51,6 @@ export function RequestsScreen() {
   const shown = (requests ?? [])
     .filter((request) => !filters.type || request.type === filters.type)
     .filter((request) => !filters.owner || request.assigned_to === filters.owner)
-    .filter((request) => !filters.escalated || Boolean(request.escalated_at))
     .filter((request) => !filters.deal || request.deal_id === filters.deal)
     .filter((request) => !query || `${request.buyer_text} ${request.buyer_text_en ?? ""} ${humanize(request.type)} ${dealOf(request.deal_id)?.number ?? ""} ${buyerOf(request.deal_id) ?? ""}`.toLowerCase().includes(query))
     .sort(status === "open" ? byDue : (a, b) => b.created_at.localeCompare(a.created_at));
@@ -76,9 +74,10 @@ export function RequestsScreen() {
     return isOverdue(request) ? `${formatRelative(request.sla_due_at, now).replace(" ago", "")} overdue` : `Due ${formatRelative(request.sla_due_at, now)}`;
   };
   const columns: Column<ChangeRequest>[] = [
-    { label: "Request", cell: (request) => humanize(request.type), sub: (request) => request.buyer_text_en || request.buyer_text, width: "34%" },
+    // Team review (21 Dec): one line per cell, no grey lines under them.
+    { label: "Request", cell: (request) => humanize(request.type), width: "34%" },
     { label: "Buyer", cell: buyerLine, width: "22%" },
-    { label: "Handled by", cell: (request) => (request.assigned_to ? nameOf(request.assigned_to) : "—"), sub: (request) => (request.escalated_at ? "Escalated" : undefined), width: "18%" },
+    { label: "Handled by", cell: (request) => (request.assigned_to ? nameOf(request.assigned_to) : "—"), width: "18%" },
     { label: status === "open" ? "Due" : "Status", cell: (request) => <span className={isOverdue(request) ? "font-semibold" : ""}>{dueOf(request)}</span>, width: "14%" },
     { label: "Asked", cell: (request) => (now === null ? "" : formatRelative(request.created_at, now)), width: "12%" },
   ];
@@ -95,9 +94,7 @@ export function RequestsScreen() {
         <Dropdown label="Type" value={filters.type} options={[{ value: "", label: "All types" }, ...types.map((type) => ({ value: type, label: humanize(type) }))]} onChange={setFilter("type")} className={FILTER_CLASS} />
         <Dropdown label="Handled by" value={filters.owner} options={[{ value: "", label: "Everyone" }, ...owners.map((id) => ({ value: id, label: nameOf(id) }))]} onChange={setFilter("owner")} className={FILTER_CLASS} />
         <Dropdown label="Deal" value={filters.deal} options={[{ value: "", label: "All deals" }, ...dealIds.map((id) => ({ value: id, label: [buyerOf(id), dealOf(id)?.number].filter(Boolean).join(" · ") || "Deal" }))]} onChange={setFilter("deal")} className={FILTER_CLASS} />
-        <button type="button" aria-pressed={Boolean(filters.escalated)} onClick={() => setFilter("escalated")(filters.escalated ? "" : "yes")} className={`press h-10 rounded-full px-4 text-sm font-semibold shadow-sm transition-colors ${filters.escalated ? "bg-black text-white" : "glass text-neutral-600 hover-white"}`}>
-          Escalated
-        </button>
+        {/* Team review (21 Dec): no Escalated filter. */}
         {isFiltered && (
           <button type="button" onClick={() => (setFilters(NO_FILTERS), setSearch(""))} className="press h-10 rounded-full px-4 text-sm font-medium text-neutral-500 hover-white hover:text-black">
             Clear
@@ -106,7 +103,7 @@ export function RequestsScreen() {
       </div>
 
       {error && !requests ? (
-        <ErrorState message={error.message} />
+        <ErrorState message={error.message} status={error.status} />
       ) : !requests ? (
         <LoadingState />
       ) : (

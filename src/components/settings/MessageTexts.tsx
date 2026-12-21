@@ -5,7 +5,9 @@ import { useState } from "react";
 import { TEXT_GROUPS, type TextChangeOut, type TextOut, resetText, saveText, translateMissing, useTextHistory, useTexts } from "@/lib/api/texts";
 import { formatDateTime, humanize } from "@/lib/format";
 import { useStaffNames } from "@/hooks/useStaffNames";
+import { type Column, DataTable } from "@/components/DataTable";
 import { TEXTAREA } from "@/components/forms";
+import { SideDrawer } from "@/components/SideDrawer";
 import { Button, ErrorState, LoadingState, SegmentedControl } from "@/components/ui";
 import { useUrlTab } from "@/hooks/useRemembered";
 
@@ -22,6 +24,13 @@ const STATUS_WORDS: Record<string, string> = {
 };
 const NEEDS_ATTENTION = ["outdated", "missing"];
 
+const nameOf = (text: TextOut) => humanize(text.key.split(".").at(-1) ?? text.key);
+/** The languages column in a few words: what needs translating, if anything. */
+const languagesOf = (text: TextOut) => {
+  if (text.group === "staff") return "English only";
+  const waiting = text.languages.filter((language) => NEEDS_ATTENTION.includes(language.status)).length;
+  return waiting ? `${waiting} to translate` : "All translated";
+};
 const placeholdersIn = (text: string) => new Set([...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]));
 /** A history entry's text, whichever key the backend used. */
 const textOf = (value: Record<string, unknown> | null) => String(value?.text ?? value?.en ?? Object.values(value ?? {}).find((item) => typeof item === "string") ?? "");
@@ -63,8 +72,8 @@ function TextHistory({ textKey }: { textKey: string }) {
   );
 }
 
-/** One text opened: edit the English (placeholders must stay), go back to the built-in wording, or read its history. */
-function TextEditor({ text, canEdit, onClose }: { text: TextOut; canEdit: boolean; onClose: () => void }) {
+/** One text opened in the side drawer: edit the English (placeholders must stay), go back to the built-in wording, or read its history. */
+function TextEditor({ text, canEdit }: { text: TextOut; canEdit: boolean }) {
   const { nameOf } = useStaffNames();
   const [draft, setDraft] = useState(text.en);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
@@ -75,32 +84,13 @@ function TextEditor({ text, canEdit, onClose }: { text: TextOut; canEdit: boolea
   const isEdited = text.en !== text.builtin_en;
 
   return (
-    <div className="animate-enter panel space-y-4 p-5 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <p className="text-sm font-bold tracking-wide text-black uppercase">{humanize(text.key.split(".").at(-1) ?? text.key)}</p>
-          <p className="text-xs text-neutral-500">{text.note}</p>
-        </div>
-        <button onClick={onClose} className="press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover-white hover:text-black">
-          Close
-        </button>
-      </div>
-
+    <div className="space-y-4">
+      <LanguageChips text={text} />
       <textarea value={draft} onChange={(event) => setDraft(event.target.value)} disabled={!canEdit} rows={4} maxLength={2000} aria-label="English text" className={TEXTAREA} />
 
-      {text.placeholders.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="text-neutral-500">Keep these:</span>
-          {text.placeholders.map((name) => (
-            <span key={name} className={`rounded-full px-2.5 py-1 font-mono ${used.has(name) ? "bg-black/5" : "bg-black text-white"}`}>
-              {`{${name}}`}
-              {!used.has(name) && " missing"}
-            </span>
-          ))}
-        </div>
-      )}
+      {/* Team review (21 Dec): no "Keep these" line; it only says something when a placeholder was removed. */}
+      {missing.length > 0 && <p className="text-xs font-medium">Put back: {missing.map((name) => `{${name}}`).join(", ")}</p>}
       {unknown.length > 0 && <p className="text-xs font-medium">Not allowed here: {unknown.map((name) => `{${name}}`).join(", ")}</p>}
-      <p className="text-xs text-neutral-400">No prices in texts: prices only ever come from the approved quote.</p>
 
       <div className="flex flex-wrap gap-2">
         {canEdit && (
@@ -135,12 +125,18 @@ export function MessageTexts({ canEdit }: { canEdit: boolean }) {
   const [group, setGroup] = useUrlTab<Group>("group", "ai", TEXT_GROUPS.map((item) => item.id));
   const [openKey, setOpenKey] = useState<string | null>(null);
 
-  if (error && !texts) return <ErrorState message={error.message} />;
+  if (error && !texts) return <ErrorState message={error.message} status={error.status} />;
   if (!texts) return <LoadingState />;
 
   const visible = texts.filter((text) => text.group === group);
   const untranslated = texts.filter((text) => text.languages.some((language) => NEEDS_ATTENTION.includes(language.status))).length;
   const openText = texts.find((text) => text.key === openKey);
+  // Team review (21 Dec): a table like the other pages; a row opens its text in the side drawer.
+  const columns: Column<TextOut>[] = [
+    { label: "Name", cell: (text) => nameOf(text), width: "45%" },
+    { label: "Languages", cell: languagesOf, width: "30%" },
+    { label: "Status", cell: (text) => (text.en !== text.builtin_en ? "Edited" : "Built-in"), width: "25%" },
+  ];
 
   return (
     <div className="space-y-4">
@@ -154,27 +150,13 @@ export function MessageTexts({ canEdit }: { canEdit: boolean }) {
         )}
       </div>
 
-      {openText && <TextEditor key={`${openText.key}-${openText.en_version}`} text={openText} canEdit={canEdit} onClose={() => setOpenKey(null)} />}
+      <DataTable rows={visible} columns={columns} rowKey={(text) => text.key} activeKey={openKey} onRowClick={(text) => setOpenKey(text.key)} minWidth={640} emptyText="No texts in this group" />
 
-      <ul className="animate-enter panel divide-y divide-dashed divide-neutral-200 px-6 py-1 md:px-8">
-        {visible.length === 0 && <li className="py-6 text-sm text-neutral-400">No texts in this group</li>}
-        {visible.map((text) => (
-          <li key={text.key}>
-            {/* Team review (19 Dec): clearer text: the name in bold black, the English text dark and roomy, the note readable. */}
-            <button onClick={() => setOpenKey(text.key)} className={`group w-full space-y-2.5 py-5 text-left ${openKey === text.key ? "opacity-50" : ""}`}>
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="text-base font-semibold text-black transition-transform duration-500 ease-(--ease-smooth) group-hover:translate-x-1">
-                  {humanize(text.key.split(".").at(-1) ?? text.key)}
-                  {text.en !== text.builtin_en && <span className="ml-2 rounded-full bg-black px-2.5 py-0.5 text-[11px] font-semibold text-white">Edited</span>}
-                </p>
-                <p className="text-xs font-medium text-neutral-500">{text.note}</p>
-              </div>
-              <p className="text-sm leading-relaxed text-neutral-800">{text.en}</p>
-              <LanguageChips text={text} />
-            </button>
-          </li>
-        ))}
-      </ul>
+      {openText && (
+        <SideDrawer title={nameOf(openText)} subtitle={openText.note} onClose={() => setOpenKey(null)}>
+          <TextEditor key={`${openText.key}-${openText.en_version}`} text={openText} canEdit={canEdit} />
+        </SideDrawer>
+      )}
     </div>
   );
 }

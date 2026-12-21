@@ -95,7 +95,7 @@ function LogoControls({ hasLogo }: { hasLogo: boolean }) {
 /** §5.3 the details printed on quotes and Requirement Summaries. A bank change alerts the MD and the manager. */
 export function CompanySettings({ canEdit }: { canEdit: boolean }) {
   const { data: company, error } = useCompany();
-  if (error && !company) return <ErrorState message={error.message} />;
+  if (error && !company) return <ErrorState message={error.message} status={error.status} />;
   if (!company) return <LoadingState />;
   // A fresh form whenever the saved details change (after a save, or someone else's).
   return <CompanyForm key={JSON.stringify(company.saved)} saved={draftOf(company.saved)} printed={company.printed} hasLogo={company.has_logo} canEdit={canEdit} />;

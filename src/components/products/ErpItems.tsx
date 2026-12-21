@@ -93,7 +93,7 @@ export function ErpItems() {
         </div>
       </div>
       {error && !items ? (
-        <ErrorState message={error.message} />
+        <ErrorState message={error.message} status={error.status} />
       ) : items ? (
         <DataTable
           rows={shown}

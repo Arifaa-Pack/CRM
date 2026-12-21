@@ -132,7 +132,7 @@ export function TodayDashboard() {
   const { nameOf } = useStaffNames();
   const now = useNow();
 
-  if (error && !deals) return <ErrorState message={error.message} />;
+  if (error && !deals) return <ErrorState message={error.message} status={error.status} />;
   if (!deals || !inbox || now === null) return <LoadingState />;
 
   const openDeals = deals.filter((deal) => !isClosedStage(deal.stage));

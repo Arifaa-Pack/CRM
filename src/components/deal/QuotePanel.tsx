@@ -8,7 +8,7 @@ import { isClosedStage } from "@/config/stages";
 import { type ApiError, hasMfaSession } from "@/lib/api/client";
 import { type Approval, type DealDetail, type QuoteDecision, type QuoteVersion, decideApproval, findOpenApproval, requestQuote, useDecidedApprovals, useInbox, useOpenApprovals, useQuotes } from "@/lib/api/crm";
 import { reviseForRequest, revisePrefillOf, useChangeRequests } from "@/lib/api/change-requests";
-import { downloadQuotePdf, isSentQuote, openQuotePdf, reviseQuote, useQuoteVersion, useQuoteVersions } from "@/lib/api/deal-work";
+import { downloadQuotePdf, isSentQuote, openQuotePdf, reviseQuote, useQuoteVersion } from "@/lib/api/deal-work";
 import { fieldLabel, formatDate, formatDateTime, formatMoney, formatRelative, humanize } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
 import { useStaffNames } from "@/hooks/useStaffNames";
@@ -17,7 +17,6 @@ import { ManualQuoteForm } from "@/components/quote/ManualQuoteForm";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { DEAL_FORM_OPENED, LineFixer } from "@/components/deal/DealLines";
 import { lineProblemOf } from "@/lib/api/deal-lines";
-import { QuoteCompare } from "@/components/quote/QuoteCompare";
 import { QuoteEditForm } from "@/components/quote/QuoteEditForm";
 import { FinalQuoteForm } from "@/components/quote/FinalQuoteForm";
 import { decisionText, sentText } from "@/components/quote/quoteStatus";
@@ -66,10 +65,10 @@ function ApprovalActions({ approval, dealId, hasDelivery }: { approval: { id: st
           Approve
         </Button>
         {/* the backend refuses a correction or a rejection without a note for the team */}
-        <Button variant="secondary" disabled={!hasMfa || !note.trim()} title={note.trim() ? undefined : "Write a note for the team first"} onClick={() => decide("correct")}>
+        <Button variant="field" disabled={!hasMfa || !note.trim()} title={note.trim() ? undefined : "Write a note for the team first"} onClick={() => decide("correct")}>
           Ask for correction
         </Button>
-        <ConfirmButton disabled={!hasMfa || !note.trim()} title={note.trim() ? undefined : "Write a note for the team first"} question="Reject this quote?" detail="The team gets your note and makes a new one." confirmLabel="Reject" onConfirm={() => decide("reject")}>
+        <ConfirmButton variant="field" disabled={!hasMfa || !note.trim()} title={note.trim() ? undefined : "Write a note for the team first"} question="Reject this quote?" detail="The team gets your note and makes a new one." confirmLabel="Reject" onConfirm={() => decide("reject")}>
           Reject
         </ConfirmButton>
       </div>
@@ -169,7 +168,6 @@ function QuoteRequestError({ error, missingFields, onClose, onManual }: { error:
   );
 }
 
-const COMPARE_ALL = "all";
 
 /** One version opened from the versions list: its items and totals, who approved and sent it, and its PDF. */
 function VersionView({ quote, isCurrent, onClose }: { quote: QuoteVersion; isCurrent: boolean; onClose: () => void }) {
@@ -205,31 +203,21 @@ const withLines = <T extends QuoteVersion | undefined>(listed: T, loaded: QuoteV
 export function QuotePanel({ deal }: { deal: DealDetail }) {
   const { role } = useSession();
   const { data: quotes } = useQuotes(deal.id);
-  const [compareId, setCompareId] = useState<string | null>(null);
   // CRM-02: the list may come without lines; each shown version is loaded on its own (GET /v1/quote-versions/{id}).
   const { data: loadedCurrent } = useQuoteVersion(quotes?.[0]?.id ?? null);
   // Team review (19 Dec): any version picked from the list opens in full under the buttons.
   const [viewId, setViewIdOnly] = useState<string | null>(null);
   const { data: loadedViewed } = useQuoteVersion(viewId);
-  const setViewId = (id: string | null) => {
-    if (id) setCompareId(null);
-    setViewIdOnly(id);
-  };
-  // "Compare all versions" loads every version with its lines, oldest first.
-  const { data: allVersions } = useQuoteVersions(compareId === COMPARE_ALL && quotes ? quotes.map((quote) => quote.id).reverse() : []);
   const { data: approvals } = useOpenApprovals(can(role, "LIST_APPROVALS"));
   const { data: inbox } = useInbox();
   const [mode, setModeOnly] = useState<Mode>("VIEW");
-  // Team review (19 Dec): opening a form (revise, manual quote, a product's add or edit) closes the comparison.
+  // Team review (19 Dec): opening a form (revise, manual quote, a product's add or edit) closes the version shown.
   const setMode = (next: Mode) => {
-    if (next !== "VIEW") {
-      setCompareId(null);
-      setViewIdOnly(null);
-    }
+    if (next !== "VIEW") setViewIdOnly(null);
     setModeOnly(next);
   };
   useEffect(() => {
-    const close = () => (setCompareId(null), setViewIdOnly(null));
+    const close = () => setViewIdOnly(null);
     window.addEventListener(DEAL_FORM_OPENED, close);
     return () => window.removeEventListener(DEAL_FORM_OPENED, close);
   }, []);
@@ -313,8 +301,8 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
 
   return (
     <Section title="Quote">
-      {/* Team review (19 Dec): the earlier versions and Compare all at the top right, beside the version shown; a version
-          picked from the list, or the comparison, opens right under this line. */}
+      {/* Team review (19 Dec): the earlier versions at the top right, beside the version shown; a version picked from the
+          list opens right under this line. Compare all was removed (team review, 21 Dec). */}
       <div className="mb-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="flex items-center gap-2 text-sm font-medium">
@@ -322,22 +310,16 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
             <span className={`rounded-full px-3 py-1 text-xs font-medium ${openApproval ? "bg-black text-white" : "bg-neutral-100"}`}>{humanize(currentQuote.status)}</span>
           </p>
           {olderQuotes.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Dropdown
+            <Dropdown
                 label="Earlier versions"
                 value={viewId ?? ""}
                 options={[{ value: "", label: `Earlier versions (${olderQuotes.length})` }, ...olderQuotes.map((quote) => ({ value: quote.id, label: `Version ${quote.version_no} · ${formatMoney(quote.total, quote.currency)} · ${humanize(quote.status)}` }))]}
-                onChange={(id) => setViewId(id || null)}
+                onChange={(id) => setViewIdOnly(id || null)}
                 className={`glass h-9 rounded-full px-4 text-xs font-semibold shadow-sm outline-none hover-white ${viewId ? "text-black" : "text-neutral-600"}`}
               />
-              <Button variant="secondary" className="h-9 px-4 text-xs" aria-pressed={compareId === COMPARE_ALL} onClick={() => (setViewIdOnly(null), setCompareId(compareId === COMPARE_ALL ? null : COMPARE_ALL))}>
-                {compareId === COMPARE_ALL ? "Close comparison" : `Compare all ${olderQuotes.length + 1} versions`}
-              </Button>
-            </div>
           )}
         </div>
         {viewedQuote && <VersionView quote={viewedQuote} isCurrent={false} onClose={() => setViewIdOnly(null)} />}
-        {compareId === COMPARE_ALL && (allVersions ? <QuoteCompare versions={allVersions} onClose={() => setCompareId(null)} /> : <div className="h-24 animate-pulse rounded-3xl bg-neutral-100" />)}
       </div>
 
       {/* Usability review (18 Dec): the items, totals and terms in one table, and the card grows to fit it. */}
@@ -377,10 +359,10 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
 
       {currentQuote.cover_note && <p className="mt-4 rounded-2xl bg-black/[0.03] px-4 py-3 text-sm">“{currentQuote.cover_note}”</p>}
       {currentQuote.clauses.length > 0 && (
-        // Team review (21 Dec): the same bold heading as Cost and margin, the clauses in dark text on a light panel.
-        <div className="mt-5 space-y-2">
-          <p className={`px-1 ${CAPS_LABEL}`}>Clauses</p>
-          <ol className="list-decimal space-y-1.5 rounded-2xl bg-black/[0.03] py-3 pr-4 pl-9 text-sm leading-relaxed text-neutral-800 marker:font-semibold marker:text-black">
+        // Team review (21 Dec): the same bold heading as Cost and margin; the clauses plain, in black, evenly spaced.
+        <div className="mt-6 space-y-2">
+          <p className={CAPS_LABEL}>Clauses</p>
+          <ol className="list-decimal space-y-1 pl-5 text-sm leading-6 text-black marker:text-neutral-500">
             {currentQuote.clauses.map((clause) => (
               <li key={clause}>{clause}</li>
             ))}
@@ -397,10 +379,10 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
 
       {canQuote && mode === "VIEW" && (
         <div className="mt-5 flex flex-wrap gap-2">
-          <Button variant="secondary" disabled={isLoadingLines} onClick={() => setMode("REVISE")}>
+          <Button variant="field" disabled={isLoadingLines} onClick={() => setMode("REVISE")}>
             Revise
           </Button>
-          <Button variant="secondary" onClick={() => setMode("MANUAL")}>
+          <Button variant="field" onClick={() => setMode("MANUAL")}>
             Manual quote
           </Button>
           {canMakeFinal && <FinalQuoteForm key={currentQuote.id} dealId={deal.id} />}

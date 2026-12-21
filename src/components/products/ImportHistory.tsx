@@ -33,7 +33,7 @@ export function ImportHistory({ onClose }: { onClose: () => void }) {
         </button>
       </div>
       {error && !runs ? (
-        <ErrorState message={error.message} />
+        <ErrorState message={error.message} status={error.status} />
       ) : runs ? (
         <DataTable
           rows={runs}

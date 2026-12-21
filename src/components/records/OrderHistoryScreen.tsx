@@ -63,7 +63,7 @@ export function OrderHistoryList() {
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
 
-  if (error && !orders) return <ErrorState message={error.message} />;
+  if (error && !orders) return <ErrorState message={error.message} status={error.status} />;
   if (!orders) return <LoadingState />;
 
   const dealNumberOf = (order: Order) => deals?.find((deal) => deal.id === order.deal_id)?.number;

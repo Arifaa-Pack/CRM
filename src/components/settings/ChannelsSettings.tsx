@@ -11,7 +11,7 @@ import { Button, ErrorState, LoadingState } from "@/components/ui";
 import { ConfirmDialog } from "@/components/ConfirmButton";
 import { NewChannelAccountForm } from "@/components/settings/NewChannelAccountForm";
 import { Dropdown } from "@/components/Dropdown";
-import { CountryList, LanguageSelect } from "@/components/CodePickers";
+import { CountrySelect, LanguageSelect } from "@/components/CodePickers";
 
 const TEMPLATE_STATUSES: TemplateStatus[] = ["draft", "submitted", "approved", "rejected", "paused"];
 const CATEGORIES = ["utility", "marketing", "authentication", "internal"] as const;
@@ -20,24 +20,25 @@ const CATEGORIES = ["utility", "marketing", "authentication", "internal"] as con
 function AccountEditor({ account, onClose }: { account: ChannelAccount; onClose: () => void }) {
   const [displayName, setDisplayName] = useState(account.display_name);
   const [region, setRegion] = useState(account.region ?? "");
-  const [countries, setCountries] = useState(account.countries.join(", "));
+  // Team review (21 Dec): one country, picked from the full list. A number that already serves several keeps them all
+  // until a different country is picked.
+  const [country, setCountry] = useState(account.countries[0] ?? "");
   const [isDefault, setIsDefault] = useState(account.is_default);
   const [isActive, setIsActive] = useState(account.status === "active");
-  const codes = countries.split(/[\s,]+/).filter(Boolean).map((code) => code.toUpperCase());
-  const codesValid = codes.every((code) => /^[A-Z]{2}$/.test(code));
+  const codes = country === (account.countries[0] ?? "") ? account.countries : country ? [country] : [];
 
   return (
     <FormCard
       title={account.address}
       submitLabel="Save"
-      canSubmit={codesValid && displayName.trim() !== ""}
+      canSubmit={displayName.trim() !== ""}
       onCancel={onClose}
       onSubmit={() => void editChannelAccount(account.id, { display_name: displayName.trim(), region: region.trim() || null, countries: codes, is_default: isDefault, status: isActive ? "active" : "disabled" }).then((result) => result && onClose())}
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <TextInput label="Name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={200} />
-        <TextInput label="Region" placeholder="Gulf" value={region} onChange={(event) => setRegion(event.target.value)} maxLength={64} />
-        <CountryList label="Countries" values={codes} onChange={(list) => setCountries(list.join(", "))} emptyText="All countries" />
+        <TextInput label="Region" value={region} onChange={(event) => setRegion(event.target.value)} maxLength={64} />
+        <CountrySelect label="Country" value={country} onChange={setCountry} emptyLabel="Select Country" />
       </div>
       <div className="flex gap-5">
         <label className="flex cursor-pointer items-center gap-2 text-sm">
@@ -51,10 +52,6 @@ function AccountEditor({ account, onClose }: { account: ChannelAccount; onClose:
   );
 }
 
-const PROVIDER_LABEL: Record<string, string> = { meta_cloud: "WhatsApp Business", stalwart: "Company mail server", ses: "Amazon email", telegram_bot: "Telegram bot" };
-const PURPOSE_LABEL: Record<string, string> = { customer: "For buyers", internal_alerts: "Team alerts" };
-/** Who sends through the account and what it is for, in words, not "Meta cloud · Customer" (team review, 18 Dec). */
-const accountUse = (account: ChannelAccount) => `${PURPOSE_LABEL[account.purpose] ?? humanize(account.purpose)} · ${PROVIDER_LABEL[account.provider] ?? humanize(account.provider)}`;
 /** Whether the template is being sent, with no internal version numbers (team review, 18 Dec). */
 const liveText = (template: Template, live: Template | null) => (template.live ? "Live" : live ? "An older version is live" : "Not live yet");
 
@@ -154,20 +151,21 @@ export function ChannelsSettings({ canEditNumbers, canEditTemplates }: { canEdit
   const [statusChange, setStatusChange] = useState<{ template: Template; next: TemplateStatus } | null>(null);
 
   const loadError = (!accounts && accountsError) || (!templates && templatesError);
-  if (loadError) return <ErrorState message={loadError.message} />;
+  if (loadError) return <ErrorState message={loadError.message} status={loadError.status} />;
   if (!accounts || !templates) return <LoadingState />;
 
   const accountColumns: Column<ChannelAccount>[] = [
-    { label: "Number / address", cell: (account) => account.address, sub: (account) => account.display_name, width: "30%" },
-    { label: "Channel", cell: (account) => channelLabel(account.channel), sub: accountUse, width: "18%" },
-    { label: "Countries", cell: (account) => account.countries.map(countryName).join(", ") || "—", sub: (account) => [account.region, account.is_default && "Default"].filter(Boolean).join(" · ") || undefined, width: "26%" },
+    // Team review (21 Dec): one line per cell, no grey lines under them.
+    { label: "Number / address", cell: (account) => account.address, width: "30%" },
+    { label: "Channel", cell: (account) => channelLabel(account.channel), width: "18%" },
+    { label: "Countries", cell: (account) => account.countries.map(countryName).join(", ") || "—", width: "26%", wrap: true },
     { label: "Status", cell: (account) => humanize(account.status), width: "26%" },
   ];
   const groups = currentTemplates(templates);
   const liveOf = (template: Template) => groups.find((group) => group.newest.id === template.id)?.live ?? null;
   const templateColumns: Column<Template>[] = [
-    { label: "Template", cell: (template) => humanize(template.name), sub: (template) => template.body, width: "34%" },
-    { label: "Channel", cell: (template) => channelLabel(template.channel), sub: (template) => `${humanize(template.category)} · ${languageName(template.language)}`, width: "18%" },
+    { label: "Template", cell: (template) => humanize(template.name), width: "34%" },
+    { label: "Channel", cell: (template) => channelLabel(template.channel), width: "18%" },
     { label: "Sending", width: "18%", cell: (template) => liveText(template, liveOf(template)) },
     {
       label: "Meta approval",
