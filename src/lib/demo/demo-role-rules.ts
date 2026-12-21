@@ -11,8 +11,7 @@ const STAFF_ADMINS: Role[] = ["admin", "manager", "md"];
 const MANAGERS: Role[] = ["manager", "md"];
 
 const GET_RULES: [RegExp, Role[]][] = [
-  // The real backend refuses the admin here ("requires role manager"), although the document allows it (21 Dec).
-  [/^\/v1\/inbox$/, ["sales", "manager", "md"]],
+  // GET /v1/inbox: everyone, admin included (the document). The real backend refuses the admin: a backend bug (21 Dec).
   [/^\/v1\/settings/, STAFF_ADMINS],
   [/^\/v1\/feature-flags/, STAFF_ADMINS],
   [/^\/v1\/admin\//, STAFF_ADMINS],
@@ -32,11 +31,11 @@ const GET_RULES: [RegExp, Role[]][] = [
   [/^\/v1\/quote-versions\/[^/]+\/costs$/, ["md"]],
 ];
 
-/** The real backend's refusal for a role without access, or null when the call may go on. */
+/** The refusal for a role without access, or null when the call may go on. One wording everywhere (team review, 21 Dec). */
 export function refusedForRole(method: string, pathname: string): Response | null {
   const role = currentUser()?.role as Role | undefined;
   if (method !== "GET" || !role) return null;
   const allowed = GET_RULES.find(([pattern]) => pattern.test(pathname))?.[1];
   if (!allowed || allowed.includes(role)) return null;
-  return problem(403, `requires role ${allowed.includes("manager") ? "manager" : allowed[0]}`);
+  return problem(403, "requires role manager");
 }

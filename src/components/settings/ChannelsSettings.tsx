@@ -5,14 +5,16 @@ import { useState } from "react";
 import { type ChannelAccount, type Template, type TemplateInput, type TemplateStatus, currentTemplates, editChannelAccount, saveTemplate, setTemplateStatus, useChannelAccounts, useTemplates } from "@/lib/api/admin";
 import { channelLabel, countryName, formatDateTime, humanize, languageName } from "@/lib/format";
 import { useStaffNames } from "@/hooks/useStaffNames";
-import { type Column, DataTable } from "@/components/DataTable";
+import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { FormCard, Select, TextArea, TextInput } from "@/components/forms";
-import { Button, ErrorState, LoadingState } from "@/components/ui";
+import { Button, CAPS_LABEL, ErrorState, LoadingState } from "@/components/ui";
 import { ConfirmDialog } from "@/components/ConfirmButton";
 import { NewChannelAccountForm } from "@/components/settings/NewChannelAccountForm";
 import { Dropdown } from "@/components/Dropdown";
 import { CountrySelect, LanguageSelect } from "@/components/CodePickers";
 
+/** The Meta approval value without a list: the dropdown pill's size and padding, so the column lines up. */
+const META_VALUE = "inline-flex h-9 min-w-36 items-center rounded-full border border-transparent px-4 text-sm font-semibold tracking-wide";
 const TEMPLATE_STATUSES: TemplateStatus[] = ["draft", "submitted", "approved", "rejected", "paused"];
 const CATEGORIES = ["utility", "marketing", "authentication", "internal"] as const;
 
@@ -149,6 +151,9 @@ export function ChannelsSettings({ canEditNumbers, canEditTemplates }: { canEdit
   const [openTemplateId, setOpenTemplateId] = useState<string | null>(null);
   // A new Meta status asks first (team review, 18 Dec).
   const [statusChange, setStatusChange] = useState<{ template: Template; next: TemplateStatus } | null>(null);
+  // Team review (21 Dec): each table has its own search.
+  const [accountSearch, setAccountSearch] = useState("");
+  const [templateSearch, setTemplateSearch] = useState("");
 
   const loadError = (!accounts && accountsError) || (!templates && templatesError);
   if (loadError) return <ErrorState message={loadError.message} />;
@@ -170,49 +175,69 @@ export function ChannelsSettings({ canEditNumbers, canEditTemplates }: { canEdit
     {
       label: "Meta approval",
       width: "30%",
+      // Only WhatsApp templates go to Meta: email ones say "Not needed". The list is the CRM's usual pill dropdown;
+      // a plain value sits in the same box (no edge), so every row's text starts at the same place (team review, 21 Dec).
       cell: (template) =>
-        canEditTemplates && template.channel === "whatsapp" ? (
+        template.channel !== "whatsapp" ? (
+          <span className={META_VALUE}>Not needed</span>
+        ) : canEditTemplates ? (
           // Its own clicks (the button and the list) never open the row.
-          <span onClick={(event) => event.stopPropagation()}>
+          <span onClick={(event) => event.stopPropagation()} className="inline-block">
             <Dropdown
               label="Meta approval"
               value={template.provider_status}
               options={TEMPLATE_STATUSES.map((status) => ({ value: status, label: humanize(status) }))}
               onChange={(next) => next !== template.provider_status && setStatusChange({ template, next: next as TemplateStatus })}
-              className="rounded-full bg-transparent px-2 py-1 font-medium outline-none hover-white"
+              className="glass h-9 min-w-36 rounded-full px-4 text-sm font-semibold tracking-wide text-black shadow-sm outline-none hover-white focus:border-black"
             />
           </span>
         ) : (
-          humanize(template.provider_status)
+          <span className={META_VALUE}>{humanize(template.provider_status)}</span>
         ),
     },
   ];
+  const matches = (search: string, ...values: (string | null | undefined)[]) => !search.trim() || values.some((value) => value?.toLowerCase().includes(search.trim().toLowerCase()));
+  const shownAccounts = accounts.filter((account) => matches(accountSearch, account.address, account.display_name, channelLabel(account.channel), ...account.countries.map(countryName)));
+  const shownTemplates = groups.map((group) => group.newest).filter((template) => matches(templateSearch, humanize(template.name), template.name, channelLabel(template.channel), template.body));
+  // The title, the search and the add button inside each card (team review, 21 Dec).
+  const cardHeader = (title: string, search: string, onSearch: (value: string) => void, addButton: React.ReactNode) => (
+    <header className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className={CAPS_LABEL}>{title}</h2>
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchBox value={search} onChange={onSearch} placeholder="Search" small />
+        {addButton}
+      </div>
+    </header>
+  );
   const openAccount = accounts.find((account) => account.id === openAccountId);
   const openGroup = groups.find((group) => group.newest.id === openTemplateId);
   const openTemplate = openGroup?.newest;
 
   return (
     <div className="space-y-4 md:space-y-5">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-medium tracking-tight">Numbers and addresses</h2>
-        {canEditNumbers && openAccountId !== "new" && (
-          <Button variant="secondary" onClick={() => setOpenAccountId("new")}>
-            <Plus className="size-4" /> Number or address
-          </Button>
-        )}
-      </div>
       {openAccountId === "new" && <NewChannelAccountForm onClose={() => setOpenAccountId(null)} />}
       {openAccount && <AccountEditor key={openAccount.id} account={openAccount} onClose={() => setOpenAccountId(null)} />}
-      <DataTable rows={accounts} columns={accountColumns} rowKey={(account) => account.id} activeKey={openAccountId} onRowClick={canEditNumbers ? (account) => setOpenAccountId(account.id) : undefined} mobileCard={AccountCard} />
-
-      <div className="flex items-center justify-between pt-2">
-        <h2 className="text-lg font-medium tracking-tight">Message templates</h2>
-        {canEditTemplates && openTemplateId !== "new" && (
-          <Button variant="secondary" onClick={() => setOpenTemplateId("new")}>
-            <Plus className="size-4" /> Template
-          </Button>
+      <DataTable
+        rows={shownAccounts}
+        columns={accountColumns}
+        rowKey={(account) => account.id}
+        activeKey={openAccountId}
+        onRowClick={canEditNumbers ? (account) => setOpenAccountId(account.id) : undefined}
+        mobileCard={AccountCard}
+        emptyText="Nothing matches"
+        header={cardHeader(
+          "Numbers and addresses",
+          accountSearch,
+          setAccountSearch,
+          canEditNumbers && openAccountId !== "new" && (
+            // The same button as + User (team review, 21 Dec).
+            <Button onClick={() => setOpenAccountId("new")}>
+              <Plus className="size-4" /> Number or address
+            </Button>
+          ),
         )}
-      </div>
+      />
+
       {(openTemplate || openTemplateId === "new") && <TemplateEditor key={openTemplateId} template={openTemplate ?? null} versions={openGroup?.versions ?? []} onClose={() => setOpenTemplateId(null)} />}
       {statusChange && (
         <ConfirmDialog
@@ -226,7 +251,25 @@ export function ChannelsSettings({ canEditNumbers, canEditTemplates }: { canEdit
           }}
         />
       )}
-      <DataTable rows={groups.map((group) => group.newest)} columns={templateColumns} rowKey={(template) => template.id} activeKey={openTemplateId} onRowClick={canEditTemplates ? (template) => setOpenTemplateId(template.id) : undefined} mobileCard={(template) => <TemplateCard template={template} liveVersion={liveOf(template)?.version ?? null} />} />
+      <DataTable
+        rows={shownTemplates}
+        columns={templateColumns}
+        rowKey={(template) => template.id}
+        activeKey={openTemplateId}
+        onRowClick={canEditTemplates ? (template) => setOpenTemplateId(template.id) : undefined}
+        mobileCard={(template) => <TemplateCard template={template} liveVersion={liveOf(template)?.version ?? null} />}
+        emptyText="Nothing matches"
+        header={cardHeader(
+          "Message templates",
+          templateSearch,
+          setTemplateSearch,
+          canEditTemplates && openTemplateId !== "new" && (
+            <Button onClick={() => setOpenTemplateId("new")}>
+              <Plus className="size-4" /> Template
+            </Button>
+          ),
+        )}
+      />
     </div>
   );
 }

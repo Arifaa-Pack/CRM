@@ -7,7 +7,7 @@ import type { DealStage } from "@/lib/api/client";
 import { useProducts } from "@/lib/api/catalogue";
 import { useRequestsByDeal } from "@/lib/api/change-requests";
 import { type Deal, type DealFilters, hasAcceptedQuote, moveDeal, useBuyers, useFilteredDeals } from "@/lib/api/crm";
-import { EMPTY_FILTERS, type PipelineFilters, applyFilters, filterBuyerCards, moveBlockedReason } from "@/lib/pipeline-cards";
+import { EMPTY_FILTERS, type PipelineFilters, applyFilters, filterBuyerCards, inDateRange, moveBlockedReason } from "@/lib/pipeline-cards";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
 import { showToast } from "@/components/Toaster";
@@ -122,7 +122,7 @@ export function PipelineScreen() {
       ) : view === "BOARD" ? (
         <KanbanBoard deals={visibleDeals} ownerName={nameOf} requestsByDeal={requestsByDeal} onMove={handleMove} />
       ) : (
-        <PipelineTable deals={visibleDeals} ownerName={nameOf} />
+        <PipelineTable deals={visibleDeals.filter((deal) => inDateRange(deal, filters))} ownerName={nameOf} />
       )}
     </>
   );

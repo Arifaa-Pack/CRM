@@ -123,8 +123,8 @@ const QUICK_PERIODS = [
 function Dashboards({ today }: { today: number }) {
   const [period, setPeriod] = useState<Period>(() => ({ from: isoDate(today - 30 * DAY), to: isoDate(today) }));
   const sales = useSalespersonBoard(period);
-  // Team review (21 Dec): every role asks; a board the role may not see shows the backend's reason ("requires role
-  // manager") in the usual panel, instead of being left out.
+  // Every role asks; the backend decides. A board the role may not see (403) is left out: the top card is enough
+  // (team review, 21 Dec).
   const manager = useManagerBoard(period, true);
   const md = useMdBoard(period, true);
 
@@ -147,9 +147,9 @@ function Dashboards({ today }: { today: number }) {
       </PageHeader>
       {/* Mine, Team and Business: one full-width card each (team review, 19 Dec). */}
       {sales.error && !sales.data ? <ErrorState message={sales.error.message} /> : sales.data ? <SalesSection board={sales.data} /> : <LoadingState />}
-      {/* #257 (16 Dec): a refused board says why (422 names the parameter; 403 "requires role manager", 21 Dec). */}
-      {manager.error && !manager.data ? <ErrorState message={manager.error.message} /> : manager.data ? <ManagerSection board={manager.data} /> : <LoadingState />}
-      {md.error && !md.data ? <ErrorState message={md.error.message} /> : md.data ? <MdNumbers board={md.data} team={manager.data} /> : <LoadingState />}
+      {/* #257 (16 Dec): a refused board says why (422 names the parameter); one the role may not see (403) is left out. */}
+      {manager.error && !manager.data ? manager.error.status !== 403 && <ErrorState message={manager.error.message} /> : manager.data ? <ManagerSection board={manager.data} /> : <LoadingState />}
+      {md.error && !md.data ? md.error.status !== 403 && <ErrorState message={md.error.message} /> : md.data ? <MdNumbers board={md.data} team={manager.data} /> : <LoadingState />}
       {md.data && <MdLists board={md.data} team={manager.data} />}
     </div>
   );

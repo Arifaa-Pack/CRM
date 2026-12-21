@@ -21,7 +21,7 @@ const VIEWS = [
 
 /** Usability review (18 Dec): each view has only the filters the team asked for. */
 const VIEW_FILTERS: Record<PipelineView, (keyof PipelineFilters)[]> = {
-  TABLE: ["productId", "buyerId"],
+  TABLE: ["productId", "buyerId", "from", "to"],
   BOARD: ["dealId", "stage", "buyerId"],
   BUYERS: ["from", "to"],
 };

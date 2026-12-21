@@ -36,6 +36,12 @@ export function applyFilters(deals: Deal[], filters: PipelineFilters, ownerName:
   );
 }
 
+/** Team review (21 Dec): the table's date range, on each deal's last activity (the API sends no created date). */
+export const inDateRange = (deal: Deal, filters: PipelineFilters) => {
+  const day = new Date(deal.updated_at).toLocaleDateString("en-CA"); // the local day, as YYYY-MM-DD
+  return (!filters.from || day >= filters.from) && (!filters.to || day <= filters.to);
+};
+
 /** #180: the buyer cards the filters leave: a card whose buyer matches the search keeps all their (owner-filtered)
  *  deals; otherwise only the deals that match it; a card with none left, or last active outside the dates, is hidden. */
 export function filterBuyerCards(cards: BuyerCard[], filters: PipelineFilters, ownerName: (id: string | null) => string): BuyerCard[] {

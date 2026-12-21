@@ -45,7 +45,7 @@ export function SettingsScreen() {
   if (!user) return <LoadingState />;
   if (!can(role, "OPEN_SETTINGS")) {
     // Team review (21 Dec): the same panel as every page a role may not open.
-    return <ErrorState message="Settings are not available for your role" />;
+    return <ErrorState message="requires role manager" />;
   }
 
   return (

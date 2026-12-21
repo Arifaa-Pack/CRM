@@ -290,16 +290,6 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
 
   return (
     <div className="space-y-4">
-      {canManage && !isAdding && (
-        <Button
-          onClick={() => {
-            setIsAdding(true);
-            setOpenId(null);
-          }}
-        >
-          <Plus className="size-4" /> User
-        </Button>
-      )}
       {isAdding && <NewUserForm onClose={() => setIsAdding(false)} />}
       {openAccount && (
         <div className="space-y-2">
@@ -318,6 +308,18 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
           columns={[["Name", (account) => personName(account.full_name)], ["Email", (account) => account.email], ["Phone", (account) => account.phone_e164], ["Role", (account) => roleName(account.role)], ["Status", statusOf], ["Gets deals in", dealsIn], ["Backup", backupOf]]}
         />
         <Dropdown label="Role" value={roleFilter} options={[{ value: "", label: "All roles" }, ...(Object.keys(ROLE_LABEL) as Role[]).map((role) => ({ value: role, label: ROLE_LABEL[role] }))]} onChange={setRoleFilter} className={`glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white ${roleFilter ? "text-black" : "text-neutral-600"}`} />
+        {/* Team review (21 Dec): + User at the right end of the search row. */}
+        {canManage && !isAdding && (
+          <Button
+            className="ml-auto"
+            onClick={() => {
+              setIsAdding(true);
+              setOpenId(null);
+            }}
+          >
+            <Plus className="size-4" /> User
+          </Button>
+        )}
       </div>
       <DataTable rows={shownStaff} emptyText="Nobody matches" columns={columns} minWidth={960} rowKey={(account) => account.id} activeKey={openId} onRowClick={(account) => (setOpenId(account.id), setIsAdding(false))} mobileCard={card} />
     </div>

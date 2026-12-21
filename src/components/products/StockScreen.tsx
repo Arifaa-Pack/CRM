@@ -95,8 +95,8 @@ export function StockScreen() {
   // equal columns, so Edit sits one even step after Available instead of far off at the right edge.
   const columns: Column<StockItem>[] = [
     { label: "Item", cell: (item) => nameOf(item), width: "30%" },
-    // Team review (21 Dec): the type (Finished…) in its own column, like a status.
-    { label: "Type", cell: (item) => humanize(item.item_type), width: "12%" },
+    // Team review (21 Dec): the type (Finished…) in its own column, headed Status.
+    { label: "Status", cell: (item) => humanize(item.item_type), width: "12%" },
     // Its own column (team request), so the numbers are plain counts in this unit.
     { label: "Unit", cell: (item) => unitLabel(item.unit), width: "15%" },
     { label: "On hand", cell: onHand, width: "15%" },

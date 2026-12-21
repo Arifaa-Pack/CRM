@@ -140,11 +140,13 @@ export function ContactsScreen() {
 
   const contactColumns: Column<Contact>[] = [
     // Team review (19 Dec): no ✓✓ beside the name, and the email in its own column.
-    { label: "Name", cell: (contact) => contact.full_name ?? "—", sub: (contact) => contact.company?.name, width: "24%" },
-    { label: "Phone", cell: phoneOf, sub: (contact) => phoneProblem(contact), width: "20%" },
-    { label: "Email", cell: (contact) => contact.email ?? "—", width: "24%" },
-    { label: "Contact via", cell: (contact) => (contact.preferred_channel ? channelLabel(contact.preferred_channel) : "—"), sub: (contact) => <ViewChannelLink contactId={contact.id} />, width: "16%" },
-    { label: "Added", cell: (contact) => formatDate(contact.created_at), sub: (contact) => contact.source && contactSourceLabel(contact.source), width: "16%" },
+    // Team review (21 Dec): the company in its own column, not under the name.
+    { label: "Name", cell: (contact) => contact.full_name ?? "—", width: "18%" },
+    { label: "Company", cell: (contact) => contact.company?.name ?? "—", width: "16%" },
+    { label: "Phone", cell: phoneOf, sub: (contact) => phoneProblem(contact), width: "16%" },
+    { label: "Email", cell: (contact) => contact.email ?? "—", width: "20%" },
+    { label: "Contact via", cell: (contact) => (contact.preferred_channel ? channelLabel(contact.preferred_channel) : "—"), sub: (contact) => <ViewChannelLink contactId={contact.id} />, width: "15%" },
+    { label: "Added", cell: (contact) => formatDate(contact.created_at), sub: (contact) => contact.source && contactSourceLabel(contact.source), width: "15%" },
   ];
   const teamColumns: Column<StaffMember>[] = [
     { label: "Name", cell: (member) => personName(member.full_name), width: "28%" },
@@ -155,20 +157,21 @@ export function ContactsScreen() {
   const teamRows = staff.data?.filter((member) => !query || member.full_name.toLowerCase().includes(query.toLowerCase()));
   const nameOf = (person: Person) => (person.kind === "staff" ? personName(person.member.full_name) : (person.contact.full_name ?? "—"));
   const allColumns: Column<Person>[] = [
-    { label: "Name", cell: nameOf, sub: (person) => (person.kind === "staff" ? staffStatus(person.member) : person.contact.company?.name), width: "22%" },
+    { label: "Name", cell: nameOf, width: "17%" },
+    { label: "Company", cell: (person) => (person.kind === "staff" ? "—" : (person.contact.company?.name ?? "—")), width: "15%" },
     { label: "Type", cell: (person) => (person.kind === "staff" ? "Internal Team" : "Client"), sub: (person) => (person.kind === "staff" ? ROLE_LABEL[toRole(person.member.role)] : undefined), width: "14%" },
     {
       label: "Phone",
       cell: (person) => (person.kind === "staff" ? (person.member.phone_e164 ?? "—") : phoneOf(person.contact)),
       sub: (person) => (person.kind === "staff" ? undefined : phoneProblem(person.contact)),
-      width: "20%",
+      width: "16%",
     },
-    { label: "Email", cell: (person) => (person.kind === "staff" ? person.member.email : (person.contact.email ?? "—")), width: "26%" },
+    { label: "Email", cell: (person) => (person.kind === "staff" ? person.member.email : (person.contact.email ?? "—")), width: "22%" },
     {
       label: "Contact via",
       cell: (person) => (person.kind === "client" && person.contact.preferred_channel ? channelLabel(person.contact.preferred_channel) : "—"),
       sub: (person) => (person.kind === "client" ? <ViewChannelLink contactId={person.contact.id} /> : undefined),
-      width: "18%",
+      width: "16%",
     },
   ];
   const allRows: Person[] | undefined =
