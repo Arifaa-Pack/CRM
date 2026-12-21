@@ -281,3 +281,9 @@ input[type="number"]::-webkit-outer-spin-button {
 td .press:hover {
   scale: none;
 }
+
+/* Edge draws its own eye (and clear ×) in password boxes, next to ours: hide Edge's, so only one shows (21 Dec). */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
