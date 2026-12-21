@@ -11,10 +11,10 @@ import { Button, CAPS_LABEL, ErrorState, LoadingState } from "@/components/ui";
 import { ConfirmDialog } from "@/components/ConfirmButton";
 import { NewChannelAccountForm } from "@/components/settings/NewChannelAccountForm";
 import { Dropdown } from "@/components/Dropdown";
-import { CountrySelect, LanguageSelect } from "@/components/CodePickers";
+import { CountryList, LanguageSelect } from "@/components/CodePickers";
 
 /** The Meta approval value without a list: the dropdown pill's size and padding, so the column lines up. */
-const META_VALUE = "inline-flex h-9 min-w-36 items-center rounded-full border border-transparent px-4 text-sm font-semibold tracking-wide";
+const META_VALUE = "inline-flex h-10 items-center rounded-full border border-transparent px-4 text-sm font-semibold tracking-wide";
 const TEMPLATE_STATUSES: TemplateStatus[] = ["draft", "submitted", "approved", "rejected", "paused"];
 const CATEGORIES = ["utility", "marketing", "authentication", "internal"] as const;
 
@@ -22,12 +22,10 @@ const CATEGORIES = ["utility", "marketing", "authentication", "internal"] as con
 function AccountEditor({ account, onClose }: { account: ChannelAccount; onClose: () => void }) {
   const [displayName, setDisplayName] = useState(account.display_name);
   const [region, setRegion] = useState(account.region ?? "");
-  // Team review (21 Dec): one country, picked from the full list. A number that already serves several keeps them all
-  // until a different country is picked.
-  const [country, setCountry] = useState(account.countries[0] ?? "");
+  // The countries the number serves: several, as CRM_API.md has it (team review, 21 Dec).
+  const [codes, setCodes] = useState<string[]>(account.countries);
   const [isDefault, setIsDefault] = useState(account.is_default);
   const [isActive, setIsActive] = useState(account.status === "active");
-  const codes = country === (account.countries[0] ?? "") ? account.countries : country ? [country] : [];
 
   return (
     <FormCard
@@ -40,7 +38,7 @@ function AccountEditor({ account, onClose }: { account: ChannelAccount; onClose:
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <TextInput label="Name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={200} />
         <TextInput label="Region" value={region} onChange={(event) => setRegion(event.target.value)} maxLength={64} />
-        <CountrySelect label="Country" value={country} onChange={setCountry} emptyLabel="Select" />
+        <CountryList label="Countries" values={codes} onChange={setCodes} />
       </div>
       <div className="flex gap-5">
         <label className="flex cursor-pointer items-center gap-2 text-sm">
@@ -188,7 +186,8 @@ export function ChannelsSettings({ canEditNumbers, canEditTemplates }: { canEdit
               value={template.provider_status}
               options={TEMPLATE_STATUSES.map((status) => ({ value: status, label: humanize(status) }))}
               onChange={(next) => next !== template.provider_status && setStatusChange({ template, next: next as TemplateStatus })}
-              className="glass h-9 min-w-36 rounded-full px-4 text-sm font-semibold tracking-wide text-black shadow-sm outline-none hover-white focus:border-black"
+              // The same dropdown as the Users page's Role filter (team review, 21 Dec).
+              className="glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide text-black shadow-sm outline-none hover-white"
             />
           </span>
         ) : (

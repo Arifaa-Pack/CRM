@@ -4,7 +4,7 @@ import { useState } from "react";
 import { hasMfaSession } from "@/lib/api/client";
 import { type NewChannelAccount, addChannelAccount } from "@/lib/api/admin";
 import { FormCard, Select, TextInput } from "@/components/forms";
-import { CountrySelect } from "@/components/CodePickers";
+import { CountryList } from "@/components/CodePickers";
 
 type Channel = NewChannelAccount["channel"];
 
@@ -28,7 +28,7 @@ const CHANNELS: Record<Channel, { label: string; providers: { value: NewChannelA
  * the name of the secret that holds it. The same account twice, or a second default, is refused by the backend.
  */
 export function NewChannelAccountForm({ onClose }: { onClose: () => void }) {
-  const [form, setForm] = useState({ channel: "whatsapp" as Channel, provider: "meta_cloud" as NewChannelAccount["provider"], externalId: "", displayName: "", address: "", secretRef: "", purpose: "customer" as NonNullable<NewChannelAccount["purpose"]>, country: "", isDefault: false });
+  const [form, setForm] = useState({ channel: "whatsapp" as Channel, provider: "meta_cloud" as NewChannelAccount["provider"], externalId: "", displayName: "", address: "", secretRef: "", purpose: "customer" as NonNullable<NewChannelAccount["purpose"]>, countries: [] as string[], isDefault: false });
   const update = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
   const spec = CHANNELS[form.channel];
   const hasMfa = hasMfaSession();
@@ -45,7 +45,7 @@ export function NewChannelAccountForm({ onClose }: { onClose: () => void }) {
       purpose: form.purpose,
       status: "active",
       region: null,
-      countries: form.country ? [form.country] : [],
+      countries: form.countries,
       is_default: form.isDefault,
     }).then((result) => result && onClose());
 
@@ -75,8 +75,8 @@ export function NewChannelAccountForm({ onClose }: { onClose: () => void }) {
             { value: "internal_alerts", label: "Staff alerts" },
           ]}
         />
-        {/* Team review (21 Dec): one country, picked from the full list. */}
-        <CountrySelect label="Country" value={form.country} onChange={(country) => update({ country })} emptyLabel="Select" />
+        {/* The countries the number serves: several, as CRM_API.md has it (team review, 21 Dec). */}
+        <CountryList label="Countries" values={form.countries} onChange={(countries) => update({ countries })} />
       </div>
       <label className="flex cursor-pointer items-center gap-2 text-sm">
         <input type="checkbox" checked={form.isDefault} onChange={(event) => update({ isDefault: event.target.checked })} className="size-4 accent-black" /> Default for this channel

@@ -58,7 +58,7 @@ export function CodeList({ label, values, onChange, className, emptyText, codes,
   const remaining = optionsOf(codes, [], nameOf).filter((option) => !values.includes(option.value));
   return (
     <Field label={label} className={className}>
-      <div className="flex min-h-10 flex-wrap items-center gap-1.5 rounded-3xl border border-neutral-300 bg-neutral-50 px-1.5 py-1 transition-colors hover:border-neutral-400">
+      <div className="flex min-h-10 flex-wrap items-center gap-1.5 rounded-3xl border border-neutral-300 bg-neutral-50 px-1.5 py-1 transition-colors hover:border-black focus-within:border-black">
         {values.map((code) => (
           <span key={code} className="flex h-7 items-center gap-1 rounded-full bg-black pr-1 pl-3 text-sm text-white">
             {nameOf(code)}

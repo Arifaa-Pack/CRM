@@ -11,8 +11,8 @@ export type ButtonVariant = "primary" | "secondary" | "field";
 const BUTTON_STYLES: Record<ButtonVariant, string> = {
   primary: "bg-black text-white shadow-md hover:bg-neutral-800 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:shadow-none",
   secondary: "border border-neutral-300 bg-white/70 text-black backdrop-blur hover:border-black disabled:text-neutral-400",
-  // Team review (21 Dec): looks and hovers like an input box (a darker grey edge), no black edge and no growing.
-  field: "border border-neutral-300 bg-neutral-50 text-black transition-colors hover:border-neutral-400 hover:bg-white disabled:text-neutral-400 disabled:hover:border-neutral-300 disabled:hover:bg-neutral-50",
+  // Team review (21 Dec): looks like an input box; on hover a full black edge (never grey), and no growing.
+  field: "border border-neutral-300 bg-neutral-50 text-black transition-colors hover:border-black hover:bg-white disabled:text-neutral-400 disabled:hover:border-neutral-300 disabled:hover:bg-neutral-50",
 };
 
 export function Button({ variant = "primary", className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {

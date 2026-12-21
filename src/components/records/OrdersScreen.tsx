@@ -81,10 +81,12 @@ export function OrdersScreen() {
   const [openId, setOpenId] = useState<string | null>(null);
   const openOrder = orders?.find((order) => order.id === openId);
   const columns: Column<Order>[] = [
-    { label: "Buyer", cell: (order) => buyerOf(order) ?? "—", sub: (order) => order.number, width: "32%" },
-    { label: "Deal", cell: (order) => dealNumberOf(order) ?? "—", width: "22%" },
-    { label: "Status", cell: (order) => statusLabel(order.status), width: "24%" },
-    { label: "Ordered", cell: (order) => formatDate(order.created_at), width: "22%" },
+    // Team review (21 Dec): the number in its own column ("Quotation No"), not under the buyer.
+    { label: "Buyer", cell: (order) => buyerOf(order) ?? "—", width: "26%" },
+    { label: "Quotation No", cell: (order) => order.number, width: "20%" },
+    { label: "Deal", cell: (order) => dealNumberOf(order) ?? "—", width: "18%" },
+    { label: "Status", cell: (order) => statusLabel(order.status), width: "18%" },
+    { label: "Ordered", cell: (order) => formatDate(order.created_at), width: "18%" },
   ];
 
   const tabs = FILTERS.map((filter) => {
