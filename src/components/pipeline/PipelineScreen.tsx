@@ -120,7 +120,7 @@ export function PipelineScreen() {
       ) : visibleDeals.length === 0 ? (
         emptyState
       ) : view === "BOARD" ? (
-        <KanbanBoard deals={visibleDeals} ownerName={nameOf} requestsByDeal={requestsByDeal} onMove={handleMove} />
+        <KanbanBoard deals={visibleDeals.filter((deal) => inDateRange(deal, filters))} ownerName={nameOf} requestsByDeal={requestsByDeal} onMove={handleMove} />
       ) : (
         <PipelineTable deals={visibleDeals.filter((deal) => inDateRange(deal, filters))} ownerName={nameOf} />
       )}

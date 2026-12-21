@@ -36,7 +36,7 @@ export function applyFilters(deals: Deal[], filters: PipelineFilters, ownerName:
   );
 }
 
-/** Team review (21 Dec): the table's date range, on each deal's last activity (the API sends no created date). */
+/** Team review (21 Dec): the Table and Board date range, on each deal's last activity (the API sends no created date). */
 export const inDateRange = (deal: Deal, filters: PipelineFilters) => {
   const day = new Date(deal.updated_at).toLocaleDateString("en-CA"); // the local day, as YYYY-MM-DD
   return (!filters.from || day >= filters.from) && (!filters.to || day <= filters.to);
