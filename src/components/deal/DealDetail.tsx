@@ -18,6 +18,7 @@ import { DealOrder } from "@/components/deal/DealOrder";
 import { QuotePanel } from "@/components/deal/QuotePanel";
 import { WinbackPanel } from "@/components/deal/WinbackPanel";
 import { RequestCard } from "@/components/requests/RequestCard";
+import { StatusPage } from "@/components/StatusPage";
 import { StageProgress } from "@/components/StageProgress";
 import { DealStarted } from "@/components/pipeline/DealStarted";
 import { Avatar, DealFlag, DetailList, ErrorState, LoadingState, Section, StageTag, StatCard, enterDelay } from "@/components/ui";
@@ -85,13 +86,17 @@ export function DealDetail({ id }: { id: string }) {
   }, [isLoaded]);
 
   if (error && !deal) {
+    // Team review (19 Dec): a deleted deal shows the 404 page, someone else's deal the 403 page.
     return error.status === 404 || error.status === 403 ? (
-      <div className="py-20 text-center">
-        <p className="text-sm text-neutral-500">This deal doesn&apos;t exist or isn&apos;t assigned to you.</p>
-        <Link href="/pipeline" className="mt-3 inline-block text-sm font-medium underline">
-          Back to leads
+      <StatusPage
+        code={String(error.status)}
+        title={error.status === 404 ? "Deal Not Found" : "You Don't Have Access"}
+        text={error.status === 404 ? "This deal doesn't exist, or it was deleted." : "This deal isn't assigned to you."}
+      >
+        <Link href="/pipeline" className="press inline-flex h-10 items-center rounded-full border border-neutral-300 bg-white/70 px-5 text-sm font-medium hover:border-black">
+          Back to Leads
         </Link>
-      </div>
+      </StatusPage>
     ) : (
       <ErrorState message={error.message} />
     );

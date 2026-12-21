@@ -1,5 +1,6 @@
 import { CommandPalette } from "@/components/CommandPalette";
 import { GlassBackdrop } from "@/components/GlassBackdrop";
+import { NavigationSpinner } from "@/components/PageSpinner";
 import { Sidebar } from "@/components/Sidebar";
 import { TopBar } from "@/components/TopBar";
 import { SessionProvider } from "@/store/session";
@@ -17,6 +18,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
       </div>
       <CommandPalette />
+      <NavigationSpinner />
     </SessionProvider>
   );
 }

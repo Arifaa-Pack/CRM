@@ -178,11 +178,12 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
  * The one search box of the app (usability review, 18 Dec): exactly the top bar's search: 44 px high, a 32 px black
  * round icon that turns on hover, the full width on a phone and 320 px from a tablet up.
  */
-export function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) {
+/** `small`: the size and look of the filter dropdowns beside it, with the same black edge on click (Overview, team review 21 Dec). */
+export function SearchBox({ value, onChange, placeholder, small = false }: { value: string; onChange: (value: string) => void; placeholder: string; small?: boolean }) {
   return (
     <label className="group relative block w-full sm:w-80">
       {/* Above the input (z-10): the input's glass background is drawn later and would cover the black icon. */}
-      <span className="pointer-events-none absolute top-1/2 left-1.5 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-black text-white transition-transform duration-500 group-hover:rotate-90">
+      <span className={`pointer-events-none absolute top-1/2 z-10 grid ${small ? "left-1 size-7" : "left-1.5 size-8"} -translate-y-1/2 place-items-center rounded-full bg-black text-white transition-transform duration-500 group-hover:rotate-90`}>
         <Search className="size-3.5" />
       </span>
       <input
@@ -191,7 +192,7 @@ export function SearchBox({ value, onChange, placeholder }: { value: string; onC
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="glass h-11 w-full rounded-full pr-4 pl-12 text-sm shadow-sm outline-none transition-all hover-white focus:bg-white focus:shadow-md"
+        className={`glass w-full rounded-full pr-4 shadow-sm outline-none transition-all hover-white ${small ? "h-9 pl-10 text-xs font-semibold tracking-wide placeholder:text-neutral-600 focus:border-black" : "h-11 pl-12 text-sm focus:bg-white focus:shadow-md"}`}
       />
     </label>
   );

@@ -21,7 +21,7 @@ import { PageTitle } from "@/components/PageTitle";
 import { CAPS_LABEL, ErrorState, LoadingState, StatCard, enterDelay } from "@/components/ui";
 
 const LIST_LIMIT = 6;
-const FILTER_CLASS = "glass h-9 rounded-full px-4 text-xs font-semibold tracking-wide shadow-sm outline-none hover-white";
+const FILTER_CLASS = "glass h-9 rounded-full px-4 text-xs font-semibold tracking-wide shadow-sm outline-none hover-white focus:border-black";
 const DAY = 24 * 60 * 60 * 1000;
 /** The sales numbers are for the last 30 days, said on the card (the dashboard API takes the dates). */
 const PERIOD_DAYS = 30;
@@ -100,10 +100,10 @@ function InboxPanel({ items: unsorted, now, deals }: { items: InboxItem[]; now: 
         <header className="flex flex-wrap items-center justify-between gap-2">
           <h2 className={CAPS_LABEL}>Waiting for you · {items.length}</h2>
           <div className="flex flex-wrap items-center gap-2">
-            <SearchBox value={search} onChange={setSearch} placeholder="Search" />
+            <SearchBox value={search} onChange={setSearch} placeholder="Search" small />
             <Dropdown label="Type" value={type} options={[{ value: "", label: "All types" }, ...types.map((kind) => ({ value: kind, label: inboxKindLabel(kind) }))]} onChange={setType} className={`${FILTER_CLASS} ${type ? "text-black" : "text-neutral-600"}`} />
             <Dropdown label="Due" value={due} options={DUE_OPTIONS} onChange={(next) => setDue(next as Due)} className={`${FILTER_CLASS} ${due ? "text-black" : "text-neutral-600"}`} />
-            <Link href="/inbox" className="press rounded-full px-3 py-1 text-xs font-medium text-neutral-600 hover-white hover:text-black">
+            <Link href="/inbox" className={`${FILTER_CLASS} press inline-flex shrink-0 items-center text-neutral-600 hover:text-black`}>
               View all
             </Link>
           </div>
