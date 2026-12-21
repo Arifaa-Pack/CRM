@@ -63,16 +63,17 @@ export function QuoteLines({ quote, facts = [] }: { quote: QuoteVersion; facts?:
           {quote.lines.length > 0 && (
             <thead>
               <tr className={`${TABLE_HEAD_ROW} whitespace-nowrap`}>
-                <th className="w-full px-4 py-3">Item</th>
-                <th className="px-4 py-3 text-right">Qty</th>
-                <th className="px-4 py-3 text-right">Unit price</th>
-                <th className="px-4 py-3 text-right">Total</th>
+                {/* Team review (21 Dec): set column widths, so Qty, Unit price and Total spread out evenly. */}
+                <th className="w-[46%] px-4 py-3">Item</th>
+                <th className="w-[18%] px-4 py-3 text-right">Qty</th>
+                <th className="w-[18%] px-4 py-3 text-right">Unit price</th>
+                <th className="w-[18%] px-4 py-3 text-right">Total</th>
               </tr>
             </thead>
           )}
           <tbody className={TABLE_BODY}>
             {quote.lines.map((line) => (
-                <tr key={line.line_no} className="align-top font-semibold text-black">
+                <tr key={line.line_no} className="align-middle font-semibold text-black">
                   <td className="min-w-48 px-4 py-3">
                     {itemName(line.description)}
                     <Grey text={isFreight(line) ? "Freight" : line.brand} />
