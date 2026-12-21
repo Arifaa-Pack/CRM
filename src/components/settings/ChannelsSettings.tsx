@@ -38,7 +38,7 @@ function AccountEditor({ account, onClose }: { account: ChannelAccount; onClose:
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <TextInput label="Name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={200} />
         <TextInput label="Region" value={region} onChange={(event) => setRegion(event.target.value)} maxLength={64} />
-        <CountrySelect label="Country" value={country} onChange={setCountry} emptyLabel="Select Country" />
+        <CountrySelect label="Country" value={country} onChange={setCountry} emptyLabel="Select" />
       </div>
       <div className="flex gap-5">
         <label className="flex cursor-pointer items-center gap-2 text-sm">
@@ -104,7 +104,7 @@ function TemplateEditor({ template, versions, onClose }: { template: Template | 
         <Select label="Category" value={form.category} onChange={(event) => update({ category: event.target.value as TemplateInput["category"] })} options={CATEGORIES.map((value) => ({ value, label: humanize(value) }))} />
       </div>
       {form.channel === "email" && <TextInput label="Subject" value={form.subject ?? ""} onChange={(event) => update({ subject: event.target.value })} maxLength={300} />}
-      <TextArea label="Message ({{name}} for a variable)" rows={4} value={form.body} onChange={(event) => update({ body: event.target.value })} maxLength={4000} />
+      <TextArea label="Message" rows={4} value={form.body} onChange={(event) => update({ body: event.target.value })} maxLength={4000} />
       {template?.live && template.channel === "whatsapp" && <p className="text-xs text-neutral-500">This version is live: saving makes a new version for Meta to approve. This one keeps sending until then.</p>}
       {versions.length > 1 && <TemplateVersions versions={versions} />}
     </FormCard>

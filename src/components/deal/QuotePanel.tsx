@@ -43,7 +43,8 @@ function ApprovalActions({ approval, dealId, hasDelivery }: { approval: { id: st
   return (
     <div className="mt-5 space-y-3 border-t border-dashed border-neutral-200 pt-4">
       {approval.dueAt && now !== null && (
-        <p className={`text-sm ${isOverdue ? "font-semibold" : "text-neutral-600"}`}>{isOverdue ? `Approval overdue · due ${formatRelative(approval.dueAt, now)}` : `Approve ${formatRelative(approval.dueAt, now)}`}</p>
+        // Team review (21 Dec): bold black, like the approval line above it.
+        <p className="text-sm font-semibold text-black">{isOverdue ? `Approval overdue · due ${formatRelative(approval.dueAt, now)}` : `Approve ${formatRelative(approval.dueAt, now)}`}</p>
       )}
       <input
         value={note}
@@ -95,7 +96,8 @@ function ApprovalStatus({ version, canList, approvals }: { version: QuoteVersion
   };
   if (!open && !last && !decision && !sent) return null;
   return (
-    <div className="mt-4 space-y-1 text-xs text-neutral-500">
+    // Team review (21 Dec): the approval lines in bold black, not light grey.
+    <div className="mt-4 space-y-1 text-xs font-semibold text-black">
       {open && (
         <p>
           Waiting for {waitingFor(open)}

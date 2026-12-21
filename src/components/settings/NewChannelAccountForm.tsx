@@ -76,7 +76,7 @@ export function NewChannelAccountForm({ onClose }: { onClose: () => void }) {
           ]}
         />
         {/* Team review (21 Dec): one country, picked from the full list. */}
-        <CountrySelect label="Country" value={form.country} onChange={(country) => update({ country })} emptyLabel="Select Country" />
+        <CountrySelect label="Country" value={form.country} onChange={(country) => update({ country })} emptyLabel="Select" />
       </div>
       <label className="flex cursor-pointer items-center gap-2 text-sm">
         <input type="checkbox" checked={form.isDefault} onChange={(event) => update({ isDefault: event.target.checked })} className="size-4 accent-black" /> Default for this channel
