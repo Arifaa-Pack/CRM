@@ -172,7 +172,7 @@ export function StockScreen() {
         )}
       </div>
       {error && !stock ? (
-        <ErrorState message={error.message} status={error.status} />
+        <ErrorState message={error.message} />
       ) : stock ? (
         <DataTable rows={shown} columns={columns} rowKey={(item) => item.id} minWidth={900} emptyText="No stock yet" mobileCard={card} />
       ) : (

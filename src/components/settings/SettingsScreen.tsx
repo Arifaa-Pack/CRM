@@ -10,7 +10,7 @@ import { KillSwitchPanel } from "@/components/settings/KillSwitchPanel";
 import { MessageTexts } from "@/components/settings/MessageTexts";
 import { PricesSettings } from "@/components/settings/PricesSettings";
 import { UsersSettings } from "@/components/settings/UsersSettings";
-import { LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
+import { ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
 import { Dropdown } from "@/components/Dropdown";
 import { useUrlTab } from "@/hooks/useRemembered";
 
@@ -44,12 +44,8 @@ export function SettingsScreen() {
   // before any settings data is asked for.
   if (!user) return <LoadingState />;
   if (!can(role, "OPEN_SETTINGS")) {
-    return (
-      <div className="animate-enter panel py-16 text-center">
-        <p className="font-medium">Not available</p>
-        <p className="mt-1 text-sm text-neutral-500">Settings are not available for your role.</p>
-      </div>
-    );
+    // Team review (21 Dec): the same panel as every page a role may not open.
+    return <ErrorState message="Settings are not available for your role" />;
   }
 
   return (

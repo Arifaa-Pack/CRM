@@ -2,7 +2,6 @@ import { CheckCheck, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
 import { PageTitle } from "@/components/PageTitle";
-import { StatusPage } from "@/components/StatusPage";
 import { stageLabel } from "@/config/stages";
 import type { DealStage } from "@/lib/api/client";
 import type { Deal } from "@/lib/api/crm";
@@ -192,9 +191,8 @@ export function ConfirmedTick({ confirmed }: { confirmed: boolean | null | undef
 }
 
 /** A read that failed: the backend's own message. */
-/** Team review (21 Dec): a page the backend refuses for this role (403) shows the "no access" page, on every page. */
-export function ErrorState({ message, status }: { message: string; status?: number }) {
-  if (status === 403) return <StatusPage code="403" title="You Don't Have Access" text="Your role can't open this page. Ask your manager if you need it." />;
+/** Also what a role sees on a page it may not open, with the backend's reason ("requires role manager"), 21 Dec. */
+export function ErrorState({ message }: { message: string }) {
   return (
     <div className="animate-enter panel py-16 text-center">
       <p className="font-medium">Couldn&apos;t load this</p>

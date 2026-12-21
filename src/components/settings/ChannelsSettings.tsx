@@ -151,7 +151,7 @@ export function ChannelsSettings({ canEditNumbers, canEditTemplates }: { canEdit
   const [statusChange, setStatusChange] = useState<{ template: Template; next: TemplateStatus } | null>(null);
 
   const loadError = (!accounts && accountsError) || (!templates && templatesError);
-  if (loadError) return <ErrorState message={loadError.message} status={loadError.status} />;
+  if (loadError) return <ErrorState message={loadError.message} />;
   if (!accounts || !templates) return <LoadingState />;
 
   const accountColumns: Column<ChannelAccount>[] = [

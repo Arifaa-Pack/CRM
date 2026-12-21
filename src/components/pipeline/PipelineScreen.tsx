@@ -41,7 +41,7 @@ export function PipelineScreen() {
   const { data: buyers, error: buyersError } = useBuyers(view === "BUYERS" ? dealFilters : null);
   const requestsByDeal = useRequestsByDeal();
 
-  if (error && !deals) return <ErrorState message={error.message} status={error.status} />;
+  if (error && !deals) return <ErrorState message={error.message} />;
   if (!deals) return <LoadingState />;
 
   const visibleDeals = applyFilters(deals, filters, nameOf);
@@ -70,7 +70,7 @@ export function PipelineScreen() {
   const visibleCards = buyers ? filterBuyerCards(buyers, filters, nameOf) : null;
   const buyersBody =
     buyersError && !buyers ? (
-      <ErrorState message={buyersError.message} status={buyersError.status} />
+      <ErrorState message={buyersError.message} />
     ) : !visibleCards ? (
       <LoadingState />
     ) : visibleCards.length === 0 ? (

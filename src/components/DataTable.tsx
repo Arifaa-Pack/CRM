@@ -26,6 +26,8 @@ interface DataTableProps<Row> {
   activeKey?: string | null;
   minWidth?: number;
   emptyText?: string;
+  /** A second, grey line under emptyText, e.g. the backend's reason a role may not see this ("requires role manager"). */
+  emptyDetail?: string;
   /** On a phone or tablet, one card per row instead of a table that scrolls sideways. */
   mobileCard?: (row: Row) => ReactNode;
   /** The card has its own buttons (e.g. Restore), so it is a plain box, not one big button. */
@@ -59,12 +61,13 @@ export const TABLE_BODY = "divide-y divide-dashed divide-neutral-200";
 const STICKY_HEADINGS = "[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-white";
 
 /** The list layout every records screen shares: fixed columns, a main line and a grey line per cell. */
-export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, minWidth = 720, emptyText = "Nothing here", mobileCard, cardHasButtons = false, pageSize = PAGE_SIZE, expanded, header }: DataTableProps<Row>) {
+export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, minWidth = 720, emptyText = "Nothing here", emptyDetail, mobileCard, cardHasButtons = false, pageSize = PAGE_SIZE, expanded, header }: DataTableProps<Row>) {
   const paging = usePaging(rows, pageSize);
   const empty = (
     <div className={`flex flex-col items-center text-center ${header ? "flex-1 justify-center py-10" : "animate-enter panel py-16"}`}>
-      <SearchX className="size-6 text-neutral-400" />
-      <p className="mt-3 font-medium">{emptyText}</p>
+      {!emptyDetail && <SearchX className="mb-3 size-6 text-neutral-400" />}
+      <p className="font-medium">{emptyText}</p>
+      {emptyDetail && <p className="mt-1 text-sm text-neutral-500">{emptyDetail}</p>}
     </div>
   );
   if (rows.length === 0 && !header) return empty;

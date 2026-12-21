@@ -125,7 +125,7 @@ export function MessageTexts({ canEdit }: { canEdit: boolean }) {
   const [group, setGroup] = useUrlTab<Group>("group", "ai", TEXT_GROUPS.map((item) => item.id));
   const [openKey, setOpenKey] = useState<string | null>(null);
 
-  if (error && !texts) return <ErrorState message={error.message} status={error.status} />;
+  if (error && !texts) return <ErrorState message={error.message} />;
   if (!texts) return <LoadingState />;
 
   const visible = texts.filter((text) => text.group === group);

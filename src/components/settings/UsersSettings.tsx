@@ -86,7 +86,7 @@ function NewUserForm({ onClose }: { onClose: () => void }) {
         <TextInput label="Name" autoFocus value={form.full_name} onChange={(event) => update({ full_name: event.target.value })} maxLength={200} />
         <TextInput label="Work email" type="email" value={form.email} onChange={(event) => update({ email: event.target.value })} maxLength={320} />
         <Select label="Role" value={form.role} onChange={(event) => update({ role: event.target.value as NewStaff["role"] })} options={ROLE_OPTIONS} />
-        <TextInput label="Phone (for calls, e.g. +971501234567)" value={form.phone_e164 ?? ""} onChange={(event) => update({ phone_e164: event.target.value.trim() })} />
+        <TextInput label="Phone" value={form.phone_e164 ?? ""} onChange={(event) => update({ phone_e164: event.target.value.trim() })} />
       </div>
       <label className="flex cursor-pointer items-start gap-2 text-sm">
         <input type="checkbox" checked={Boolean(form.break_glass)} onChange={(event) => update({ break_glass: event.target.checked })} className="mt-0.5 size-4 accent-black" />
@@ -241,7 +241,7 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
 
-  if (error && !staff) return <ErrorState message={error.message} status={error.status} />;
+  if (error && !staff) return <ErrorState message={error.message} />;
   if (!staff) return <LoadingState />;
   const query = search.trim().toLowerCase();
   const shownStaff = staff

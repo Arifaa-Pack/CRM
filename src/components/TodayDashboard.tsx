@@ -71,7 +71,7 @@ function activityByDay(deals: Deal[], now: number): ChartPoint[] {
  * What is waiting for this person, most urgent first: the same table as the Inbox (team review, 19 Dec), the six most
  * urgent here and the rest on the Inbox page. A row opens its deal.
  */
-function InboxPanel({ items: unsorted, now, deals }: { items: InboxItem[]; now: number; deals: Deal[] }) {
+function InboxPanel({ items: unsorted, now, deals, refusedReason }: { items: InboxItem[]; now: number; deals: Deal[]; refusedReason?: string }) {
   const router = useRouter();
   // Team review (19 Dec): filter by type and by when it is due, like the Inbox.
   const [type, setType] = useState("");
@@ -95,7 +95,9 @@ function InboxPanel({ items: unsorted, now, deals }: { items: InboxItem[]; now: 
       onRowClick={(item) => router.push(`/deals/${item.deal_id}`)}
       minWidth={620}
       pageSize={Infinity}
-      emptyText={type || due || needle ? "Nothing matches" : "Nothing waiting"}
+      // A role refused the inbox keeps the same card, with the backend's reason inside ("requires role manager", 21 Dec).
+      emptyText={refusedReason ? "Couldn't load this" : type || due || needle ? "Nothing matches" : "Nothing waiting"}
+      emptyDetail={refusedReason}
       header={
         <header className="flex flex-wrap items-center justify-between gap-2">
           <h2 className={CAPS_LABEL}>Waiting for you · {items.length}</h2>
@@ -122,7 +124,10 @@ function InboxPanel({ items: unsorted, now, deals }: { items: InboxItem[]; now: 
 /** Overview (bugs 17, 19, 23): four key numbers, then statistics, analytics and graphs as charts (each card names its part), then the two lists that need action. */
 export function TodayDashboard() {
   const { data: deals, error } = useDeals();
-  const { data: inbox } = useInbox();
+  // A role refused the inbox (the admin: "requires role manager") still gets the page, with zero counts; the
+  // Waiting for you card shows the reason instead of "nothing waiting" (21 Dec).
+  const { data: loadedInbox, error: inboxError } = useInbox();
+  const inbox = loadedInbox ?? (inboxError ? [] : undefined);
   // The day comes from the browser (the page is pre-built without a clock, so reading Date.now() here broke the
   // prerender); it changes once a day, so the request (and its cache key) stays the same while the page is open.
   const today = useNow(DAY);
@@ -132,7 +137,7 @@ export function TodayDashboard() {
   const { nameOf } = useStaffNames();
   const now = useNow();
 
-  if (error && !deals) return <ErrorState message={error.message} status={error.status} />;
+  if (error && !deals) return <ErrorState message={error.message} />;
   if (!deals || !inbox || now === null) return <LoadingState />;
 
   const openDeals = deals.filter((deal) => !isClosedStage(deal.stage));
@@ -191,7 +196,7 @@ export function TodayDashboard() {
 
       <div className="grid gap-4 md:gap-5 lg:grid-cols-3">
         <div className="lg:col-span-2 lg:h-96">
-          <InboxPanel items={inbox} now={now} deals={deals} />
+          <InboxPanel items={inbox} now={now} deals={deals} refusedReason={!loadedInbox ? inboxError?.message : undefined} />
         </div>
         <div className="lg:h-96">
           <FollowUpsPanel deals={deals} now={now} ownerName={nameOf} index={10} />

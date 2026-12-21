@@ -86,13 +86,9 @@ export function DealDetail({ id }: { id: string }) {
   }, [isLoaded]);
 
   if (error && !deal) {
-    // Team review (19 Dec): a deleted deal shows the 404 page, someone else's deal the 403 page.
-    return error.status === 404 || error.status === 403 ? (
-      <StatusPage
-        code={String(error.status)}
-        title={error.status === 404 ? "Deal Not Found" : "You Don't Have Access"}
-        text={error.status === 404 ? "This deal doesn't exist, or it was deleted." : "This deal isn't assigned to you."}
-      >
+    // Team review: a deleted deal shows the 404 page (19 Dec); someone else's deal the usual panel with the reason (21 Dec).
+    return error.status === 404 ? (
+      <StatusPage code="404" title="Deal Not Found" text="This deal doesn't exist, or it was deleted.">
         <Link href="/pipeline" className="press inline-flex h-10 items-center rounded-full border border-neutral-300 bg-white/70 px-5 text-sm font-medium hover:border-black">
           Back to Leads
         </Link>

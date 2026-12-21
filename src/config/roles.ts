@@ -26,8 +26,6 @@ export type Permission =
   | "EDIT_PRODUCTS"
   | "EDIT_PRICES"
   | "SET_STOCK"
-  | "SEE_MANAGER_BOARD"
-  | "SEE_MD_BOARD"
   | "OPEN_SETTINGS"
   | "SEE_FX"
   | "DECIDE_MATERIAL_PRICES"
@@ -58,13 +56,12 @@ export type Permission =
   | "EDIT_BUYER_DETAILS";
 
 /**
- * 18 Dec (team decision): the CRM hides almost nothing by role; the backend decides what each role may do. The
- * exceptions: a salesperson has no Settings at all (the menu item and the page) and no manager / MD dashboard cards.
+ * 18 Dec (team decision): the CRM hides almost nothing by role; the backend decides what each role may do, and a
+ * refused page or section shows its reason ("requires role manager", 21 Dec). The exception: a salesperson has no
+ * Settings at all (the menu item and the page).
  */
 const HIDDEN_FROM: Partial<Record<Permission, Role[]>> = {
   OPEN_SETTINGS: ["sales"],
-  SEE_MANAGER_BOARD: ["sales"],
-  SEE_MD_BOARD: ["sales"],
 };
 
 export function can(role: Role, permission: Permission): boolean {

@@ -103,7 +103,7 @@ export function RequestsScreen() {
       </div>
 
       {error && !requests ? (
-        <ErrorState message={error.message} status={error.status} />
+        <ErrorState message={error.message} />
       ) : !requests ? (
         <LoadingState />
       ) : (

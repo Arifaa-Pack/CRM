@@ -105,7 +105,7 @@ export function OrdersScreen() {
         </div>
       </div>
       {error && !orders ? (
-        <ErrorState message={error.message} status={error.status} />
+        <ErrorState message={error.message} />
       ) : !orders ? (
         <LoadingState />
       ) : orders.length > 0 && shown.length === 0 ? (

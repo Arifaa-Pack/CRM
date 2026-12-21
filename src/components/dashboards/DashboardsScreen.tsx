@@ -2,11 +2,9 @@
 
 import { AlarmClock, BadgeCheck, BotOff, FileClock, Inbox, ListTodo, type LucideIcon, Megaphone, Send, ShieldAlert, Trophy } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { can } from "@/config/roles";
 import { type ManagerBoard, type MdBoard, type Period, type SalespersonBoard, useDashboardSummary, useEscalatedCount, useManagerBoard, useMdBoard, useSalespersonBoard } from "@/lib/api/admin";
 import { channelLabel, countryName, humanize, localIsoDate } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
-import { useSession } from "@/store/session";
 import { BarList } from "@/components/dashboards/BarList";
 import { useOpenList } from "@/components/dashboards/useOpenList";
 import { SampleInsights, TopSalespeople } from "@/components/dashboards/MdInsights";
@@ -123,11 +121,12 @@ const QUICK_PERIODS = [
 
 /** §21 dashboards: everyone sees their own numbers; the manager adds the team, the MD the business. */
 function Dashboards({ today }: { today: number }) {
-  const { role } = useSession();
   const [period, setPeriod] = useState<Period>(() => ({ from: isoDate(today - 30 * DAY), to: isoDate(today) }));
   const sales = useSalespersonBoard(period);
-  const manager = useManagerBoard(period, can(role, "SEE_MANAGER_BOARD"));
-  const md = useMdBoard(period, can(role, "SEE_MD_BOARD"));
+  // Team review (21 Dec): every role asks; a board the role may not see shows the backend's reason ("requires role
+  // manager") in the usual panel, instead of being left out.
+  const manager = useManagerBoard(period, true);
+  const md = useMdBoard(period, true);
 
   return (
     <div className="space-y-4 md:space-y-5">
@@ -147,12 +146,11 @@ function Dashboards({ today }: { today: number }) {
         </div>
       </PageHeader>
       {/* Mine, Team and Business: one full-width card each (team review, 19 Dec). */}
-      {sales.error && !sales.data ? <ErrorState message={sales.error.message} status={sales.error.status} /> : sales.data ? <SalesSection board={sales.data} /> : <LoadingState />}
-      {/* #257 (16 Dec): a refused board says why (e.g. 422 unknown_parameter names the parameter); a board the role
-          may not see (403) is left out entirely (18 Dec) */}
-      {can(role, "SEE_MANAGER_BOARD") && (manager.error && !manager.data ? manager.error.status !== 403 && <ErrorState message={manager.error.message} /> : manager.data ? <ManagerSection board={manager.data} /> : <LoadingState />)}
-      {can(role, "SEE_MD_BOARD") && (md.error && !md.data ? md.error.status !== 403 && <ErrorState message={md.error.message} /> : md.data ? <MdNumbers board={md.data} team={manager.data} /> : <LoadingState />)}
-      {can(role, "SEE_MD_BOARD") && md.data && <MdLists board={md.data} team={manager.data} />}
+      {sales.error && !sales.data ? <ErrorState message={sales.error.message} /> : sales.data ? <SalesSection board={sales.data} /> : <LoadingState />}
+      {/* #257 (16 Dec): a refused board says why (422 names the parameter; 403 "requires role manager", 21 Dec). */}
+      {manager.error && !manager.data ? <ErrorState message={manager.error.message} /> : manager.data ? <ManagerSection board={manager.data} /> : <LoadingState />}
+      {md.error && !md.data ? <ErrorState message={md.error.message} /> : md.data ? <MdNumbers board={md.data} team={manager.data} /> : <LoadingState />}
+      {md.data && <MdLists board={md.data} team={manager.data} />}
     </div>
   );
 }

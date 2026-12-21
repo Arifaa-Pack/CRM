@@ -103,7 +103,7 @@ function FeatureSwitches({ canEdit }: { canEdit: boolean }) {
   const { data: flags, error } = useFeatureFlags();
   // A switch asks first (team review, 18 Dec): it changes how the whole app behaves at once.
   const [asking, setAsking] = useState<{ key: string; label: string; enabled: boolean } | null>(null);
-  if (error && !flags) return <ErrorState message={error.message} status={error.status} />;
+  if (error && !flags) return <ErrorState message={error.message} />;
   if (!flags) return <LoadingState />;
   if (flags.length === 0) return null;
   return (
@@ -143,7 +143,7 @@ function FeatureSwitches({ canEdit }: { canEdit: boolean }) {
 /** §20.11 business settings: timers, follow-up days, VAT, Incoterm, validity, hours, opt-out rules; then the feature switches. */
 export function BusinessSettings({ canEdit }: { canEdit: boolean }) {
   const { data: settings, error } = useSettings();
-  if (error && !settings) return <ErrorState message={error.message} status={error.status} />;
+  if (error && !settings) return <ErrorState message={error.message} />;
   if (!settings) return <LoadingState />;
   // The switches have their own list now, so they are not repeated among the settings.
   const plainSettings = settings.filter((setting) => !setting.key.startsWith(FLAG_PREFIX));

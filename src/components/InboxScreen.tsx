@@ -44,7 +44,7 @@ export function InboxScreen() {
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
 
-  if (error && !inbox) return <ErrorState message={error.message} status={error.status} />;
+  if (error && !inbox) return <ErrorState message={error.message} />;
   if (!inbox || now === null) return <LoadingState />;
 
   const buyerOf = (item: InboxItem) => buyerOfDeal(deals?.find((deal) => deal.id === item.deal_id));
