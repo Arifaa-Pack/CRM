@@ -102,7 +102,7 @@ export function OrdersScreen() {
       </PageHeader>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <SearchBox value={search} onChange={setSearch} placeholder="Search" />
-        <div className="max-w-full overflow-x-auto">
+        <div className="w-full max-w-full overflow-x-auto lg:w-auto">
           <SegmentedControl options={tabs} value={status} onChange={setStatus} label="Status" />
         </div>
       </div>

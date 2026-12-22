@@ -41,7 +41,8 @@ function StatTile({ icon: Icon, label, value }: { icon: LucideIcon; label: strin
         <Icon className="size-4" />
       </span>
       <div className="min-w-0">
-        <p className={`truncate ${CAPS_LABEL}`}>{label}</p>
+        {/* On a phone the label wraps instead of being cut ("Approvals wa…"). */}
+        <p className={`wrap-break-word sm:truncate ${CAPS_LABEL}`}>{label}</p>
         <p className="text-xl font-semibold tracking-tight tabular-nums">{value}</p>
       </div>
     </div>

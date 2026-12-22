@@ -27,9 +27,10 @@ export function QuoteLines({ quote, facts = [] }: { quote: QuoteVersion; facts?:
   const shownFacts = facts.filter(hasValue);
   if (quote.lines.length === 0 && shownFacts.length === 0) return null;
   return (
-    <div className="mb-5">
-      {/* On a phone each line is a small block (item, then qty × unit price = total), not a table to scroll sideways. */}
-      <div className={`sm:hidden ${TABLE_CARD} px-4`}>
+    // The card's own width picks the layout (@container), not the screen's: on a tablet the deal column is narrow too.
+    <div className="@container mb-5">
+      {/* In a narrow card each line is a small block (item, then qty × unit price = total), not a table to scroll sideways. */}
+      <div className={`@xl:hidden ${TABLE_CARD} px-4`}>
         <ul className={TABLE_BODY}>
           {quote.lines.map((line) => (
               <li key={line.line_no} className="py-2.5 text-sm font-semibold text-black">
@@ -57,17 +58,17 @@ export function QuoteLines({ quote, facts = [] }: { quote: QuoteVersion; facts?:
       </div>
       {/* Real data (18 Dec): the Qty, Unit price and Total headings and amounts stay on one line ("QT Y" and "AED 9. 50"
           broke in a narrow card); the item column takes the rest and wraps. A very narrow card scrolls sideways. */}
-      <div className={`hidden sm:block ${TABLE_CARD}`}>
+      <div className={`hidden @xl:block ${TABLE_CARD}`}>
         {/* Team review (21 Dec): every value in black semibold, like Total, not only the Total row. */}
         <table className="table-hover w-full text-sm">
           {quote.lines.length > 0 && (
             <thead>
               <tr className={`${TABLE_HEAD_ROW} whitespace-nowrap`}>
                 {/* Team review (21 Dec): set column widths, so Qty, Unit price and Total spread out evenly. */}
-                <th className="w-[46%] px-4 py-3">Item</th>
-                <th className="w-[18%] px-4 py-3 text-right">Qty</th>
-                <th className="w-[18%] px-4 py-3 text-right">Unit price</th>
-                <th className="w-[18%] px-4 py-3 text-right">Total</th>
+                <th className="w-[40%] px-4 py-3">Item</th>
+                <th className="w-[20%] px-4 py-3 text-right">Qty</th>
+                <th className="w-[20%] px-4 py-3 text-right">Unit price</th>
+                <th className="w-[20%] px-4 py-3 text-right">Total</th>
               </tr>
             </thead>
           )}

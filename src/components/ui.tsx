@@ -1,6 +1,7 @@
 import { CheckCheck, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
+import { Dropdown } from "@/components/Dropdown";
 import { PageTitle } from "@/components/PageTitle";
 import { stageLabel } from "@/config/stages";
 import type { DealStage } from "@/lib/api/client";
@@ -76,6 +77,8 @@ export function StatCard({ label, value, index = 0, icon: Icon, href }: StatCard
 
 /** Pill-shaped switch between a few options, like Day / Week / Month. */
 /** Usability review (18 Dec): every tab switch reads the same: 12 px, semibold, CAPITALS, dark grey (black when chosen). */
+const TABS_ROW = "scroll-thin flex flex-wrap gap-y-1 rounded-3xl p-1 sm:flex-nowrap sm:overflow-x-auto sm:rounded-full";
+
 export function SegmentedControl<T extends string>({
   options,
   value,
@@ -90,10 +93,11 @@ export function SegmentedControl<T extends string>({
   /** The tabs share the whole width equally, each label centred, with even space all round (e.g. the bell's two tabs). */
   fill?: boolean;
 }) {
-  return (
+  const isMany = !fill && options.length > 3;
+  const row = (
     // Phone (usability review, 18 Dec): tabs that don't fit wrap onto a second line (every tab visible and tappable)
     // instead of hiding in a pill that has to be swiped sideways; from a tablet up they sit on one line.
-    <div className={`flex max-w-full bg-black/5 ${fill ? "w-full gap-1 overflow-hidden rounded-full p-1.5" : "scroll-thin flex-wrap gap-y-1 rounded-3xl p-1 sm:flex-nowrap sm:overflow-x-auto sm:rounded-full"}`} role="group" aria-label={label}>
+    <div className={`max-w-full bg-black/5 ${fill ? "flex w-full gap-1 overflow-hidden rounded-full p-1.5" : TABS_ROW} ${isMany ? "hidden lg:flex" : ""}`} role="group" aria-label={label}>
       {options.map((option) => (
         <button
           key={option.id}
@@ -105,6 +109,23 @@ export function SegmentedControl<T extends string>({
         </button>
       ))}
     </div>
+  );
+  if (!isMany) return row;
+  // Team review (22 Dec): more than three tabs don't fit a phone or tablet: there they are one dropdown (like Settings),
+  // from a laptop up the row of tabs.
+  return (
+    <>
+      <div className="w-full sm:w-72 lg:hidden">
+        <Dropdown
+          label={label}
+          value={value}
+          options={options.map((option) => ({ value: option.id, label: option.label }))}
+          onChange={(next) => onChange(next as T)}
+          className="glass h-10 w-full rounded-full px-4 text-sm font-semibold tracking-wide text-black shadow-sm outline-none hover-white"
+        />
+      </div>
+      {row}
+    </>
   );
 }
 

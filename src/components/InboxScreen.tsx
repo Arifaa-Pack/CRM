@@ -112,8 +112,9 @@ export function InboxScreen() {
             emptyText={isFiltered ? "Nothing matches" : "Nothing waiting"}
             mobileCard={(item) => (
               <>
-                <p className="flex justify-between gap-3 text-sm font-semibold">
-                  <span className="truncate capitalize">{capitalize(item.title)}</span>
+                <p className="flex items-start justify-between gap-3 text-sm font-semibold">
+                  {/* The whole title, wrapped, not cut with "…" (team review, 22 Dec). */}
+                  <span className="min-w-0 wrap-break-word capitalize">{capitalize(item.title)}</span>
                   <span className={`shrink-0 text-xs ${item.overdue ? "font-bold" : "font-medium text-neutral-500"}`}>{inboxColumns(now, buyerOf)[3].cell(item)}</span>
                 </p>
                 <p className="mt-0.5 truncate text-xs text-neutral-600 capitalize">{[buyerOf(item), item.deal_number, inboxKindLabel(item.kind)].filter(Boolean).join(" · ")}</p>

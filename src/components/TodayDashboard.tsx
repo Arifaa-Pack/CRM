@@ -167,7 +167,7 @@ export function TodayDashboard() {
 
       {/* One screen, like the reference (usability review, 18 Dec): the four charts in one row of small cards, then the two lists. */}
       {/* The four charts in one row of small cards from a laptop up (xl); two by two on a tablet, one on a phone. */}
-      <div className="grid gap-4 md:grid-cols-2 md:gap-5 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5 xl:grid-cols-4">
         <ChartCard part="Statistics" icon={BarChart3} title="Open deals by stage" index={5}>
           <ColumnChart points={byStage} label="Open deals by stage" />
         </ChartCard>
@@ -194,7 +194,8 @@ export function TodayDashboard() {
         </ChartCard>
       </div>
 
-      <div className="grid gap-4 md:gap-5 lg:grid-cols-3">
+      {/* grid-cols-1 (not the default auto column): on a phone a long line can't make the cards wider than the screen. */}
+      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-3">
         <div className="lg:col-span-2 lg:h-96">
           <InboxPanel items={inbox} now={now} deals={deals} refusedReason={!loadedInbox ? inboxError?.message : undefined} />
         </div>

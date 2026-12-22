@@ -341,8 +341,8 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
             "Quote PDF",
             currentQuote.pdf_s3_key ? (
               // Usability review (18 Dec): two real buttons, not underlined text.
-              // Real data (19 Dec): both buttons stay on one line.
-              <span key="pdf" className="inline-flex flex-nowrap justify-end gap-2 whitespace-nowrap">
+              // Real data (19 Dec): each button stays on one line; in a narrow card the two stack, so neither is cut off.
+              <span key="pdf" className="inline-flex flex-wrap justify-end gap-2 whitespace-nowrap @xl:flex-nowrap">
                 <Button variant="secondary" className="h-9 px-4" onClick={() => void openQuotePdf(currentQuote.id)}>
                   <FileText className="size-4" /> Open PDF
                 </Button>

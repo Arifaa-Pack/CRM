@@ -38,8 +38,8 @@ export function BarList({ title, entries: allEntries, format = (value) => value.
         {searchable && allEntries.length > 0 && <SearchBox value={search} onChange={setSearch} placeholder="Search" />}
       </div>
       {entries.length === 0 && <p className={`text-sm ${isDark ? "text-neutral-500" : "text-neutral-400"}`}>{allEntries.length && needle ? "Nothing matches your search" : emptyText}</p>}
-      {/* A long list scrolls inside the card (team review, 19 Dec); a searchable one keeps the same height while it narrows. */}
-      <ul className={`group/bars scroll-thin space-y-3 overflow-y-auto pr-1 ${searchable && allEntries.length > 0 ? "h-64" : "max-h-80"}`}>
+      {/* A long list scrolls inside the card (team review, 19 Dec); a searchable one keeps the same height while it narrows (on a phone it is only as tall as its rows). */}
+      <ul className={`group/bars scroll-thin space-y-3 overflow-y-auto pr-1 ${searchable && allEntries.length > 0 ? "max-h-64 sm:h-64" : "max-h-80"}`}>
         {entries.map(({ entry: [label, value], row }) => (
           <li
             key={label}

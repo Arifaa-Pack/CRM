@@ -31,6 +31,7 @@ const languagesOf = (text: TextOut) => {
   const waiting = text.languages.filter((language) => NEEDS_ATTENTION.includes(language.status)).length;
   return waiting ? `${waiting} to translate` : "All translated";
 };
+const statusOf = (text: TextOut) => (text.en !== text.builtin_en ? "Edited" : "Built-in");
 const placeholdersIn = (text: string) => new Set([...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]));
 /** A history entry's text, whichever key the backend used. */
 const textOf = (value: Record<string, unknown> | null) => String(value?.text ?? value?.en ?? Object.values(value ?? {}).find((item) => typeof item === "string") ?? "");
@@ -135,7 +136,7 @@ export function MessageTexts({ canEdit }: { canEdit: boolean }) {
   const columns: Column<TextOut>[] = [
     { label: "Name", cell: (text) => nameOf(text), width: "45%" },
     { label: "Languages", cell: languagesOf, width: "30%" },
-    { label: "Status", cell: (text) => (text.en !== text.builtin_en ? "Edited" : "Built-in"), width: "25%" },
+    { label: "Status", cell: (text) => statusOf(text), width: "25%" },
   ];
 
   return (
@@ -150,7 +151,17 @@ export function MessageTexts({ canEdit }: { canEdit: boolean }) {
         )}
       </div>
 
-      <DataTable rows={visible} columns={columns} rowKey={(text) => text.key} activeKey={openKey} onRowClick={(text) => setOpenKey(text.key)} minWidth={640} emptyText="No texts in this group" />
+      <DataTable rows={visible} columns={columns} rowKey={(text) => text.key} activeKey={openKey} onRowClick={(text) => setOpenKey(text.key)} minWidth={640} emptyText="No texts in this group"
+        mobileCard={(text) => (
+          <>
+            <p className="flex justify-between gap-3 text-sm font-medium">
+              <span className="truncate">{nameOf(text)}</span>
+              <span className="shrink-0 text-xs text-neutral-500">{statusOf(text)}</span>
+            </p>
+            <p className="mt-0.5 truncate text-xs text-neutral-500">{languagesOf(text)}</p>
+          </>
+        )}
+      />
 
       {openText && (
         <SideDrawer title={nameOf(openText)} subtitle={openText.note} onClose={() => setOpenKey(null)}>

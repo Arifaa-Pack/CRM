@@ -263,7 +263,7 @@ export function ContactsScreen() {
               ) : (
                 <>
                   <p className="font-medium">{personName(person.member.full_name)}</p>
-                  <p className="text-xs text-neutral-500">{["Internal Team", ROLE_LABEL[toRole(person.member.role)], staffStatus(person.member)].join(" · ")}</p>
+                  <p className="text-xs text-neutral-500">{["Internal Team", ROLE_LABEL[toRole(person.member.role)]].join(" · ")}</p>
                 </>
               )
             }
