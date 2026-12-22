@@ -56,12 +56,13 @@ function Group({ group, ownerName }: { group: FollowUpGroup; ownerName: (id: str
 function PhoneTable({ groups, ownerName }: { groups: FollowUpGroup[]; ownerName: (id: string | null) => string }) {
   const router = useRouter();
   return (
-    <div className="scroll-thin overflow-x-auto px-4 pb-3">
-      <table className="w-full text-sm whitespace-nowrap">
+    // Deal and When stay on one line; Stage and Owner may wrap, so all four columns fit a phone without scrolling.
+    <div className="scroll-thin overflow-x-auto px-2 pb-3">
+      <table className="w-full text-sm wrap-normal">
         <thead>
           <tr className={TABLE_HEAD_ROW}>
             {["Deal", "When", "Stage", "Owner"].map((heading) => (
-              <th key={heading} scope="col" className="px-2 py-2">
+              <th key={heading} scope="col" className="px-2 py-2 whitespace-nowrap">
                 {heading}
               </th>
             ))}
@@ -71,18 +72,18 @@ function PhoneTable({ groups, ownerName }: { groups: FollowUpGroup[]; ownerName:
           group.items.length ? (
             <tbody key={group.title} className={TABLE_BODY}>
               <tr>
-                <td colSpan={4} className={`px-2 pt-3 pb-1.5 ${CAPS_LABEL}`}>
+                <td colSpan={4} className={`px-2 pt-3 pb-1.5 whitespace-nowrap ${CAPS_LABEL}`}>
                   {group.title} · {countText(group)}
                 </td>
               </tr>
               {group.items.map((item) => (
                 <tr key={item.deal.id} onClick={() => router.push(`/deals/${item.deal.id}`)} className="cursor-pointer">
-                  <td className="px-2 py-2.5 font-semibold">
+                  <td className="px-2 py-2.5 font-semibold whitespace-nowrap">
                     <Link href={`/deals/${item.deal.id}`} onClick={(event) => event.stopPropagation()}>
                       {item.deal.number}
                     </Link>
                   </td>
-                  <td className={`px-2 py-2.5 tabular-nums ${group.isUrgent ? "font-bold text-black" : "font-medium"}`}>{group.trailingFor(item)}</td>
+                  <td className={`px-2 py-2.5 whitespace-nowrap tabular-nums ${group.isUrgent ? "font-bold text-black" : "font-medium"}`}>{group.trailingFor(item)}</td>
                   <td className="px-2 py-2.5 font-medium">{stageLabel(item.deal.stage)}</td>
                   <td className="px-2 py-2.5 font-medium">{ownerName(item.deal.owner_user_id)}</td>
                 </tr>

@@ -36,11 +36,13 @@ export const byDueLatestFirst = (a: InboxItem, b: InboxItem) => (b.due_at ?? "")
  * they read the same: what, buyer · deal, type and when it is due.
  */
 export function inboxColumns(now: number, buyerOf: (item: InboxItem) => string | undefined): Column<InboxItem>[] {
+  // Team review (22 Dec): long text wraps onto a second line instead of being cut with "…".
   return [
     // Team review (19 Dec): whatever case the backend sends, every word starts with a capital ("Fresh Box Meals").
-    { label: "What", cell: (item) => <span className="capitalize">{capitalize(item.title)}</span>, sub: (item) => item.title_en && <TranslatedLine text={item.title_en} />, width: "40%" },
-    { label: "Buyer", cell: (item) => <span className="capitalize">{[buyerOf(item), item.deal_number].filter(Boolean).join(" · ")}</span>, width: "26%" },
-    { label: "Type", cell: (item) => inboxKindLabel(item.kind), width: "16%" },
+    { label: "What", cell: (item) => <span className="capitalize">{capitalize(item.title)}</span>, sub: (item) => item.title_en && <TranslatedLine text={item.title_en} />, width: "40%", wrap: true },
+    // The deal number never splits ("D- / 1005"): the line breaks between the buyer and the number only.
+    { label: "Buyer", cell: (item) => <span className="capitalize">{[buyerOf(item), item.deal_number].filter(Boolean).map((part, index) => <span key={index}>{index > 0 && " · "}<span className="whitespace-nowrap">{part}</span></span>)}</span>, width: "26%", wrap: true },
+    { label: "Type", cell: (item) => inboxKindLabel(item.kind), width: "16%", wrap: true },
     { label: "Due", cell: (item) => <span className={item.overdue ? "font-semibold" : ""}>{dueText(item, now)}</span>, width: "18%" },
   ];
 }

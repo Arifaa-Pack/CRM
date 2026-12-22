@@ -32,6 +32,12 @@ const byName = (a: BuyerCard, b: BuyerCard) => Number(!a.identified) - Number(!b
  * a click on a row opens the buyer in a side panel with their deals, newest first; a deal opens from there (handoff
  * 16 Dec §2.1: one card per buyer holding the buyer's deals, each with its stage).
  */
+/** An email that may break onto a second line right after its "@". */
+const EmailText = ({ email }: { email: string }) => {
+  const at = email.indexOf("@");
+  return at < 0 ? <>{email}</> : <>{email.slice(0, at + 1)}<wbr />{email.slice(at + 1)}</>;
+};
+
 export function BuyerBoard({ cards, ownerName }: { cards: BuyerCard[]; ownerName: (id: string | null) => string }) {
   const now = useNow();
   const [openBuyerId, setOpenBuyerId] = useState<string | null>(null);
@@ -40,12 +46,14 @@ export function BuyerBoard({ cards, ownerName }: { cards: BuyerCard[]; ownerName
     {
       label: "Buyer",
       cell: nameOf,
-      width: "19%",
+      width: "15%",
     },
-    { label: "Company", cell: (card) => card.company?.name ?? "—", width: "16%" },
-    { label: "Phone", cell: (card) => card.phone ?? "—", width: "13%" },
-    { label: "Email", cell: (card) => card.email ?? "—", width: "18%" },
-    { label: "Deals", cell: (card) => card.deals.length, width: "7%" },
+    // Team review (22 Dec): long text wraps onto a second line instead of being cut with "…"; an email breaks after
+    // its "@" ("joseph@" / "spiceroutecatering.in"), not in the middle of a word.
+    { label: "Company", cell: (card) => card.company?.name ?? "—", width: "15%", wrap: true },
+    { label: "Phone", cell: (card) => card.phone ?? "—", width: "14%" },
+    { label: "Email", cell: (card) => (card.email ? <EmailText email={card.email} /> : "—"), width: "21%", wrap: true },
+    { label: "Deals", cell: (card) => card.deals.length, width: "5%" },
     {
       label: "Stage",
       // The newest deal's stage, as plain text (a status, not a button).
@@ -54,8 +62,9 @@ export function BuyerBoard({ cards, ownerName }: { cards: BuyerCard[]; ownerName
         return deal ? stageOf(deal) : "—";
       },
       width: "12%",
+      wrap: true,
     },
-    { label: "Owner", cell: (card) => ownerName(latestDeal(card)?.owner_user_id ?? null), width: "7%" },
+    { label: "Owner", cell: (card) => ownerName(latestDeal(card)?.owner_user_id ?? null), width: "10%", wrap: true },
     { label: "Last active", cell: (card) => (now === null ? "" : formatRelative(card.last_activity_at, now)), width: "8%" },
   ];
 
