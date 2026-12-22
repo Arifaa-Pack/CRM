@@ -69,22 +69,7 @@ export function BuyerBoard({ cards, ownerName }: { cards: BuyerCard[]; ownerName
       onRowClick={(card) => setOpenBuyerId(card.contact_id)}
       minWidth={1080}
       emptyText="No buyers match"
-      // Phone / tablet: one compact line per buyer, like a contact list: name, company · phone, stage and time.
-      mobileCard={(card) => {
-        const deal = latestDeal(card);
-        return (
-          <div className="flex items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold wrap-break-word">{nameOf(card)}</p>
-              <p className="text-xs font-medium wrap-break-word text-neutral-600">{[card.company?.name, card.phone].filter(Boolean).join(" · ") || "—"}</p>
-            </div>
-            <div className="max-w-[40%] shrink-0 text-right text-xs">
-              <p className="truncate font-bold">{deal ? stageOf(deal) : "—"}</p>
-              {now !== null && <p className="font-medium text-neutral-500">{formatRelative(card.last_activity_at, now)}</p>}
-            </div>
-          </div>
-        );
-      }}
+      // Team review (22 Dec): the same table on a phone as on a laptop (it scrolls sideways there).
     />
     {openCard && (
       <SideDrawer title={nameOf(openCard)} onClose={() => setOpenBuyerId(null)}>

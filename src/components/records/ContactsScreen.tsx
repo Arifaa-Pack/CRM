@@ -132,7 +132,7 @@ export function ContactsScreen() {
   const allColumns: Column<Person>[] = [
     { label: "Name", cell: nameOf, width: "17%" },
     { label: "Company", cell: (person) => (person.kind === "staff" ? "—" : (person.contact.company?.name ?? "—")), width: "15%" },
-    { label: "Type", cell: (person) => (person.kind === "staff" ? "Internal Team" : "Client"), sub: (person) => (person.kind === "staff" ? ROLE_LABEL[toRole(person.member.role)] : undefined), width: "14%" },
+    { label: "Status", cell: (person) => (person.kind === "staff" ? "Internal Team" : "Client"), sub: (person) => (person.kind === "staff" ? ROLE_LABEL[toRole(person.member.role)] : undefined), width: "14%" },
     {
       label: "Phone",
       cell: (person) => (person.kind === "staff" ? (person.member.phone_e164 ?? "—") : phoneOf(person.contact)),

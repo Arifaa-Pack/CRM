@@ -74,7 +74,9 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
   const tableClass = header ? `scroll-thin min-h-0 flex-1 overflow-auto ${STICKY_HEADINGS}` : `animate-enter lift ${TABLE_CARD} ${TABLE_LIMITS}`;
   const table = (
     <div className={`${tableClass} ${mobileCard ? "hidden lg:block" : ""}`}>
-      <table className="table-hover w-full table-fixed text-sm" style={{ minWidth }}>
+      {/* Below a laptop the columns fit their text (table-auto) and the table scrolls sideways, so names show in full
+          instead of "Ramesh Ku…" (team review, 22 Dec). */}
+      <table className="table-hover w-full table-fixed text-sm max-lg:table-auto" style={{ minWidth }}>
         <colgroup>
           {columns.map((column) => (
             <col key={column.label} style={{ width: column.width }} />

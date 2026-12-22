@@ -45,34 +45,10 @@ export function PipelineTable({ deals, ownerName }: { deals: Deal[]; ownerName: 
 
   return (
     <>
-      {/* Phone and tablet: one card per deal instead of a table that scrolls sideways. */}
-      <ul className="space-y-2 lg:hidden">
-        {deals.map((deal) => {
-          const due = followUpText(deal, now);
-          return (
-            <li key={deal.id}>
-              <Link href={`/deals/${deal.id}`} className="animate-enter panel block p-4">
-                <p className="flex items-center justify-between gap-3">
-                  <span className="flex items-baseline gap-2">
-                    <span className="font-semibold">{deal.number}</span>
-                    <DealStarted dealId={deal.id} className="text-xs font-medium" />
-                  </span>
-                  <span className={`text-xs ${due.isOverdue ? "font-semibold" : "text-neutral-500"}`}>{due.text}</span>
-                </p>
-                <p className="mt-1 flex min-w-0 items-center gap-1 text-xs">
-                  {deal.buyer_name && <ConfirmedTick confirmed={deal.buyer_confirmed} />}
-                  <span className="min-w-0 wrap-break-word">{[deal.buyer_name, productsLine(deal.products)].filter(Boolean).join(" · ")}</span>
-                </p>
-                <p className="mt-1 text-xs text-neutral-500">
-                  {[stageLabel(deal.stage), ownerName(deal.owner_user_id), deal.ai_enabled ? null : "AI paused", deal.opted_out_at ? "Opted out" : null].filter(Boolean).join(" · ")}
-                </p>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    <div className={`animate-enter lift hidden lg:block ${TABLE_CARD} ${TABLE_LIMITS}`}>
-      <table className="table-hover w-full min-w-[760px] table-fixed text-sm">
+      {/* Team review (22 Dec): the same table on a phone as on a laptop; it scrolls sideways there. */}
+    <div className={`animate-enter lift ${TABLE_CARD} ${TABLE_LIMITS}`}>
+      {/* Below a laptop the columns fit their text (table-auto), so nothing is cut with "…". */}
+      <table className="table-hover w-full min-w-[760px] table-fixed text-sm max-lg:table-auto">
         <colgroup>
           {COLUMNS.map((column) => (
             <col key={column.label} style={{ width: column.width }} />
