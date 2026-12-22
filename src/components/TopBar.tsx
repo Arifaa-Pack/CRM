@@ -148,13 +148,14 @@ function GlobalSearchButton() {
       onClick={openCommandPalette}
       aria-label="Global search: deals, contacts, companies, products and orders"
       title="Search deals, contacts, companies, products and orders (Ctrl+K)"
-      className="group press glass flex h-11 flex-1 items-center gap-3 rounded-full py-1.5 pr-4 pl-1.5 text-sm text-neutral-400 shadow-sm hover-white hover:text-black max-sm:order-last max-sm:basis-full lg:w-80 lg:flex-none"
+      className="group press glass flex h-11 flex-1 items-center gap-3 rounded-full py-1.5 pr-4 pl-1.5 text-sm text-neutral-400 shadow-sm hover-white hover:text-black max-sm:size-11 max-sm:flex-none max-sm:justify-center max-sm:p-0 lg:w-80 lg:flex-none"
     >
       <span className="grid size-8 place-items-center rounded-full bg-black text-white transition-transform duration-500 group-hover:rotate-90">
         <Search className="size-3.5" />
       </span>
       {/* Looks like the other search boxes' placeholder (usability review, 18 Dec). */}
-      <span className="min-w-0 flex-1 truncate text-left font-semibold tracking-wide text-neutral-600 group-hover:text-black">Global Search</span>
+      {/* On a phone only the round icon shows, beside the bell, so it isn't mistaken for the page's own search (22 Dec). */}
+      <span className="min-w-0 flex-1 truncate text-left font-semibold tracking-wide text-neutral-600 group-hover:text-black max-sm:hidden">Global Search</span>
     </button>
   );
 }
@@ -162,8 +163,8 @@ function GlobalSearchButton() {
 export function TopBar() {
   return (
     <header className="flex flex-wrap items-center justify-between gap-2 px-1 pt-1 pb-4 sm:flex-nowrap md:px-4 md:pb-5">
-      {/* The page's title is drawn here (PageTitle). On a phone the title and the bell share the first line and the
-          search takes the whole line under them (the search and bell box is "contents" there, so they wrap apart). */}
+      {/* The page's title is drawn here (PageTitle). On a phone the title, the round search button and the bell share one
+          line. */}
       <div id={PAGE_TITLE_SLOT} className="min-w-0 flex-1 sm:max-w-[60%] sm:flex-none sm:shrink-0" />
       <EmailCodeNotice />
       <div className="contents sm:flex sm:min-w-0 sm:flex-1 sm:items-center sm:justify-end sm:gap-2">

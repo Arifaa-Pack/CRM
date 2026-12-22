@@ -90,9 +90,15 @@ export function PipelineScreen() {
   return (
     <>
       <PageHeader title="Leads">
-        <div className="flex flex-wrap items-center gap-2">
-          <ExportButtons entity="deals" />
-          <ViewToggle view={view} onViewChange={switchView} />
+        {/* Phone (team review, 22 Dec): the view switch on its own line, then New deal on the left and CSV / Excel on
+            the right; from a tablet up all in one row as before. */}
+        <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
+          <div className="max-sm:order-last max-sm:ml-auto">
+            <ExportButtons entity="deals" />
+          </div>
+          <div className="max-sm:order-first max-sm:basis-full">
+            <ViewToggle view={view} onViewChange={switchView} />
+          </div>
           {can(role, "CREATE_DEALS") && !isAddingDeal && (
             <Button onClick={() => setIsAddingDeal(true)}>
               <Plus className="size-4" /> New deal

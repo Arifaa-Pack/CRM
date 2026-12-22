@@ -263,14 +263,15 @@ export function ProductsScreen() {
     return item ? { onHand: Number(item.quantity), unit: item.unit } : undefined;
   };
 
+  const canAdd = can(role, "EDIT_PRODUCTS") && !isAdding;
   return (
     <>
       <PageHeader title="Catalog">
         <div className="flex flex-wrap gap-2">
           <ProductToolsMenu canUseWorkbook={canUseWorkbook} onOpen={setTool} />
           <ExportButtons entity="products" />
-          {can(role, "EDIT_PRODUCTS") && !isAdding && (
-            <Button onClick={() => setIsAdding(true)}>
+          {canAdd && (
+            <Button className="max-sm:hidden" onClick={() => setIsAdding(true)}>
               <Plus className="size-4" /> Add product
             </Button>
           )}
@@ -285,6 +286,14 @@ export function ProductsScreen() {
       {views.length > 1 && (
         <div className="mb-4 flex">
           <SegmentedControl options={views} value={view} onChange={setView} label="Catalogue view" />
+        </div>
+      )}
+      {/* Phone (team review, 22 Dec): Add product under the Catalog / ERP items / ERP costs tabs, not beside the tools. */}
+      {canAdd && (
+        <div className="mb-4 sm:hidden">
+          <Button onClick={() => setIsAdding(true)}>
+            <Plus className="size-4" /> Add product
+          </Button>
         </div>
       )}
       {view === "ERP_ITEMS" ? (

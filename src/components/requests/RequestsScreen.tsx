@@ -86,7 +86,10 @@ export function RequestsScreen() {
   return (
     <>
       <PageHeader title="Requests">
-        <SegmentedControl options={tabs} value={status} onChange={setStatus} label="Status" />
+        {/* Phone (team review, 22 Dec): Open / Closed sit on the filters' line instead, beside All deals. */}
+        <div className="hidden sm:block">
+          <SegmentedControl options={tabs} value={status} onChange={setStatus} label="Status" />
+        </div>
       </PageHeader>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -94,6 +97,9 @@ export function RequestsScreen() {
         <Dropdown label="Type" value={filters.type} options={[{ value: "", label: "All types" }, ...types.map((type) => ({ value: type, label: humanize(type) }))]} onChange={setFilter("type")} className={FILTER_CLASS} />
         <Dropdown label="Handled by" value={filters.owner} options={[{ value: "", label: "Everyone" }, ...owners.map((id) => ({ value: id, label: nameOf(id) }))]} onChange={setFilter("owner")} className={FILTER_CLASS} />
         <Dropdown label="Deal" value={filters.deal} options={[{ value: "", label: "All deals" }, ...dealIds.map((id) => ({ value: id, label: [buyerOf(id), dealOf(id)?.number].filter(Boolean).join(" · ") || "Deal" }))]} onChange={setFilter("deal")} className={FILTER_CLASS} />
+        <div className="sm:hidden">
+          <SegmentedControl options={tabs} value={status} onChange={setStatus} label="Status" />
+        </div>
         {/* Team review (21 Dec): no Escalated filter. */}
         {isFiltered && (
           <button type="button" onClick={() => (setFilters(NO_FILTERS), setSearch(""))} className="press h-10 rounded-full px-4 text-sm font-medium text-neutral-500 hover-white hover:text-black">
