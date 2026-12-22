@@ -63,33 +63,6 @@ function ViewChannelLink({ contactId }: { contactId: string }) {
   );
 }
 
-/** One contact as a card on a phone, instead of a table that scrolls sideways. */
-function ContactCard({ contact }: { contact: Contact }) {
-  return (
-    <>
-      <p className="truncate font-medium" title={contact.full_name ?? undefined}>
-        {contact.full_name ?? "—"}
-      </p>
-      {contact.company && <p className="text-xs text-neutral-500">{contact.company.name}</p>}
-      <p className="mt-2 text-sm">{[phoneOf(contact), phoneProblem(contact)].filter(Boolean).join(" · ")}</p>
-      {contact.email && <p className="truncate text-sm text-neutral-600">{contact.email}</p>}
-      {contact.preferred_channel && <p className="mt-1 text-xs text-neutral-500">Contact via {channelLabel(contact.preferred_channel)}</p>}
-      <div className="mt-1">
-        <ViewChannelLink contactId={contact.id} />
-      </div>
-    </>
-  );
-}
-
-function CompanyCard({ company }: { company: Company }) {
-  return (
-    <>
-      <p className="font-medium">{company.name}</p>
-      <p className="text-xs text-neutral-500">{[company.customer_type && humanize(company.customer_type), locationOf(company)].filter(Boolean).join(" · ")}</p>
-    </>
-  );
-}
-
 /** §20.6 contacts and companies: search, open one to edit it, add a company. */
 export function ContactsScreen() {
   const { role, user } = useSession();
@@ -257,23 +230,13 @@ export function ContactsScreen() {
             // A client opens their contact form, a team member their staff form.
             onRowClick={(person) => (person.kind === "client" ? (setOpenStaffId(null), setOpenId(person.contact.id)) : (setOpenId(null), setOpenStaffId(person.member.id)))}
             emptyText="No contacts found"
-            mobileCard={(person) =>
-              person.kind === "client" ? (
-                <ContactCard contact={person.contact} />
-              ) : (
-                <>
-                  <p className="font-medium">{personName(person.member.full_name)}</p>
-                  <p className="text-xs text-neutral-500">{["Internal Team", ROLE_LABEL[toRole(person.member.role)]].join(" · ")}</p>
-                </>
-              )
-            }
           />
         ) : (
           <LoadingState />
         )
       ) : listsClients ? (
         contacts.data ? (
-          <DataTable rows={contacts.data} columns={contactColumns} rowKey={(contact) => contact.id} activeKey={openId} onRowClick={(contact) => setOpenId(contact.id)} emptyText="No contacts found" mobileCard={(contact) => <ContactCard contact={contact} />} />
+          <DataTable rows={contacts.data} columns={contactColumns} rowKey={(contact) => contact.id} activeKey={openId} onRowClick={(contact) => setOpenId(contact.id)} emptyText="No contacts found" />
         ) : (
           <LoadingState />
         )
@@ -286,18 +249,12 @@ export function ContactsScreen() {
             activeKey={openStaffId}
             onRowClick={(member) => setOpenStaffId(member.id)}
             emptyText="No staff found"
-            mobileCard={(member) => (
-              <>
-                <p className="font-medium">{personName(member.full_name)}</p>
-                <p className="text-xs text-neutral-500">{[ROLE_LABEL[toRole(member.role)], staffStatus(member)].join(" · ")}</p>
-              </>
-            )}
           />
         ) : (
           <LoadingState />
         )
       ) : companyRows ? (
-        <DataTable rows={companyRows} columns={companyColumns} rowKey={(company) => company.id} activeKey={openId} onRowClick={(company) => (setOpenId(company.id), setIsAddingCompany(false))} emptyText="No companies found" mobileCard={(company) => <CompanyCard company={company} />} />
+        <DataTable rows={companyRows} columns={companyColumns} rowKey={(company) => company.id} activeKey={openId} onRowClick={(company) => (setOpenId(company.id), setIsAddingCompany(false))} emptyText="No companies found" />
       ) : (
         <LoadingState />
       )}

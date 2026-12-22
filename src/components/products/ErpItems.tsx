@@ -101,20 +101,6 @@ export function ErpItems() {
           rowKey={(item) => item.sku}
           minWidth={fileHeaders.length ? 1100 : 960}
           emptyText={needle ? "Nothing matches your search" : "No ERP items here"}
-          mobileCard={(item) => (
-            <div className="flex items-start gap-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">{item.description}</p>
-                <p className="mt-2 text-xs text-neutral-600">
-                  {stockText(item)} · {websiteText(item)}
-                </p>
-                <p className="text-xs text-neutral-400">
-                  {item.for_sale ? "For sale" : "Not for sale"} · {saleSource(item)}
-                </p>
-              </div>
-              {canSwitch && <ForSaleSwitch item={item} />}
-            </div>
-          )}
         />
       ) : (
         <LoadingState />

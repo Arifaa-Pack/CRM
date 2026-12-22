@@ -120,7 +120,7 @@ export function StageList({
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-2 text-sm font-semibold">
-                        <span className="truncate">
+                        <span className="min-w-0 wrap-break-word">
                           {deal.buyer_identified
                             ? deal.buyer_name || "Buyer"
                             : "Website visitor"}
@@ -128,12 +128,12 @@ export function StageList({
                         <ConfirmedTick confirmed={deal.buyer_confirmed} />
                         <DealFlag deal={deal} />
                       </p>
-                      <p className="truncate text-xs font-medium text-neutral-600">
+                      <p className="text-xs font-medium wrap-break-word text-neutral-600">
                         {deal.number} <DealStarted dealId={deal.id} prefix="· " /> · {productsLine(deal.products)}
                       </p>
                       {(deal.quotation_in_progress ||
                         (requests && requests.open > 0)) && (
-                        <p className="mt-0.5 truncate text-xs font-bold">
+                        <p className="mt-0.5 text-xs font-bold wrap-break-word">
                           {[
                             deal.quotation_in_progress &&
                               "Quotation in progress",

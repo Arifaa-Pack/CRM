@@ -75,8 +75,8 @@ export function BuyerBoard({ cards, ownerName }: { cards: BuyerCard[]; ownerName
         return (
           <div className="flex items-center gap-3">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold">{nameOf(card)}</p>
-              <p className="truncate text-xs font-medium text-neutral-600">{[card.company?.name, card.phone].filter(Boolean).join(" · ") || "—"}</p>
+              <p className="text-sm font-semibold wrap-break-word">{nameOf(card)}</p>
+              <p className="text-xs font-medium wrap-break-word text-neutral-600">{[card.company?.name, card.phone].filter(Boolean).join(" · ") || "—"}</p>
             </div>
             <div className="max-w-[40%] shrink-0 text-right text-xs">
               <p className="truncate font-bold">{deal ? stageOf(deal) : "—"}</p>
@@ -134,7 +134,7 @@ function BuyerDeals({ card, ownerName, now }: { card: BuyerCard; ownerName: (id:
             <span>{deal.number}</span>
             <span>{stageOf(deal)}</span>
           </p>
-          <p className="mt-0.5 truncate text-xs text-neutral-600">{productsLine(deal.products)}</p>
+          <p className="mt-0.5 text-xs wrap-break-word text-neutral-600">{productsLine(deal.products)}</p>
         </>
       )}
     />

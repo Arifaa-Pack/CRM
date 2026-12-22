@@ -72,18 +72,6 @@ export function ErpCosts() {
         rowKey={(item) => item.sku}
         minWidth={860}
         emptyText={needle ? "Nothing matches your search" : isBelowCostOnly ? "Nothing is priced below cost" : "No ERP costs yet"}
-        mobileCard={(item) => (
-          <>
-            <p className="text-sm font-semibold">{item.description}</p>
-            <p className="mt-2 text-xs text-neutral-600">
-              {money(item.cost_per_pack)} per pack · {money(item.cost_per_unit)} per piece
-            </p>
-            <p className={`text-xs ${item.below_cost ? "font-semibold" : "text-neutral-500"}`}>
-              Lowest minimum {money(item.lowest_minimum)}
-              {item.below_cost && " · below cost"}
-            </p>
-          </>
-        )}
       />
     </div>
   );

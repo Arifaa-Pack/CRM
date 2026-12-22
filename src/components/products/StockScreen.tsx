@@ -104,32 +104,6 @@ export function StockScreen() {
     { label: "", cell: actions, width: "14%" },
   ];
 
-  /** One item as a card on a phone, with the same edit box and buttons. */
-  const card = (item: StockItem) => (
-    <>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-medium">{nameOf(item)}</p>
-          <p className="text-xs text-neutral-500">{humanize(item.item_type)}</p>
-        </div>
-        {!isEditing(item) && actions(item)}
-      </div>
-      {isEditing(item) && draft ? (
-        <div className="mt-3 flex items-center gap-2">
-          <QuantityInput item={item} value={draft.value} onChange={(value) => setDraft({ id: item.id, value })} onEnter={() => save(item)} />
-          {actions(item)}
-        </div>
-      ) : (
-        <p className="mt-2 text-sm">
-          On hand {formatCount(item.quantity)} · {unitLabel(item.unit)}
-        </p>
-      )}
-      <p className="mt-0.5 text-xs text-neutral-500">
-        <span className="font-semibold text-black">Available {formatCount(availableOf(item))}</span>
-      </p>
-    </>
-  );
-
   const needle = search.trim().toLowerCase();
   const ofKind = stock?.filter((item) => kind === "all" || item.item_type === kind) ?? [];
   const shown = ofKind.filter(
@@ -174,7 +148,7 @@ export function StockScreen() {
       {error && !stock ? (
         <ErrorState message={error.message} />
       ) : stock ? (
-        <DataTable rows={shown} columns={columns} rowKey={(item) => item.id} minWidth={900} emptyText="No stock yet" mobileCard={card} />
+        <DataTable rows={shown} columns={columns} rowKey={(item) => item.id} minWidth={900} emptyText="No stock yet" />
       ) : (
         <LoadingState />
       )}

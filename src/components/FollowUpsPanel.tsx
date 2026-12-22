@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence } from "motion/react";
+import Link from "next/link";
 import { isClosedStage, stageLabel } from "@/config/stages";
 import type { Deal } from "@/lib/api/crm";
 import { formatHour, formatRelative } from "@/lib/format";
@@ -28,17 +29,33 @@ type FollowUp = ReturnType<typeof groupFollowUps>["overdue"][number];
 
 function Group({ title, items, total = items.length, ownerName, trailingFor, isUrgent = false }: { title: string; items: FollowUp[]; total?: number; ownerName: (id: string | null) => string; trailingFor: (item: FollowUp) => string; isUrgent?: boolean }) {
   if (!items.length) return null;
+  const detailOf = (item: FollowUp) => `${stageLabel(item.deal.stage)} · ${ownerName(item.deal.owner_user_id)}`;
   return (
     <div className="px-4 pb-3">
       <p className={`px-2 pb-2 ${CAPS_LABEL}`}>
         {title} · {total > items.length ? `${items.length} of ${total}` : items.length}
       </p>
-      <ul className="space-y-2">
+      <ul className="hidden space-y-2 sm:block">
         <AnimatePresence initial={false}>
           {items.map((item) => (
-            <DealRow key={item.deal.id} href={`/deals/${item.deal.id}`} title={item.deal.number} detail={`${stageLabel(item.deal.stage)} · ${ownerName(item.deal.owner_user_id)}`} trailing={trailingFor(item)} isUrgent={isUrgent} />
+            <DealRow key={item.deal.id} href={`/deals/${item.deal.id}`} title={item.deal.number} detail={detailOf(item)} trailing={trailingFor(item)} isUrgent={isUrgent} />
           ))}
         </AnimatePresence>
+      </ul>
+      {/* Team review (22 Dec): on a phone the rows read like a table (deal on the left, when on the right), not pills
+          with an empty right side. */}
+      <ul className="divide-y divide-dashed divide-neutral-200 sm:hidden">
+        {items.map((item) => (
+          <li key={item.deal.id}>
+            <Link href={`/deals/${item.deal.id}`} className="flex items-start justify-between gap-3 px-2 py-2.5">
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold">{item.deal.number}</span>
+                <span className="block text-xs font-medium wrap-break-word text-neutral-600">{detailOf(item)}</span>
+              </span>
+              <span className={`shrink-0 text-xs tabular-nums ${isUrgent ? "font-bold text-black" : "font-semibold text-neutral-600"}`}>{trailingFor(item)}</span>
+            </Link>
+          </li>
+        ))}
       </ul>
     </div>
   );

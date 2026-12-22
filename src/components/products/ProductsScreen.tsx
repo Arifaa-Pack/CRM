@@ -348,14 +348,6 @@ export function ProductsScreen() {
               activeKey={openId}
               onRowClick={(product) => setOpenId(product.id)}
               emptyText="No products found"
-              mobileCard={(product) => (
-                <>
-                  <p className="text-sm font-semibold">{product.name}</p>
-                  <p className="mt-0.5 text-xs text-neutral-600">
-                    {[categoryOf(product), moqOf(product, stockOf(product.id)) && `MOQ ${moqOf(product, stockOf(product.id))?.toLocaleString()}`, stockOf(product.id) && `In stock ${stockText(stockOf(product.id))}`, !product.is_quotable && "Not quotable"].filter(Boolean).join(" · ")}
-                  </p>
-                </>
-              )}
             />
           ) : (
             <LoadingState />

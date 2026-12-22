@@ -61,7 +61,7 @@ export function PipelineTable({ deals, ownerName }: { deals: Deal[]; ownerName: 
                 </p>
                 <p className="mt-1 flex min-w-0 items-center gap-1 text-xs">
                   {deal.buyer_name && <ConfirmedTick confirmed={deal.buyer_confirmed} />}
-                  <span className="truncate">{[deal.buyer_name, productsLine(deal.products)].filter(Boolean).join(" · ")}</span>
+                  <span className="min-w-0 wrap-break-word">{[deal.buyer_name, productsLine(deal.products)].filter(Boolean).join(" · ")}</span>
                 </p>
                 <p className="mt-1 text-xs text-neutral-500">
                   {[stageLabel(deal.stage), ownerName(deal.owner_user_id), deal.ai_enabled ? null : "AI paused", deal.opted_out_at ? "Opted out" : null].filter(Boolean).join(" · ")}

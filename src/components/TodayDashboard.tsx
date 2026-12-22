@@ -113,7 +113,8 @@ function InboxPanel({ items: unsorted, now, deals, refusedReason }: { items: Inb
       }
       mobileCard={(item) => (
         <>
-          <p className="truncate text-sm font-semibold capitalize">{capitalize(item.title)}</p>
+          {/* The whole title, wrapped, not cut with "…" (team review, 22 Dec). */}
+          <p className="text-sm font-semibold wrap-break-word capitalize">{capitalize(item.title)}</p>
           <p className="mt-0.5 truncate text-xs text-neutral-600 capitalize">{[buyerOf(item), item.deal_number].filter(Boolean).join(" · ")}</p>
         </>
       )}
