@@ -77,6 +77,7 @@ function WonForm({ deal, onClose }: { deal: DealDetail; onClose: () => void }) {
 
   return (
     <FormCard
+      plain
       submitLabel="Mark won"
       canSubmit={!advance.amount || advance.currency.trim().length === 3}
       onCancel={onClose}
@@ -217,7 +218,9 @@ export function StageActions({ deal }: { deal: DealDetail }) {
   const canHandBack = Boolean(deal.taken_over_by);
 
   return (
-    <div className="flex flex-wrap gap-2">
+    // Phone and tablet (team review, 22 Dec): a neat grid, two buttons a row at the same width; the next step (first,
+    // black) takes the whole first row.
+    <div className="flex flex-wrap gap-2 max-lg:grid max-lg:w-full max-lg:grid-cols-2 max-lg:*:w-full max-lg:[&>*:first-child]:col-span-2">
       {/* The next step comes first and is the only black button, so it stands out from the extra actions. */}
       {canWin && <Button onClick={() => setMode("WON")}>Move to Won</Button>}
       {canMove && (
@@ -323,7 +326,9 @@ function OwnerMenu({ ownerName, ownerId, salespeople, onPick }: { ownerName: str
         aria-haspopup="menu"
         aria-expanded={position !== null}
         aria-label={`Salesperson: ${ownerName}. Change`}
-        className={`press mt-1 -ml-2 inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 outline-none transition-colors hover-white focus-visible:bg-black/5 ${position ? "bg-black/5" : ""}`}
+        // Team review (19 Dec): the name sits exactly like the other cards' values; hover only greys the text (no white
+        // pill that grew out of the card's edge and was cut off).
+        className={`inline-flex max-w-full cursor-pointer items-center gap-1 outline-none transition-colors hover:text-neutral-600 focus-visible:text-neutral-600 ${position ? "text-neutral-600" : ""}`}
       >
         <span className="truncate">{ownerName}</span>
         <ChevronDown className={`size-4 shrink-0 transition-transform ${position ? "rotate-180" : ""}`} />

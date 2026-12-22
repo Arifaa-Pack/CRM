@@ -60,7 +60,9 @@ export function Dropdown({
   }, [isOpen]);
   const selectedIndex = options.findIndex((option) => option.value === value);
   const needle = query.trim().toLowerCase();
-  const shown = needle ? options.filter((option) => option.label.toLowerCase().includes(needle)) : options;
+  // Team review (19 Dec): "in" lists India first (starts with it), then the other names that contain it, each A to Z as given.
+  const startsWithNeedle = (option: { label: string }) => option.label.toLowerCase().startsWith(needle);
+  const shown = needle ? [...options.filter(startsWithNeedle), ...options.filter((option) => !startsWithNeedle(option) && option.label.toLowerCase().includes(needle))] : options;
 
   // The row the keys are on stays in view in a long list.
   useEffect(() => {
@@ -119,7 +121,8 @@ export function Dropdown({
         aria-activedescendant={isOpen ? `${listId}-${activeIndex}` : undefined}
         className={`flex cursor-pointer items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
       >
-        <span className="min-w-0 truncate">{options[selectedIndex]?.label ?? ""}</span>
+        {/* Team review (19 Dec): every word starts with a capital in every dropdown ("Any Time", "All Buyers"). */}
+        <span className="min-w-0 truncate capitalize">{options[selectedIndex]?.label ?? ""}</span>
         <ChevronDown className={`size-4 shrink-0 text-neutral-500 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
       </button>
       {isOpen &&
@@ -149,7 +152,7 @@ export function Dropdown({
               onClick={(event) => pick(event, index)}
               className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm font-normal transition-colors ${index === activeIndex ? "bg-neutral-100" : ""}`}
             >
-              <span className="min-w-0 truncate">{option.label}</span>
+              <span className="min-w-0 truncate capitalize">{option.label}</span>
               {option.value === value && <Check className="size-4 shrink-0" />}
             </li>
           ))}

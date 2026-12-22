@@ -94,7 +94,7 @@ export function DatePicker({ value, onChange, label, placeholder = "Pick a date"
         aria-expanded={isOpen}
         className={`flex cursor-pointer items-center justify-between gap-2 text-left ${className}`}
       >
-        <span className={`min-w-0 truncate ${value ? "" : "text-neutral-400"}`}>{value ? formatDate(`${value}T00:00:00`) : placeholder}</span>
+        <span className={`min-w-0 truncate ${value ? "" : "text-neutral-400 capitalize"}`}>{value ? formatDate(`${value}T00:00:00`) : placeholder}</span>
         <CalendarDays className="size-4 shrink-0 text-neutral-500" />
       </button>
       {isOpen &&

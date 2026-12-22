@@ -26,8 +26,6 @@ export type Permission =
   | "EDIT_PRODUCTS"
   | "EDIT_PRICES"
   | "SET_STOCK"
-  | "SEE_MANAGER_BOARD"
-  | "SEE_MD_BOARD"
   | "OPEN_SETTINGS"
   | "SEE_FX"
   | "DECIDE_MATERIAL_PRICES"
@@ -58,35 +56,15 @@ export type Permission =
   | "EDIT_BUYER_DETAILS";
 
 /**
- * 18 Dec (team decision): the CRM hides almost nothing by role; the backend decides what each role may do. The
- * exceptions: a salesperson has no Settings at all (the menu item and the page) and no manager / MD dashboard cards.
+ * 18 Dec (team decision): the CRM hides almost nothing by role; the backend decides what each role may do, and a
+ * refused page or section shows its reason ("requires role manager", 21 Dec). The exception: a salesperson has no
+ * Settings at all (the menu item and the page).
  */
 const HIDDEN_FROM: Partial<Record<Permission, Role[]>> = {
   OPEN_SETTINGS: ["sales"],
-  SEE_MANAGER_BOARD: ["sales"],
-  SEE_MD_BOARD: ["sales"],
-};
-
-/**
- * 19 Dec walk-through (2.5, 2.6): the lists and tools only some roles may use, by the "Who" line of CRM_API.md. For
- * any other role the screen neither calls them (no 403 in the console, no unexplained empty box) nor shows them.
- */
-const ONLY: Partial<Record<Permission, Role[]>> = {
-  LIST_STAFF: ["admin", "manager", "md"], // GET /v1/users (a salesperson's colleagues: GET /v1/users/backups)
-  LIST_APPROVALS: ["manager", "md"], // GET /v1/approvals (a salesperson sees their own on the deal)
-  SEE_ERP_ITEMS: ["manager", "admin", "md"], // GET /v1/catalogue/erp-items
-  SEE_ERP_COSTS: ["manager", "md"], // GET /v1/catalogue/erp-costs (#92: costs for the manager and the MD only)
-  SEE_UNPRICED: ["manager", "md"], // GET /v1/products/unpriced
-  REPRICE_QUOTES: ["manager", "md"], // GET /v1/quotes/outdated
-  EDIT_PRODUCTS: ["manager", "md"], // POST /v1/products (Add product)
-  USE_WORKBOOK: ["manager", "md"], // the catalogue's import tools
-  SEE_MANAGER_BOARD: ["manager", "md"], // GET /v1/dashboards/manager
-  SEE_MD_BOARD: ["md"], // GET /v1/dashboards/md
 };
 
 export function can(role: Role, permission: Permission): boolean {
-  const only = ONLY[permission];
-  if (only) return only.includes(role);
   return !HIDDEN_FROM[permission]?.includes(role);
 }
 

@@ -9,6 +9,7 @@ import { SegmentedControl } from "@/components/ui";
 import { DatePicker } from "@/components/DatePicker";
 import { Dropdown } from "@/components/Dropdown";
 import { SearchBox } from "@/components/DataTable";
+import { ExportIconMenu } from "@/components/ExportButtons";
 
 /** #180: by buyer (the default), the stage board, or the table. */
 export type PipelineView = "BUYERS" | "BOARD" | "TABLE";
@@ -21,8 +22,8 @@ const VIEWS = [
 
 /** Usability review (18 Dec): each view has only the filters the team asked for. */
 const VIEW_FILTERS: Record<PipelineView, (keyof PipelineFilters)[]> = {
-  TABLE: ["productId", "buyerId"],
-  BOARD: ["dealId", "stage", "buyerId"],
+  TABLE: ["productId", "buyerId", "from", "to"],
+  BOARD: ["dealId", "stage", "buyerId", "from", "to"],
   BUYERS: ["from", "to"],
 };
 
@@ -43,9 +44,12 @@ export function FiltersButton({ isOpen, count, onToggle }: { isOpen: boolean; co
       type="button"
       aria-expanded={isOpen}
       onClick={onToggle}
-      className={`press flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm transition-colors ${count ? "bg-black text-white" : "glass text-neutral-600 hover-white"}`}
+      aria-label="Filters"
+      // Phone and tablet (team review, 22 Dec): only the three-line icon; black while a filter is set.
+      className={`press flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm transition-colors max-lg:w-10 max-lg:justify-center max-lg:px-0 ${count ? "bg-black text-white" : "glass text-neutral-600 hover-white"}`}
     >
-      <SlidersHorizontal className="size-4" /> Filters{count ? ` (${count})` : ""}
+      <SlidersHorizontal className="size-4" />
+      <span className="max-lg:hidden">Filters{count ? ` (${count})` : ""}</span>
     </button>
   );
 }
@@ -95,6 +99,16 @@ export function PipelineToolbar({ view, areFiltersOpen, onToggleFilters, filters
       />
     );
 
+  const ownerPicker = (
+    <Dropdown
+      label="Owner"
+      value={filters.ownerId}
+      options={[{ value: "", label: "All owners" }, ...owners.map((owner) => ({ value: owner.id, label: owner.name }))]}
+      onChange={(next) => update({ ownerId: next })}
+      className={`${CONTROL} min-w-0 flex-1 px-4 sm:flex-none ${filters.ownerId ? "border-black text-black" : ""}`}
+    />
+  );
+
   // The bar stays at the top while the cards scroll under it (usability review, 18 Dec). Only then does it get the
   // page's grey and a shadow, so the cards' text never shows through; at rest it has no background of its own.
   const marker = useRef<HTMLDivElement>(null);
@@ -112,21 +126,19 @@ export function PipelineToolbar({ view, areFiltersOpen, onToggleFilters, filters
     <div className={`animate-enter sticky top-0 z-20 -mx-1 mb-4 flex flex-wrap items-center gap-2 rounded-b-3xl px-1 py-2.5 transition-[background-color,box-shadow] duration-300 md:-mx-4 md:px-4 ${isStuck ? "bg-background/95 shadow-[0_12px_24px_-18px_rgb(0_0_0/0.35)] backdrop-blur-md" : ""}`}>
       <SearchBox value={filters.search} onChange={(search) => update({ search })} placeholder="Search" />
 
-      {owners.length > 0 && (
-        <Dropdown
-          label="Owner"
-          value={filters.ownerId}
-          options={[{ value: "", label: "All owners" }, ...owners.map((owner) => ({ value: owner.id, label: owner.name }))]}
-          onChange={(next) => update({ ownerId: next })}
-          className={`${CONTROL} min-w-0 flex-1 px-4 sm:flex-none ${filters.ownerId ? "border-black text-black" : ""}`}
-        />
-      )}
+      {/* From a laptop up the owner stays in view; on a phone or tablet it is the first filter behind the icon. */}
+      {owners.length > 0 && <div className="max-lg:hidden">{ownerPicker}</div>}
 
       <FiltersButton isOpen={areFiltersOpen} count={hiddenCount} onToggle={onToggleFilters} />
       {hasActiveFilters(filters) && <ClearFiltersButton onClear={onClear} />}
+      {/* Phone and tablet (team review, 22 Dec): the download icon right beside the Filters icon. */}
+      <div className="lg:hidden">
+        <ExportIconMenu entity="deals" />
+      </div>
 
       {areFiltersOpen && (
         <div className="animate-enter flex w-full flex-wrap items-center gap-2">
+          {owners.length > 0 && <div className="lg:hidden">{ownerPicker}</div>}
           {picker("productId", "Product", "All products", products)}
           {picker("dealId", "Deal", "All deals", deals)}
           {has("stage") && (
@@ -139,8 +151,8 @@ export function PipelineToolbar({ view, areFiltersOpen, onToggleFilters, filters
             />
           )}
           {picker("buyerId", "Buyer", "All buyers", buyers)}
-          {has("from") && <DatePicker label="From" placeholder="From date" value={filters.from} max={filters.to || undefined} onChange={(from) => update({ from })} className={`${PICKER} sm:w-44`} />}
-          {has("to") && <DatePicker label="To" placeholder="To date" value={filters.to} min={filters.from || undefined} onChange={(to) => update({ to })} className={`${PICKER} sm:w-44`} />}
+          {has("from") && <DatePicker label="From" placeholder="From Date" value={filters.from} max={filters.to || undefined} onChange={(from) => update({ from })} className={`${PICKER} sm:w-44`} />}
+          {has("to") && <DatePicker label="To" placeholder="To Date" value={filters.to} min={filters.from || undefined} onChange={(to) => update({ to })} className={`${PICKER} sm:w-44`} />}
         </div>
       )}
     </div>
@@ -149,5 +161,5 @@ export function PipelineToolbar({ view, areFiltersOpen, onToggleFilters, filters
 }
 
 export function ViewToggle({ view, onViewChange }: { view: PipelineView; onViewChange: (view: PipelineView) => void }) {
-  return <SegmentedControl options={VIEWS} value={view} onChange={onViewChange} label="View" />;
+  return <SegmentedControl options={VIEWS} value={view} onChange={onViewChange} label="View" phoneChips />;
 }

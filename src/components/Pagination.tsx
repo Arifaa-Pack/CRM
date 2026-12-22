@@ -35,6 +35,20 @@ export function usePaging<Item>(items: Item[], pageSize = PAGE_SIZE) {
   };
 }
 
+/**
+ * Phone "Show more" (team review, 22 Dec): the first `step` items, and `step` more per click; back to the first `step`
+ * when the list changes size (a search or a tab).
+ */
+export function useShowMore<Item>(items: Item[], step = PAGE_SIZE) {
+  const [count, setCount] = useState(step);
+  const [seenLength, setSeenLength] = useState(items.length);
+  if (seenLength !== items.length) {
+    setSeenLength(items.length);
+    setCount(step);
+  }
+  return { shownItems: items.slice(0, count), hasMore: items.length > count, showMore: () => setCount(count + step) };
+}
+
 interface PaginationProps {
   page: number;
   pageCount: number;
@@ -46,16 +60,16 @@ interface PaginationProps {
 
 const PAGE_BUTTON = "press grid size-9 place-items-center rounded-full text-sm font-semibold tabular-nums transition-colors disabled:pointer-events-none disabled:opacity-30";
 
-/** "21–40 of 132" and ‹ 1 2 3 › page tabs under a list, black and white. Hidden when everything fits on one page. */
-export function Pagination({ page, pageCount, setPage, first, last, total }: PaginationProps) {
+/**
+ * ‹ 1 2 3 › page tabs under a list, black and white. Hidden when everything fits on one page. No "21–40 of 132"
+ * count line (team review, 21 Dec).
+ */
+export function Pagination({ page, pageCount, setPage }: PaginationProps) {
   if (pageCount <= 1) return null;
   const windowStart = Math.max(1, Math.min(page - 1, pageCount - VISIBLE_PAGES + 1));
   const pages = Array.from({ length: Math.min(VISIBLE_PAGES, pageCount) }, (_, index) => windowStart + index);
   return (
-    <nav aria-label="Pages" className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1">
-      <p className="text-xs font-medium text-neutral-500 tabular-nums">
-        {first}–{last} of {total}
-      </p>
+    <nav aria-label="Pages" className="mt-3 flex flex-wrap items-center justify-end gap-2 px-1">
       <div className="flex items-center gap-1">
         <button type="button" aria-label="Previous page" disabled={page === 1} onClick={() => setPage(page - 1)} className={`${PAGE_BUTTON} hover-white`}>
           <ChevronLeft className="size-4" />

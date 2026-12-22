@@ -4,12 +4,13 @@ import { Check, X } from "lucide-react";
 import { useState } from "react";
 import { can } from "@/config/roles";
 import { type StockItem, setStock, useProducts, useStock } from "@/lib/api/catalogue";
-import { formatCount, humanize, tidyCategory, unitLabel } from "@/lib/format";
+import { formatCount, humanize, tidyCategory } from "@/lib/format";
 import { useSession } from "@/store/session";
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { Dropdown } from "@/components/Dropdown";
+import { INPUT } from "@/components/forms";
 import { CONTROL, ClearFiltersButton, FiltersButton } from "@/components/pipeline/PipelineToolbar";
-import { Button, ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
+import { CAPS_LABEL, ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
 import { useUrlTab } from "@/hooks/useRemembered";
 import { CsvButton } from "@/components/ExportButtons";
 
@@ -28,19 +29,18 @@ interface Draft {
 /** The quantity box, typed in the item's unit (sent unchanged as StockIn.unit). */
 function QuantityInput({ item, value, onChange, onEnter }: { item: StockItem; value: string; onChange: (value: string) => void; onEnter: () => void }) {
   return (
-    // Team review (19 Dec): a simple box: one thin grey line (black while typing), no glow or second ring, and
-    // nothing written inside it (the Unit column already says the unit).
+    // Team review (19 Dec): the same box as every other form field, not highlighted when Edit opens it, and nothing
+    // written inside it (the Unit column already says the unit).
     <span className="block w-full max-w-36">
       <input
-        autoFocus
         type="number"
         min="0"
         step="any"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => event.key === "Enter" && onEnter()}
-        aria-label={`Quantity on hand (${unitLabel(item.unit)})`}
-        className="h-9 w-full rounded-full border border-neutral-300 bg-white px-4 text-sm tabular-nums outline-none! focus:border-black [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        aria-label={`Quantity on hand (${item.unit})`}
+        className={`${INPUT} h-9 tabular-nums`}
       />
     </span>
   );
@@ -81,50 +81,28 @@ export function StockScreen() {
       </span>
     ) : (
       <span className="flex">
-        <Button variant="secondary" className="h-8 px-4 text-xs" onClick={() => setDraft({ id: item.id, value: item.quantity })}>
+        {/* Team review (19 Dec): shaped like a form's text box; on hover or click the whole edge turns black, all round.
+            No grow-on-hover: inside the table cell (which cuts off what spills out) only part of the edge showed. */}
+        <button type="button" onClick={() => setDraft({ id: item.id, value: item.quantity })} className="h-9 shrink-0 cursor-pointer rounded-full border border-neutral-300 bg-neutral-50 px-5 text-sm font-medium outline-none! transition-colors hover:border-black hover:bg-white focus:border-black focus:bg-white">
           Edit
-        </Button>
+        </button>
       </span>
     );
 
   const onHand = (item: StockItem) => (isEditing(item) && draft ? <QuantityInput item={item} value={draft.value} onChange={(value) => setDraft({ id: item.id, value })} onEnter={() => save(item)} /> : formatCount(item.quantity));
 
-  // A steady rhythm: the four figure columns the same width, all left-aligned, Edit one step after Available.
-  // Item takes what is left; Edit's column is only as wide as the button, so it ends near the right edge.
+  // Team review (19 Dec): even spacing across the card: Item a little wider, then Unit, On hand, Available and Edit in
+  // equal columns, so Edit sits one even step after Available instead of far off at the right edge.
   const columns: Column<StockItem>[] = [
-    { label: "Item", cell: (item) => nameOf(item), sub: (item) => humanize(item.item_type) },
+    { label: "Item", cell: (item) => nameOf(item), width: "30%" },
+    // Team review (21 Dec): the type (Finished…) in its own column, headed Status.
+    { label: "Status", cell: (item) => humanize(item.item_type), width: "12%" },
     // Its own column (team request), so the numbers are plain counts in this unit.
-    { label: "Unit", cell: (item) => unitLabel(item.unit), width: "15%" },
+    { label: "Unit", cell: (item) => item.unit, width: "15%" },
     { label: "On hand", cell: onHand, width: "15%" },
-    { label: "Available", cell: (item) => <span className="font-semibold">{formatCount(availableOf(item))}</span>, width: "15%" },
-    { label: "", cell: actions, width: "6rem" },
+    { label: "Available", cell: (item) => <span className="font-semibold">{formatCount(availableOf(item))}</span>, width: "14%" },
+    { label: "", cell: actions, width: "14%" },
   ];
-
-  /** One item as a card on a phone, with the same edit box and buttons. */
-  const card = (item: StockItem) => (
-    <>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-medium">{nameOf(item)}</p>
-          <p className="text-xs text-neutral-500">{humanize(item.item_type)}</p>
-        </div>
-        {!isEditing(item) && actions(item)}
-      </div>
-      {isEditing(item) && draft ? (
-        <div className="mt-3 flex items-center gap-2">
-          <QuantityInput item={item} value={draft.value} onChange={(value) => setDraft({ id: item.id, value })} onEnter={() => save(item)} />
-          {actions(item)}
-        </div>
-      ) : (
-        <p className="mt-2 text-sm">
-          On hand {formatCount(item.quantity)} · {unitLabel(item.unit)}
-        </p>
-      )}
-      <p className="mt-0.5 text-xs text-neutral-500">
-        <span className="font-semibold text-black">Available {formatCount(availableOf(item))}</span>
-      </p>
-    </>
-  );
 
   const needle = search.trim().toLowerCase();
   const ofKind = stock?.filter((item) => kind === "all" || item.item_type === kind) ?? [];
@@ -134,7 +112,7 @@ export function StockScreen() {
   // The filters list what this tab holds, A to Z.
   const sortedSet = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
   const itemOptions = sortedSet(ofKind.map(nameOf)).map((name) => ({ value: name, label: name }));
-  const unitOptions = sortedSet(ofKind.map((item) => item.unit)).map((value) => ({ value, label: unitLabel(value) }));
+  const unitOptions = sortedSet(ofKind.map((item) => item.unit)).map((value) => ({ value, label: value }));
   const filterCount = Number(Boolean(itemName)) + Number(Boolean(unit));
   const picker = "min-w-0 flex-1 px-4 sm:flex-none";
   const tabs = (Object.keys(KIND_LABEL) as Kind[]).map((id) => ({ id, label: `${KIND_LABEL[id]} (${stock?.filter((item) => id === "all" || item.item_type === id).length ?? 0})` }));
@@ -142,16 +120,23 @@ export function StockScreen() {
   return (
     <>
       <PageHeader title="Inventory">
-        {stock && <SegmentedControl options={tabs} value={kind} onChange={(next) => (setKind(next), setItemName(""))} label="Kind" />}
+        {/* Phone and tablet (team review, 22 Dec): the tab bar, full width under the title. */}
+        {stock && (
+          <div className="w-full lg:w-auto">
+            <SegmentedControl options={tabs} value={kind} onChange={(next) => (setKind(next), setItemName(""))} label="Kind" phoneChips />
+          </div>
+        )}
       </PageHeader>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      {/* Phone and tablet (team review, 22 Dec): the filter and download icons in the right corner. */}
+      <div className="mb-4 flex flex-wrap items-center gap-2 max-lg:justify-end">
         <SearchBox value={search} onChange={setSearch} placeholder="Search" />
         <FiltersButton isOpen={areFiltersOpen} count={filterCount} onToggle={() => setFiltersOpen((open) => !open)} />
         {filterCount > 0 && <ClearFiltersButton onClear={() => (setItemName(""), setUnit(""))} />}
         <CsvButton
+          iconOnPhone
           fileName="inventory"
           rows={shown}
-          columns={[["Item", nameOf], ["Kind", (item) => humanize(item.item_type)], ["Unit", (item) => unitLabel(item.unit)], ["On hand", (item) => item.quantity], ["Available", availableOf]]}
+          columns={[["Item", nameOf], ["Kind", (item) => humanize(item.item_type)], ["Unit", (item) => item.unit], ["On hand", (item) => item.quantity], ["Available", availableOf]]}
         />
         {areFiltersOpen && (
           <div className="animate-enter flex w-full flex-wrap items-center gap-2">
@@ -170,7 +155,44 @@ export function StockScreen() {
       {error && !stock ? (
         <ErrorState message={error.message} />
       ) : stock ? (
-        <DataTable rows={shown} columns={columns} rowKey={(item) => item.id} minWidth={900} emptyText="No stock yet" mobileCard={card} />
+        <DataTable
+          rows={shown}
+          columns={columns}
+          rowKey={(item) => item.id}
+          minWidth={900}
+          emptyText="No stock yet"
+          // Phone and tablet (team review, 22 Dec): the item name only; a tap opens its numbers and Edit under it.
+          mobileCard={(item) => (
+            <>
+              <p className="truncate text-sm font-semibold">{nameOf(item)}</p>
+              {/* Team review (22 Dec): one important fact, what can still be promised. */}
+              <p className="mt-0.5 text-xs text-neutral-600">
+                Available {formatCount(availableOf(item))} of {formatCount(item.quantity)}
+              </p>
+            </>
+          )}
+          phoneExpanded={(item) => (
+            <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5">
+              <dl className="grid grid-cols-[5.5rem_1fr] items-center gap-x-3 gap-y-2.5 text-sm">
+                {(
+                  [
+                    ["Status", humanize(item.item_type)],
+                    ["Unit", item.unit],
+                    ["On hand", onHand(item)],
+                    ["Available", <span key="available" className="font-semibold">{formatCount(availableOf(item))}</span>],
+                  ] as const
+                ).map(([label, value]) => (
+                  <div key={label} className="contents">
+                    <dt className={CAPS_LABEL}>{label}</dt>
+                    <dd className="min-w-0 wrap-break-word">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              {canEdit && <div className="mt-4">{actions(item)}</div>}
+            </div>
+          )}
+          showMoreOnPhone
+        />
       ) : (
         <LoadingState />
       )}

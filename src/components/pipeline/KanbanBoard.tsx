@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { STAGES } from "@/config/stages";
 import type { DealStage } from "@/lib/api/client";
 import type { DealRequests } from "@/lib/api/change-requests";
@@ -26,6 +26,20 @@ export function KanbanBoard({
   const [hoveredStage, setHoveredStage] = useState<DealStage | null>(null);
   // A card in Quotation whose quote the customer accepted goes to Ready to close, so that column is the one to mark.
   const [isDraggedQuoteAccepted, setIsDraggedQuoteAccepted] = useState(false);
+  // Team review (21 Dec): a sideways scrollbar above the board too, kept in step with the one under it.
+  const boardRef = useRef<HTMLDivElement>(null);
+  const topBarRef = useRef<HTMLDivElement>(null);
+  const [boardWidth, setBoardWidth] = useState(0);
+  useEffect(() => {
+    const board = boardRef.current;
+    if (!board) return;
+    const measure = new ResizeObserver(() => setBoardWidth(board.scrollWidth));
+    measure.observe(board);
+    return () => measure.disconnect();
+  }, []);
+  const syncScroll = (from: HTMLDivElement | null, to: HTMLDivElement | null) => {
+    if (from && to && to.scrollLeft !== from.scrollLeft) to.scrollLeft = from.scrollLeft;
+  };
 
   const allowedTarget =
     draggedDeal && quickMoveStageOf(draggedDeal, isDraggedQuoteAccepted);
@@ -52,14 +66,14 @@ export function KanbanBoard({
     <>
       {/* Phone / tablet: stage tabs and a list instead of sideways columns (usability review, 18 Dec). */}
       <div className="lg:hidden">
-        <StageList
-          deals={deals}
-          ownerName={ownerName}
-          requestsByDeal={requestsByDeal}
-          onMove={onMove}
-        />
+        <StageList deals={deals} />
       </div>
-      <div className="scroll-thin -mx-4 hidden gap-3 overflow-x-auto px-4 pb-4 lg:flex">
+      {/* Team review (21 Dec): the board fits the screen and each column scrolls on its own, so a long column never
+          makes the page very tall and the sideways scrollbar stays in view. */}
+      <div ref={topBarRef} onScroll={() => syncScroll(topBarRef.current, boardRef.current)} className="scroll-thin -mx-4 mb-2 hidden overflow-x-auto lg:block" aria-hidden>
+        <div style={{ width: boardWidth }} className="h-px" />
+      </div>
+      <div ref={boardRef} onScroll={() => syncScroll(boardRef.current, topBarRef.current)} className="scroll-thin -mx-4 hidden h-[calc(100dvh-13rem)] min-h-[28rem] gap-3 overflow-x-auto px-4 pb-4 lg:flex">
         {STAGES.map((stage, stageIndex) => {
           const stageDeals = deals.filter((deal) => deal.stage === stage.id);
           const isAllowedTarget = allowedTarget === stage.id;
@@ -78,7 +92,7 @@ export function KanbanBoard({
                 event.preventDefault();
                 dropOnStage(stage.id);
               }}
-              className={`flex w-[280px] shrink-0 flex-col rounded-[1.75rem] border border-white/60 bg-white/30 p-2.5 backdrop-blur-xl transition-all duration-500 hover:bg-white/45 ${isDimmed ? "opacity-45" : ""} ${
+              className={`flex min-h-0 w-[280px] shrink-0 flex-col rounded-[1.75rem] border border-white/60 bg-white/30 p-2.5 backdrop-blur-xl transition-all duration-500 hover:bg-white/45 ${isDimmed ? "opacity-45" : ""} ${
                 isAllowedTarget
                   ? `outline-2 outline-dashed outline-black ${hoveredStage === stage.id ? "bg-white" : "bg-white/70"}`
                   : ""
@@ -90,7 +104,7 @@ export function KanbanBoard({
                   {stageDeals.length}
                 </span>
               </header>
-              <div className="flex min-h-24 flex-col gap-2.5">
+              <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pr-1">
                 {stageDeals.map((deal, dealIndex) => {
                   const quickMoveStage = quickMoveStageOf(deal);
                   return (

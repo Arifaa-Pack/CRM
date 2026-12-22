@@ -12,6 +12,9 @@ import { useDismiss } from "@/hooks/useDismiss";
 import { useNow } from "@/hooks/useNow";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { CAPS_LABEL, Section } from "@/components/ui";
+import { Dropdown } from "@/components/Dropdown";
+
+const PICKER = "glass h-9 rounded-full px-4 text-xs font-semibold tracking-wide shadow-sm outline-none hover-white";
 
 const DAY = 86_400_000;
 const LOCALE = "en-AE";
@@ -96,7 +99,7 @@ export function ActivityChat({ deal, className }: { deal: DealDetail; className?
   const scroller = useRef<HTMLDivElement>(null);
   const fullView = useRef<HTMLDivElement>(null);
   const [isMaximized, setIsMaximized] = useState(false);
-  const [flashId, setFlashId] = useState<number | null>(null);
+  const [jumpedStage, setJumpedStage] = useState("");
   const minimize = useCallback(() => setIsMaximized(false), []);
   useDismiss(fullView, isMaximized, minimize);
 
@@ -116,13 +119,13 @@ export function ActivityChat({ deal, className }: { deal: DealDetail; className?
     if (element) element.scrollTop = element.scrollHeight;
   }, [newestId, isMaximized]);
 
-  // Team review (19 Dec): the stage picked stays outlined (no timer) until another stage is picked.
+  // Team review (19 Dec): a stage is picked from a list and the chat scrolls to where it started (no outline).
   const jumpTo = (stage: DealStage) => {
+    setJumpedStage(stage);
     const id = starts.get(stage);
     const target = scroller.current?.querySelector<HTMLElement>(`[data-event="${id}"]`);
     if (!scroller.current || !target) return;
     scroller.current.scrollTo({ top: target.offsetTop - 8, behavior: "smooth" });
-    setFlashId(id ?? null);
   };
 
   const senderOf = (event: TimelineEvent) => {
@@ -144,37 +147,21 @@ export function ActivityChat({ deal, className }: { deal: DealDetail; className?
     </button>
   );
 
-  // Stages not in the chat yet are greyed; the deal's stage now is filled black.
-  const stageBar = history.length > 0 && (
-    <div className="mb-3 flex shrink-0 flex-wrap gap-1.5" aria-label="Jump to a stage">
-      {shownStages.map(({ id, label }) => {
-        const isReached = starts.has(id);
-        const isCurrent = deal.stage === id;
-        return (
-          <button
-            key={id}
-            type="button"
-            disabled={!isReached}
-            onClick={() => jumpTo(id)}
-            className={`press rounded-full border px-3 py-1 text-xs font-semibold tracking-wide transition-colors disabled:cursor-default ${
-              isCurrent ? "border-black bg-black text-white" : isReached ? "border-neutral-300 bg-white text-black hover:border-black" : "border-neutral-200 text-neutral-400"
-            }`}
-          >
-            {label}
-          </button>
-        );
-      })}
-    </div>
-  );
-
-  // Only "All" left (one channel): no chips at all.
-  const filterBar = allHistory.length > 0 && filters.length > 1 && (
-    <div className="mb-3 flex shrink-0 flex-wrap gap-1.5" aria-label="Show">
-      {filters.map((item) => (
-        <button key={item.id} type="button" aria-pressed={filter === item.id} onClick={() => setFilter(item.id)} className={`press rounded-full px-3 py-1 text-xs font-semibold transition-colors ${filter === item.id ? "bg-black text-white" : "bg-black/5 text-black hover:bg-black/10"}`}>
-          {item.label}
-        </button>
-      ))}
+  // Team review (19 Dec): the stages the chat has reached, and the channels, each in a dropdown instead of a row of tabs.
+  const pickers = allHistory.length > 0 && (
+    <div className="mb-3 flex shrink-0 flex-wrap gap-2">
+      {/* Every stage is listed (team review, 19 Dec); one the chat hasn't reached yet says so and does nothing. */}
+      {history.length > 0 && (
+        <Dropdown
+          label="Jump to a stage"
+          value={jumpedStage}
+          options={[{ value: "", label: "Jump to stage" }, ...shownStages.map(({ id, label }) => ({ value: id, label: deal.stage === id ? `${label} (now)` : starts.has(id) ? label : `${label} (not yet)` }))]}
+          onChange={(stage) => stage && starts.has(stage as DealStage) && jumpTo(stage as DealStage)}
+          className={`${PICKER} ${jumpedStage ? "text-black" : "text-neutral-600"}`}
+        />
+      )}
+      {/* Only "All" left (one channel): no channel list. */}
+      {filters.length > 1 && <Dropdown label="Channel" value={filter} options={filters.map((item) => ({ value: item.id, label: item.id === "all" ? "All channels" : item.label }))} onChange={setFilter} className={`${PICKER} ${filter !== "all" ? "text-black" : "text-neutral-600"}`} />}
     </div>
   );
 
@@ -182,8 +169,7 @@ export function ActivityChat({ deal, className }: { deal: DealDetail; className?
     <>
       {!events && <div className="h-24 animate-pulse rounded-2xl bg-neutral-100" />}
       {events?.length === 0 && <p className="text-sm text-neutral-400">No activity yet</p>}
-      {filterBar}
-      {stageBar}
+      {pickers}
       {allHistory.length > 0 && history.length === 0 && <p className="text-sm text-neutral-400">Nothing of this kind{olderCursor ? " yet: try Load older activity" : ""}</p>}
       {(history.length > 0 || (allHistory.length > 0 && olderCursor)) && (
         <div
@@ -200,7 +186,7 @@ export function ActivityChat({ deal, className }: { deal: DealDetail; className?
             const fromBuyer = isFromBuyer(event);
             const startsStage = stageAt.get(event.id);
             return (
-              <div key={event.id} data-event={event.id} className={`space-y-2 rounded-2xl transition-shadow duration-500 ${flashId === event.id ? "ring-2 ring-black ring-offset-4 ring-offset-neutral-100" : ""}`}>
+              <div key={event.id} data-event={event.id} className="space-y-2 rounded-2xl">
                 {isNewDay && (
                   <p className="mx-auto w-fit rounded-full bg-white px-3 py-1 text-[11px] font-medium text-neutral-500 shadow-sm">{dayLabel(event.at, now)}</p>
                 )}

@@ -106,7 +106,7 @@ const SEEDS: DealSeed[] = [
   { number: 1005, company: "FreshBox Meals", contact: "Sneha Reddy", phone: "+919849030217", channel: "email", city: "Hyderabad", product: "750ml Round Container", quantity: 40000, stage: "QUOTATION", owner: "Arun", createdDaysAgo: 5, nextInHours: -6,
     quotes: [{ status: "accepted", ageHours: 50 }], history: [["ai", "Built the quote"], ["staff", "Approved the quote"], ["ai", "Sent the quote by email"], ["buyer", "Accepted the quote"]] },
   { number: 1045, openRequest: "special_price", company: "Annapoorna Ready Foods", contact: "Karthik Raman", phone: "+919789041256", channel: "whatsapp", city: "Coimbatore", product: "750ml Round Container", quantity: 50000, stage: "NEGOTIATION", owner: "Divya", createdDaysAgo: 6, nextInHours: 2,
-    quotes: [{ status: "superseded", ageHours: 70 }, { unitPrice: 8.7, status: "pending_approval", ageHours: 1, noDelivery: true }],
+    quotes: [{ unitPrice: 9.4, status: "superseded", ageHours: 96 }, { status: "superseded", ageHours: 70 }, { unitPrice: 8.7, status: "pending_approval", ageHours: 1, noDelivery: true }],
     history: [["ai", "Sent the quote on WhatsApp"], ["buyer", "Asked for ₹8.50 per piece"], ["ai", "Below the AI limit: ₹8.70 counter-offer sent for approval"]] },
   { number: 1007, takenOver: ["phone"], company: "Spice Route Catering", contact: "Joseph Mathew", phone: "+919447066231", channel: "phone", city: "Kochi", product: "450ml Foil Container", quantity: 60000, stage: "READY_TO_CLOSE", owner: "Meena", createdDaysAgo: 9, nextInHours: 4,
     quotes: [{ unitPrice: 6.6, status: "accepted", ageHours: 30 }], history: [["ai", "Agreed at ₹6.60"], ["buyer", "Accepted the quote"]] },
@@ -140,6 +140,13 @@ const SAMPLE_CARTON = 500;
 /** Versions the buyer received (sent, then maybe accepted). */
 export const SENT_STATUSES = ["sent", "accepted"];
 
+/** Clauses on D-1045's quotes (team review, 21 Dec), so the Clauses section can be seen with sample data. */
+const SAMPLE_CLAUSES = [
+  "Prices are valid for 7 days from the quotation date.",
+  "Delivery dates are estimates and are confirmed by our team when the order is placed.",
+  "Ex works (EXW) factory; freight can be quoted separately.",
+];
+
 /** One quote version (the backend builds every quote; the demo copies that): priced from the list, or by hand. */
 export function buildQuoteVersion(dealNumber: number, version: number, lines: QuoteLineDraft[], status: string, createdMs: number, kind = "price_list"): QuoteVersion {
   const subtotal = lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
@@ -147,7 +154,7 @@ export function buildQuoteVersion(dealNumber: number, version: number, lines: Qu
   return {
     id: demoId("quote", dealNumber, version), quote_id: demoId("quote", dealNumber), version_no: version, kind, status, currency: "INR",
     subtotal: subtotal.toFixed(2), vat_rate: String(VAT_RATE), vat_amount: vat.toFixed(2), total: (subtotal + vat).toFixed(2), total_aed: ((subtotal + vat) * INR_TO_AED).toFixed(2),
-    incoterm: "EXW", validity_days: 15, valid_until: toDate(createdMs + 15 * DAY), clauses: [], approver_summary: null,
+    incoterm: "EXW", validity_days: 15, valid_until: toDate(createdMs + 15 * DAY), clauses: dealNumber === 1045 ? SAMPLE_CLAUSES : [], approver_summary: null,
     delivery_time_text: "10–12 days", delivery_place: null, payment_terms_text: null,
     // A quote the buyer received has its stored PDF (CRM-16).
     pdf_s3_key: SENT_STATUSES.includes(status) ? `quotes/${dealNumber}-v${version}.pdf` : null, created_at: toIso(createdMs),

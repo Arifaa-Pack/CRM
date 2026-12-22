@@ -67,16 +67,6 @@ export function personName(name: string): string {
   return name.replace(/(^|[\s-])(\p{L})/gu, (_, before: string, letter: string) => before + letter.toUpperCase());
 }
 
-/**
- * An ERP unit as people say it (team review, 18 Dec): "1*500 PCS" → "Pack of 500 pcs", "4*250 PCS" → "4 × 250 pcs",
- * "KG" → "kg". Anything else is shown as sent.
- */
-export function unitLabel(unit: string): string {
-  const pack = unit.trim().match(/^(\d+)\s*[*x×]\s*(\d+)\s*([a-z]+)$/i);
-  if (pack) return pack[1] === "1" ? `Pack of ${countFormat.format(Number(pack[2]))} ${pack[3].toLowerCase()}` : `${pack[1]} × ${countFormat.format(Number(pack[2]))} ${pack[3].toLowerCase()}`;
-  return /^[A-Z]{1,4}$/.test(unit.trim()) ? unit.trim().toLowerCase() : unit;
-}
-
 /** "Riyadh (GMT+3)" for "Asia/Riyadh", "UTC (GMT)" for UTC: a place and its offset, never the raw zone code. */
 export function timeZoneName(zone: string): string {
   const place = zone.includes("/") ? zone.split("/").at(-1)!.replace(/_/g, " ") : zone;
@@ -155,3 +145,14 @@ export function tidyCategory(category: string): string {
   const text = words === words.toUpperCase() ? words.toLowerCase() : words;
   return text.replace(/(^|\s)(\S)/g, (_, space: string, letter: string) => space + letter.toUpperCase());
 }
+
+/** The first letter in capitals ("pricing needed" → "Pricing needed"), whatever the backend sends (team review, 19 Dec). */
+export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/**
+ * Team review (19 Dec): the backend sends what was typed ("fresh box meals"), so text from it is shown with every word
+ * starting with a capital ("Fresh Box Meals"). Emails, links and words that start with a number ("450ml", "+91…") stay
+ * as they are.
+ */
+export const titleCase = (text: string) =>
+  text.replace(/\S+/g, (word) => (/[@/]|^[\d+]/.test(word) ? word : word.replace(/^([^\p{L}]*)(\p{L})/u, (_, before: string, letter: string) => before + letter.toUpperCase())));

@@ -13,6 +13,7 @@ import { DELETED_ROUTES } from "./demo-routes-deleted";
 import { ERP_ROUTES } from "./demo-routes-erp";
 import { NOTIFICATION_ROUTES } from "./demo-routes-notifications";
 import { RECORD_ROUTES } from "./demo-routes-records";
+import { refusedForRole } from "./demo-role-rules";
 import { type Body, problem } from "./demo-store";
 
 // ---------- Demo mode flag (screens can show that the data is sample data) ----------
@@ -47,6 +48,8 @@ function answer(method: string, url: string, bodyText: string): Response {
   } catch {
     // Not JSON (e.g. a file upload): the routes only read JSON bodies.
   }
+  const refusal = refusedForRole(method, pathname);
+  if (refusal) return refusal;
   for (const [routeMethod, pattern, handle] of ALL_ROUTES) {
     const match = method === routeMethod ? pathname.match(pattern) : null;
     if (match) return handle(match.slice(1), body, searchParams);

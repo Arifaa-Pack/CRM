@@ -29,22 +29,22 @@ type PackingItem = Schemas["PackingItemOut"];
 const toNumber = (value: string) => (value.trim() === "" ? null : Number(value));
 
 
-/** 2.9 (#288): the ERP packing items, as a table. */
+/** 2.9 (#288): the ERP packing items, as a table. Every value wraps in full, never "…" (team review, 22 Dec). */
 const PACKING_COLUMNS: Column<PackingItem>[] = [
-  { label: "Item", cell: (item) => item.description, width: "34%" },
-  { label: "SKU", cell: (item) => item.sku, width: "20%" },
-  { label: "Brand", cell: (item) => item.brand ?? "—", width: "16%" },
-  { label: "Packing", cell: (item) => item.packing ?? "—", width: "15%" },
-  { label: "Category", cell: (item) => (item.category ? tidyCategory(item.category) : "—"), width: "15%" },
+  { label: "Item", cell: (item) => item.description, width: "28%", wrap: true },
+  { label: "SKU", cell: (item) => item.sku, width: "22%", wrap: true },
+  { label: "Brand", cell: (item) => item.brand ?? "—", width: "14%", wrap: true },
+  { label: "Packing", cell: (item) => item.packing ?? "—", width: "17%", wrap: true },
+  { label: "Category", cell: (item) => (item.category ? tidyCategory(item.category) : "—"), width: "19%", wrap: true },
 ];
 
 /** The product opens beside the list (never off-screen above it); a click outside or Escape closes it. */
-export function ProductDrawer({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+export function ProductDrawer({ children, onClose, label = "Product" }: { children: ReactNode; onClose: () => void; label?: string }) {
   const panelRef = useRef<HTMLDivElement>(null);
   useDismiss(panelRef, true, onClose);
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/20 backdrop-blur-[2px]">
-      <div ref={panelRef} role="dialog" aria-label="Product" className="animate-enter scroll-thin h-full w-full max-w-2xl overflow-y-auto bg-neutral-50 p-5 shadow-2xl md:rounded-l-[2rem] md:p-7">
+      <div ref={panelRef} role="dialog" aria-label={label} className="animate-enter scroll-thin h-full w-full max-w-2xl overflow-y-auto bg-neutral-50 p-5 shadow-2xl md:rounded-l-[2rem] md:p-7">
         {children}
       </div>
     </div>

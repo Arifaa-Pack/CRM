@@ -6,7 +6,7 @@ import { NOTIFICATION_PAGE_SIZE, type Notification, fetchOlderNotifications, mar
 import { formatRelative } from "@/lib/format";
 
 /** WP-D9: the newest notifications, unread in bold; opening one marks it read and opens its deal. */
-export function NotificationList({ items, unread, now, onOpen }: { items: Notification[]; unread: number; now: number | null; onOpen: () => void }) {
+export function NotificationList({ items, unread, now, onOpen, search = "" }: { items: Notification[]; unread: number; now: number | null; onOpen: () => void; search?: string }) {
   const router = useRouter();
   // Team review (18 Dec, item 82): only the unread ones, on request.
   const [isUnreadOnly, setIsUnreadOnly] = useState(false);
@@ -15,7 +15,9 @@ export function NotificationList({ items, unread, now, onOpen }: { items: Notifi
   const [hasOlder, setHasOlder] = useState(items.length >= NOTIFICATION_PAGE_SIZE);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const all = [...items, ...older.filter((notification) => !items.some((item) => item.id === notification.id))];
-  const shown = isUnreadOnly ? all.filter((notification) => !notification.read_at) : all;
+  // Team review (22 Dec): the bell's search box narrows the list by title or text.
+  const needle = search.trim().toLowerCase();
+  const shown = all.filter((notification) => (!isUnreadOnly || !notification.read_at) && (!needle || `${notification.title} ${notification.body ?? ""}`.toLowerCase().includes(needle)));
   const loadOlder = async () => {
     setIsLoadingOlder(true);
     try {
@@ -47,7 +49,7 @@ export function NotificationList({ items, unread, now, onOpen }: { items: Notifi
           </button>
         ))}
       </div>
-      {shown.length === 0 && <p className="px-3 pb-4 text-sm text-neutral-400">Nothing unread.</p>}
+      {shown.length === 0 && <p className="px-3 pb-4 text-sm text-neutral-400">{needle ? "Nothing matches your search." : "Nothing unread."}</p>}
       <div className="scroll-thin max-h-96 overflow-y-auto">
         {shown.map((notification) => (
           <button

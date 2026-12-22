@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { stageLabel } from "@/config/stages";
 import type { Deal } from "@/lib/api/crm";
-import { formatRelative, pauseReasonLabel } from "@/lib/format";
+import { pauseReasonLabel } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
 import { productsLine } from "@/components/pipeline/BuyerBoard";
-import { TABLE_CARD, TABLE_HEAD_ROW, TABLE_LIMITS } from "@/components/DataTable";
+import { TABLE_BODY, TABLE_CARD, TABLE_HEAD_ROW, TABLE_LIMITS } from "@/components/DataTable";
+import { useShowMore } from "@/components/Pagination";
 import { DealStarted } from "@/components/pipeline/DealStarted";
 import { ConfirmedTick } from "@/components/ui";
+import { PhoneDealRow, followUpText } from "@/components/pipeline/PhoneDealRow";
 
 /** Fixed widths keep every column lined up, whatever the text length. */
 const COLUMNS = [
@@ -31,12 +33,28 @@ function Cell({ main, sub, subIsStrong = false }: { main: ReactNode; sub?: React
   );
 }
 
-/** When the deal's follow-up is due, in the same words as the board cards and Today. */
-function followUpText(deal: Deal, now: number | null): { text: string; isOverdue: boolean } {
-  if (!deal.next_action_at || now === null) return { text: "—", isOverdue: false };
-  const isOverdue = new Date(deal.next_action_at).getTime() < now;
-  const relative = formatRelative(deal.next_action_at, now);
-  return { text: isOverdue ? `${relative.replace(" ago", "")} overdue` : `Follow-up ${relative}`, isOverdue };
+
+
+/** Phone and tablet (team review, 22 Dec): a simple list, only the buyer and the deal number; the deal page shows the rest. */
+function PhoneDealList({ deals }: { deals: Deal[] }) {
+  const more = useShowMore(deals);
+  const now = useNow();
+  return (
+    <div className="space-y-3 lg:hidden">
+      <ul className={`animate-enter panel p-1.5 ${TABLE_BODY}`}>
+        {more.shownItems.map((deal) => (
+          <li key={deal.id}>
+            <PhoneDealRow deal={deal} now={now} />
+          </li>
+        ))}
+      </ul>
+      {more.hasMore && (
+        <button type="button" onClick={more.showMore} className="press glass block h-11 w-full rounded-full text-sm font-semibold shadow-sm hover-white">
+          Show more
+        </button>
+      )}
+    </div>
+  );
 }
 
 export function PipelineTable({ deals, ownerName }: { deals: Deal[]; ownerName: (id: string | null) => string }) {
@@ -45,34 +63,10 @@ export function PipelineTable({ deals, ownerName }: { deals: Deal[]; ownerName: 
 
   return (
     <>
-      {/* Phone and tablet: one card per deal instead of a table that scrolls sideways. */}
-      <ul className="space-y-2 lg:hidden">
-        {deals.map((deal) => {
-          const due = followUpText(deal, now);
-          return (
-            <li key={deal.id}>
-              <Link href={`/deals/${deal.id}`} className="animate-enter panel block p-4">
-                <p className="flex items-center justify-between gap-3">
-                  <span className="flex items-baseline gap-2">
-                    <span className="font-semibold">{deal.number}</span>
-                    <DealStarted dealId={deal.id} className="text-xs font-medium" />
-                  </span>
-                  <span className={`text-xs ${due.isOverdue ? "font-semibold" : "text-neutral-500"}`}>{due.text}</span>
-                </p>
-                <p className="mt-1 flex min-w-0 items-center gap-1 text-xs">
-                  {deal.buyer_name && <ConfirmedTick confirmed={deal.buyer_confirmed} />}
-                  <span className="truncate">{[deal.buyer_name, productsLine(deal.products)].filter(Boolean).join(" · ")}</span>
-                </p>
-                <p className="mt-1 text-xs text-neutral-500">
-                  {[stageLabel(deal.stage), ownerName(deal.owner_user_id), deal.ai_enabled ? null : "AI paused", deal.opted_out_at ? "Opted out" : null].filter(Boolean).join(" · ")}
-                </p>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      <PhoneDealList deals={deals} />
     <div className={`animate-enter lift hidden lg:block ${TABLE_CARD} ${TABLE_LIMITS}`}>
-      <table className="table-hover w-full min-w-[760px] table-fixed text-sm">
+      {/* Below a laptop the columns fit their text (table-auto), so nothing is cut with "…". */}
+      <table className="table-hover w-full min-w-[760px] table-fixed text-sm max-lg:table-auto">
         <colgroup>
           {COLUMNS.map((column) => (
             <col key={column.label} style={{ width: column.width }} />

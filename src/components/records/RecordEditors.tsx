@@ -66,7 +66,6 @@ export function ContactEditor({ contact, onClose }: { contact: ContactDetail; on
     note: "",
   });
   const update = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
-  const usesTelegram = Boolean(before.telegram) || form.preferred_channel === "telegram";
   /** The reason the API gave when another buyer holds a typed detail (409), with the note for the move. */
   const [conflict, setConflict] = useState<string | null>(null);
   const [claimNote, setClaimNote] = useState("");
@@ -114,11 +113,10 @@ export function ContactEditor({ contact, onClose }: { contact: ContactDetail; on
         </div>
         {canEditDetails ? (
           <>
-            {/* Telegram only for a buyer who uses it (team review, 18 Dec): it is rarely a buyer's channel. */}
-            <div className={`grid grid-cols-1 gap-3 ${usesTelegram ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+            {/* No Telegram box (team review, 19 Dec). */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <TextInput label="Phone" value={form.phone} onChange={(event) => update({ phone: event.target.value })} placeholder="+971 50 123 4567" maxLength={32} />
               <TextInput label="Email" type="email" value={form.email} onChange={(event) => update({ email: event.target.value })} maxLength={320} />
-              {usesTelegram && <TextInput label="Telegram" value={form.telegram} onChange={(event) => update({ telegram: event.target.value })} maxLength={64} />}
             </div>
             {Object.keys(changedDetails()).length > 0 && (
               <TextInput label="Why it changes (kept with the old value)" value={form.note} onChange={(event) => update({ note: event.target.value })} maxLength={500} />

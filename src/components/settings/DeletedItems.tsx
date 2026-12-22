@@ -4,11 +4,12 @@ import { useState } from "react";
 import { hasMfaSession } from "@/lib/api/client";
 import { type DeletedItem, type DeletedKind, KIND_LABEL, restoreDeleted, useDeletedDetail, useDeletedItems } from "@/lib/api/deleted";
 import { fieldLabel, formatDateTime, humanize, isInternalField, localIsoDate, valueText } from "@/lib/format";
-import { type Column, DataTable, SearchBox } from "@/components/DataTable";
+import { type Column, DataTable, SearchBox, TABLE_BODY, TABLE_HEAD_ROW } from "@/components/DataTable";
 import { DateInput } from "@/components/forms";
 import { Button, ErrorState, LoadingState, SegmentedControl } from "@/components/ui";
 import { useUrlTab } from "@/hooks/useRemembered";
 import { CsvButton } from "@/components/ExportButtons";
+import { FiltersButton } from "@/components/pipeline/PipelineToolbar";
 
 const FILTERS: { id: DeletedKind | "all"; label: string }[] = [{ id: "all", label: "All" }, ...(Object.keys(KIND_LABEL) as DeletedKind[]).map((kind) => ({ id: kind, label: KIND_LABEL[kind] }))];
 
@@ -52,35 +53,73 @@ function ItemDetails({ item, onClose }: { item: DeletedItem; onClose: () => void
       ) : (
         <>
           <details className="rounded-2xl bg-black/[0.03] px-4 py-3">
-            <summary className="cursor-pointer text-sm font-medium">The record ({fields.length} details)</summary>
-            <dl className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1 text-xs sm:grid-cols-[12rem_1fr]">
-              {fields.map(([key, value]) => (
-                <div key={key} className="contents">
-                  <dt className="text-neutral-500">{fieldLabel(key)}</dt>
-                  <dd className="break-words">{shown(value)}</dd>
-                </div>
-              ))}
-            </dl>
+            <summary className="cursor-pointer text-sm font-semibold">The record ({fields.length} details)</summary>
+            {/* Team review (22 Dec): the record as a white two-column table (field, value) with headings, in the body text size. */}
+            <div className="mt-3 overflow-hidden rounded-2xl bg-white p-2 shadow-sm">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className={TABLE_HEAD_ROW}>
+                    <th scope="col" className="w-1/3 px-3 py-2">
+                      Field
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Value
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className={TABLE_BODY}>
+                  {fields.map(([key, value]) => (
+                    <tr key={key}>
+                      <th scope="row" className="px-3 py-2.5 text-left align-top font-semibold text-black">
+                        {fieldLabel(key)}
+                      </th>
+                      <td className="px-3 py-2.5 text-black wrap-break-word">{shown(value)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </details>
-          <ol className="divide-y divide-dashed divide-neutral-200 text-sm">
-            {detail.history.map((entry, index) => (
-              <li key={`${entry.action}-${entry.at}-${index}`} className="space-y-0.5 py-2">
-                <p className="flex flex-wrap justify-between gap-2">
-                  <span>
-                    <span className="font-medium">{humanize(entry.action)}</span> by {actorName(entry.actor_name, entry.actor)}
-                    {typeof entry.after?.reason === "string" && <span className="text-neutral-500"> · “{entry.after.reason}”</span>}
-                  </span>
-                  <span className="text-xs text-neutral-500">{formatDateTime(entry.at)}</span>
-                </p>
-                {changesOf(entry.before, entry.after).map((change) => (
-                  <p key={change} className="text-xs break-words text-neutral-500">
-                    {change}
-                  </p>
+          {/* Team review (22 Dec): the history as a table (when, what happened, by whom, what changed); scrolls sideways on a phone. */}
+          <div className="scroll-thin overflow-x-auto">
+            <table className="w-full min-w-[40rem] text-sm">
+              <thead>
+                <tr className={TABLE_HEAD_ROW}>
+                  {["When", "What happened", "By", "Changes"].map((heading) => (
+                    <th key={heading} scope="col" className="px-2 py-2 whitespace-nowrap">
+                      {heading}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className={TABLE_BODY}>
+                {detail.history.map((entry, index) => (
+                  <tr key={`${entry.action}-${entry.at}-${index}`} className="align-top">
+                    <td className="px-2 py-2 text-xs whitespace-nowrap text-neutral-500">{formatDateTime(entry.at)}</td>
+                    <td className="px-2 py-2">
+                      <p className="font-medium">{humanize(entry.action)}</p>
+                      {typeof entry.after?.reason === "string" && <p className="text-xs text-neutral-500">“{entry.after.reason}”</p>}
+                    </td>
+                    <td className="px-2 py-2">{actorName(entry.actor_name, entry.actor)}</td>
+                    <td className="px-2 py-2 text-xs text-neutral-600">
+                      {changesOf(entry.before, entry.after).map((change) => (
+                        <p key={change} className="wrap-break-word">
+                          {change}
+                        </p>
+                      ))}
+                    </td>
+                  </tr>
                 ))}
-              </li>
-            ))}
-            {detail.history.length === 0 && <li className="py-2 text-neutral-500">No history recorded.</li>}
-          </ol>
+                {detail.history.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="px-2 py-2 text-neutral-500">
+                      No history recorded.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
           <div>
             <RestoreButton item={item} />
           </div>
@@ -120,6 +159,7 @@ export function DeletedItems() {
   const [search, setSearch] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [areFiltersOpen, setAreFiltersOpen] = useState(false);
   const { data: items, error } = useDeletedItems(kind === "all" ? null : kind, true);
   const hasMfa = hasMfaSession();
   const keyOf = (item: DeletedItem) => `${item.kind}:${item.id}`;
@@ -132,7 +172,7 @@ export function DeletedItems() {
     .filter((item) => !needle || `${item.label} ${item.reason ?? ""} ${deletedBy(item)} ${kindLabel(item.kind)}`.toLowerCase().includes(needle));
   const restoreButton = (item: DeletedItem) => <RestoreButton item={item} />;
   const columns: Column<DeletedItem>[] = [
-    { label: "What", cell: (item) => item.label, sub: (item) => kindLabel(item.kind) },
+    { label: "What", cell: (item) => item.label, sub: (item) => kindLabel(item.kind), wrap: true },
     { label: "Deleted by", cell: deletedBy, width: "18%" },
     { label: "When", cell: (item) => formatDateTime(item.deleted_at), width: "18%" },
     { label: "Reason", cell: (item) => item.reason ?? "—", width: "22%" },
@@ -141,19 +181,30 @@ export function DeletedItems() {
 
   return (
     <div className="space-y-4">
-      <div className="scroll-thin -mx-1 flex overflow-x-auto px-1">
+      <div className="scroll-thin -mx-1 hidden overflow-x-auto px-1 lg:flex">
         <SegmentedControl options={FILTERS} value={kind} onChange={setKind} label="Type" />
       </div>
-      <div className="flex flex-wrap items-end gap-2">
-        <SearchBox value={search} onChange={setSearch} placeholder="Search deleted items" />
-        <DateInput label="From" className="min-w-36 flex-1 sm:w-44 sm:flex-none" value={from} max={to || undefined} onChange={setFrom} />
-        <DateInput label="To" className="min-w-36 flex-1 sm:w-44 sm:flex-none" value={to} min={from || undefined} onChange={setTo} />
-        {(from || to) && (
-          <button type="button" onClick={() => (setFrom(""), setTo(""))} className="press h-10 rounded-full px-4 text-sm font-medium text-neutral-500 hover-white hover:text-black">
-            Clear dates
-          </button>
-        )}
+      {/* Phone and tablet (team review, 22 Dec): the filter and download icons in the right corner; the type and the dates
+          show on a tap of the filter icon. */}
+      <div className="flex flex-wrap items-end gap-2 max-lg:items-center max-lg:justify-end">
+        <SearchBox value={search} onChange={setSearch} placeholder="Search" />
+        <div className="lg:hidden">
+          <FiltersButton isOpen={areFiltersOpen} count={Number(kind !== "all") + Number(Boolean(from)) + Number(Boolean(to))} onToggle={() => setAreFiltersOpen((open) => !open)} />
+        </div>
+        <div className={`flex flex-wrap items-end gap-2 max-lg:order-last max-lg:w-full ${areFiltersOpen ? "" : "max-lg:hidden"}`}>
+          <div className="w-full lg:hidden">
+            <SegmentedControl options={FILTERS} value={kind} onChange={setKind} label="Type" />
+          </div>
+          <DateInput label="From" className="min-w-36 flex-1 sm:w-44 sm:flex-none" value={from} max={to || undefined} onChange={setFrom} />
+          <DateInput label="To" className="min-w-36 flex-1 sm:w-44 sm:flex-none" value={to} min={from || undefined} onChange={setTo} />
+          {(from || to) && (
+            <button type="button" onClick={() => (setFrom(""), setTo(""))} className="press h-10 rounded-full px-4 text-sm font-medium text-neutral-500 hover-white hover:text-black">
+              Clear dates
+            </button>
+          )}
+        </div>
         <CsvButton
+          iconOnPhone
           fileName="deleted-items"
           rows={shownItems}
           columns={[["What", (item) => item.label], ["Type", (item) => kindLabel(item.kind)], ["Deleted by", deletedBy], ["When", (item) => formatDateTime(item.deleted_at)], ["Reason", (item) => item.reason]]}

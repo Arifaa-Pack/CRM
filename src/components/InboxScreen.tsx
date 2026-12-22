@@ -6,18 +6,19 @@ import { type Deal, type InboxItem, useDeals, useInbox } from "@/lib/api/crm";
 import { useOrders } from "@/lib/api/records";
 import { useNow } from "@/hooks/useNow";
 import { useStoredState, useUrlTab } from "@/hooks/useRemembered";
-import { inboxKindLabel, inboxTabLabel, inboxTabOf, isClosableTask, markTasksDone } from "@/lib/api/tasks";
-import { type Column, DataTable, SearchBox } from "@/components/DataTable";
+import { inboxCompanyOf, inboxKindLabel, inboxTabLabel, inboxTabOf, isClosableTask, markTasksDone } from "@/lib/api/tasks";
+import { DataTable, SearchBox } from "@/components/DataTable";
 import { Dropdown } from "@/components/Dropdown";
 import { ConfirmButton } from "@/components/ConfirmButton";
-import { DUE_OPTIONS, type Due, InboxDrawer, byUrgency, dueGroupOf, inboxColumns, inboxKey } from "@/components/InboxTable";
+import { DUE_OPTIONS, type Due, InboxDrawer, byDueLatestFirst, dueGroupOf, inboxColumns, inboxKey } from "@/components/InboxTable";
 import { OrderHistoryList } from "@/components/records/OrderHistoryScreen";
 import { PageHeader, ErrorState, LoadingState, SegmentedControl } from "@/components/ui";
 
 const ALL = "all";
 /** Bug 16: delivered orders and their messages, as the last tab of the Inbox. */
 const ORDER_HISTORY = "order_history";
-const FILTER_CLASS = "glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white";
+// Phone and tablet (team review, 22 Dec): no Due / Buyer filters, only the tabs and the search box.
+const FILTER_CLASS = "glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white max-lg:hidden";
 
 /** The Inbox filters, kept in the browser after a refresh (team review, 19 Dec). */
 interface InboxFilters {
@@ -58,7 +59,7 @@ export function InboxScreen() {
     .filter((item) => !filters.due || dueGroupOf(item, now) === filters.due)
     .filter((item) => !filters.deal || item.deal_id === filters.deal)
     .filter((item) => !query || `${item.title} ${item.title_en ?? ""} ${item.deal_number} ${buyerOf(item) ?? ""} ${inboxKindLabel(item.kind)}`.toLowerCase().includes(query))
-    .sort(byUrgency);
+    .sort(byDueLatestFirst);
   const dealOptions = [...new Map(inbox.map((item) => [item.deal_id, [buyerOf(item), item.deal_number].filter(Boolean).join(" · ")])).entries()].map(([value, label]) => ({ value, label }));
   const isFiltered = Boolean(filters.due || filters.deal || query);
   const openItem = inbox.find((item) => inboxKey(item) === openKey);
@@ -67,29 +68,13 @@ export function InboxScreen() {
   const closable = items.filter((item) => isClosableTask(item.kind)).map((item) => item.ref_id);
   const chosenIds = closable.filter((id) => chosen.has(id));
   const isAllChosen = closable.length > 0 && chosenIds.length === closable.length;
-  const toggle = (id: string) =>
-    setChosen((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  const columns: Column<InboxItem>[] = [
-    {
-      label: "",
-      cell: (item) =>
-        isClosableTask(item.kind) ? (
-          <input type="checkbox" checked={chosen.has(item.ref_id)} onChange={() => toggle(item.ref_id)} onClick={(event) => event.stopPropagation()} aria-label={`Select ${item.title}`} className="size-4 accent-black" />
-        ) : null,
-      width: "3rem",
-    },
-    ...inboxColumns(now, buyerOf),
-  ];
+  // Team review (19 Dec): no tick box on each row; "Select all tasks" above the table picks them all at once.
+  const columns = inboxColumns(now, buyerOf);
 
   return (
     <>
       <PageHeader title="Inbox">
-        <SegmentedControl options={[...tabs, { id: ORDER_HISTORY, label: `Order history (${delivered?.length ?? 0})` }]} value={kind} onChange={(next) => (setKind(next), setChosen(new Set()))} label="Type" />
+        <SegmentedControl options={[...tabs, { id: ORDER_HISTORY, label: `Order history (${delivered?.length ?? 0})` }]} value={kind} onChange={(next) => (setKind(next), setChosen(new Set()))} label="Type" phoneChips />
       </PageHeader>
       {kind === ORDER_HISTORY ? (
         <OrderHistoryList />
@@ -124,14 +109,16 @@ export function InboxScreen() {
             activeKey={openKey}
             onRowClick={(item) => setOpenKey(inboxKey(item))}
             minWidth={820}
+            showMoreOnPhone
             emptyText={isFiltered ? "Nothing matches" : "Nothing waiting"}
             mobileCard={(item) => (
               <>
-                <p className="flex justify-between gap-3 text-sm font-semibold">
-                  <span className="truncate">{item.title}</span>
+                {/* Phone and tablet (team review, 22 Dec): only the company and what the task is, with when it is due. */}
+                <p className="flex items-start justify-between gap-3 text-sm font-semibold">
+                  <span className="min-w-0 wrap-break-word capitalize">{inboxCompanyOf(item) ?? buyerOf(item) ?? item.deal_number}</span>
                   <span className={`shrink-0 text-xs ${item.overdue ? "font-bold" : "font-medium text-neutral-500"}`}>{inboxColumns(now, buyerOf)[3].cell(item)}</span>
                 </p>
-                <p className="mt-0.5 truncate text-xs text-neutral-600">{[buyerOf(item), item.deal_number, inboxKindLabel(item.kind)].filter(Boolean).join(" · ")}</p>
+                <p className="mt-0.5 truncate text-xs text-neutral-600">{inboxKindLabel(item.kind)}</p>
               </>
             )}
           />

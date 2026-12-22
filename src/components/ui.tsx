@@ -1,22 +1,25 @@
 import { CheckCheck, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
+import { Dropdown } from "@/components/Dropdown";
 import { PageTitle } from "@/components/PageTitle";
 import { stageLabel } from "@/config/stages";
 import type { DealStage } from "@/lib/api/client";
 import type { Deal } from "@/lib/api/crm";
 
-export type ButtonVariant = "primary" | "secondary";
+export type ButtonVariant = "primary" | "secondary" | "field";
 
 const BUTTON_STYLES: Record<ButtonVariant, string> = {
   primary: "bg-black text-white shadow-md hover:bg-neutral-800 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:shadow-none",
   secondary: "border border-neutral-300 bg-white/70 text-black backdrop-blur hover:border-black disabled:text-neutral-400",
+  // Team review (21 Dec): looks like an input box; on hover a full black edge (never grey), and no growing.
+  field: "border border-neutral-300 bg-neutral-50 text-black transition-colors hover:border-black hover:bg-white disabled:text-neutral-400 disabled:hover:border-neutral-300 disabled:hover:bg-neutral-50",
 };
 
 export function Button({ variant = "primary", className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
   return (
     <button
-      className={`press inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed ${BUTTON_STYLES[variant]} ${className}`}
+      className={`${variant === "field" ? "" : "press "}inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed ${BUTTON_STYLES[variant]} ${className}`}
       {...props}
     />
   );
@@ -33,7 +36,8 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
       {(subtitle || children) && (
         // Above the content below, so a menu opened from the header (Products → Import / export) isn't hidden behind it.
         <header className="animate-enter relative z-20 mb-4 flex flex-wrap items-center justify-between gap-4">
-          <div>{subtitle && <p className="text-sm text-neutral-500">{subtitle}</p>}</div>
+          {/* Phone and tablet (team review, 22 Dec): no subtitle line, e.g. "A contact is added with its first deal". */}
+          <div>{subtitle && <p className="text-sm text-neutral-500 max-lg:hidden">{subtitle}</p>}</div>
           {children}
         </header>
       )}
@@ -54,9 +58,10 @@ interface StatCardProps {
 export const CAPS_LABEL = "text-xs font-bold tracking-wide text-black uppercase";
 
 export function StatCard({ label, value, index = 0, icon: Icon, href }: StatCardProps) {
-  const box = { className: "group animate-enter lift panel flex items-center gap-3 p-4", style: enterDelay(index) };
-  const content = (
-    <>
+  const Box = href ? Link : "div";
+  return (
+    // No href="" on a plain card (React warns about an empty link); a card with a link gets it.
+    <Box href={href!} className="group animate-enter lift panel flex items-center gap-3 p-4" style={enterDelay(index)}>
       {Icon && (
         <span className="hidden size-10 shrink-0 place-items-center rounded-full border border-neutral-200 transition-all sm:grid duration-500 group-hover:rotate-[-8deg] group-hover:border-black group-hover:bg-black group-hover:text-white">
           <Icon className="size-4" />
@@ -67,20 +72,36 @@ export function StatCard({ label, value, index = 0, icon: Icon, href }: StatCard
         <p className={`line-clamp-2 sm:truncate ${CAPS_LABEL}`}>{label}</p>
         <div className="mt-0.5 truncate text-xl font-semibold tracking-tight tabular-nums sm:text-2xl">{value}</div>
       </div>
-    </>
+    </Box>
   );
-  // A card without a target is a plain box (an empty href on a div was a console error on every board, 19 Dec).
-  return href ? <Link href={href} {...box}>{content}</Link> : <div {...box}>{content}</div>;
 }
 
 /** Pill-shaped switch between a few options, like Day / Week / Month. */
 /** Usability review (18 Dec): every tab switch reads the same: 12 px, semibold, CAPITALS, dark grey (black when chosen). */
+// The bell's two tabs (team review, 22 Dec): on a phone tighter letters and padding, and a long label wraps rather
+// than being cut ("Needs attenti…").
+const FILL_TAB = "min-w-0 flex-1 basis-0 justify-center px-1 text-center tracking-normal max-sm:text-[11px] sm:px-3.5 sm:tracking-wide sm:whitespace-nowrap";
+/** Moves a chip to the middle of its scrolling row, so the tabs beside it come into view (team review, 22 Dec). */
+function centerChip(chip: HTMLElement, behavior: ScrollBehavior) {
+  const row = chip.parentElement;
+  row?.scrollTo({ left: chip.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2, behavior });
+}
+
+/** The chosen chip, when it is out of view (e.g. a remembered tab after a refresh), scrolls in; one in view stays put. */
+function keepChipInView(chip: HTMLElement | null) {
+  const row = chip?.parentElement;
+  if (chip && row && (chip.offsetLeft < row.scrollLeft || chip.offsetLeft + chip.offsetWidth > row.scrollLeft + row.clientWidth)) centerChip(chip, "instant");
+}
+
+const TABS_ROW = "scroll-thin flex flex-wrap gap-y-1 rounded-3xl p-1 sm:flex-nowrap sm:overflow-x-auto sm:rounded-full";
+
 export function SegmentedControl<T extends string>({
   options,
   value,
   onChange,
   label,
   fill = false,
+  phoneChips = false,
 }: {
   options: readonly { id: T; label: string; icon?: LucideIcon }[];
   value: T;
@@ -88,22 +109,76 @@ export function SegmentedControl<T extends string>({
   label: string;
   /** The tabs share the whole width equally, each label centred, with even space all round (e.g. the bell's two tabs). */
   fill?: boolean;
+  /** Phone and tablet: the tabs as a sideways-scrolling row of chips, the count raised beside each name ("All ⁸"). */
+  phoneChips?: boolean;
 }) {
-  return (
+  const isMany = !fill && options.length > 3;
+  // From a phone to a tablet the row gives way to a dropdown (many tabs) or to the chips (phoneChips).
+  const isRowLaptopOnly = isMany || (phoneChips && !fill);
+  const row = (
     // Phone (usability review, 18 Dec): tabs that don't fit wrap onto a second line (every tab visible and tappable)
     // instead of hiding in a pill that has to be swiped sideways; from a tablet up they sit on one line.
-    <div className={`flex max-w-full bg-black/5 ${fill ? "w-full gap-1 overflow-hidden rounded-full p-1.5" : "scroll-thin flex-wrap gap-y-1 rounded-3xl p-1 sm:flex-nowrap sm:overflow-x-auto sm:rounded-full"}`} role="group" aria-label={label}>
+    <div className={`max-w-full bg-black/5 ${fill ? "flex w-full gap-1 overflow-hidden rounded-full p-1.5" : TABS_ROW} ${isRowLaptopOnly ? "hidden lg:flex" : ""}`} role="group" aria-label={label}>
       {options.map((option) => (
         <button
           key={option.id}
           onClick={() => onChange(option.id)}
           aria-pressed={value === option.id}
-          className={`press flex items-center gap-1.5 rounded-full px-3.5 py-1.5 ${fill ? "min-w-0 flex-1 basis-0 justify-center" : "shrink-0"} text-xs font-semibold tracking-wide whitespace-nowrap uppercase ${value === option.id ? "bg-white text-black shadow-sm" : "text-neutral-700 hover:text-black"}`}
+          className={`press flex items-center gap-1.5 rounded-full py-1.5 ${fill ? FILL_TAB : "shrink-0 px-3.5 tracking-wide whitespace-nowrap"} text-xs font-semibold uppercase ${value === option.id ? "bg-white text-black shadow-sm" : "text-neutral-700 hover:text-black"}`}
         >
-          {option.icon && <option.icon className="size-3.5 shrink-0" />} <span className="truncate">{option.label}</span>
+          {option.icon && <option.icon className="size-3.5 shrink-0" />} <span className={fill ? "max-sm:leading-tight" : "truncate"}>{option.label}</span>
         </button>
       ))}
     </div>
+  );
+  if (phoneChips && !fill) {
+    // Team review (22 Dec): the tab bar look of Settings and Personal Information (PhoneTabBar): plain words in a white
+    // bar that scrolls sideways, the chosen one black with a dot under it. A click also moves it to the middle, so the
+    // next tab comes into view without swiping (a mouse can't swipe).
+    return (
+      <>
+        <div className="panel scroll-thin relative flex w-full gap-1 overflow-x-auto px-2 py-1.5 [background:#fff] lg:hidden" role="group" aria-label={label}>
+          {options.map((option) => {
+            const [, name = option.label, count] = option.label.match(/^(.*?)\s*\((\d+)\)$/) ?? [];
+            const isOn = value === option.id;
+            return (
+              <button
+                key={option.id}
+                ref={isOn ? keepChipInView : undefined}
+                type="button"
+                onClick={(event) => (onChange(option.id), centerChip(event.currentTarget, "smooth"))}
+                aria-pressed={isOn}
+                className={`press flex min-w-fit flex-1 shrink-0 flex-col items-center gap-1 rounded-2xl px-3 pt-2 pb-1 text-[13px] whitespace-nowrap transition-colors ${isOn ? "font-semibold text-black" : "text-neutral-400 hover:text-black"}`}
+              >
+                <span>
+                  {name}
+                  {count && <sup className="ml-0.5 text-[10px]">{count}</sup>}
+                </span>
+                <span className={`size-1 rounded-full ${isOn ? "bg-black" : "bg-transparent"}`} />
+              </button>
+            );
+          })}
+        </div>
+        {row}
+      </>
+    );
+  }
+  if (!isMany) return row;
+  // Team review (22 Dec): more than three tabs don't fit a phone or tablet: there they are one dropdown (like Settings),
+  // from a laptop up the row of tabs.
+  return (
+    <>
+      <div className="w-full sm:w-72 lg:hidden">
+        <Dropdown
+          label={label}
+          value={value}
+          options={options.map((option) => ({ value: option.id, label: option.label }))}
+          onChange={(next) => onChange(next as T)}
+          className="glass h-10 w-full rounded-full px-4 text-sm font-semibold tracking-wide text-black shadow-sm outline-none hover-white"
+        />
+      </div>
+      {row}
+    </>
   );
 }
 
@@ -190,6 +265,7 @@ export function ConfirmedTick({ confirmed }: { confirmed: boolean | null | undef
 }
 
 /** A read that failed: the backend's own message. */
+/** Also what a role sees on a page it may not open, with the backend's reason ("requires role manager"), 21 Dec. */
 export function ErrorState({ message }: { message: string }) {
   return (
     <div className="animate-enter panel py-16 text-center">

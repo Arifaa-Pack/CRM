@@ -32,8 +32,9 @@ const userPath = (id: string) => ({ params: { path: { user_id: id } } });
 // ---------- Dashboards (§21) ----------
 
 /** userId (manager / MD): another salesperson's numbers; empty is the signed-in user's own. */
-export const useSalespersonBoard = (period: Period, userId = "") =>
-  useApi(`dashboards:sales:${periodKey(period)}:${userId}`, async () => unwrap(await api.GET("/v1/dashboards/salesperson", { params: { query: { ...periodQuery(period), user_id: userId || undefined } } })));
+/** `period` null: not asked yet (the page waits for the browser's date). */
+export const useSalespersonBoard = (period: Period | null, userId = "") =>
+  useApi(period ? `dashboards:sales:${periodKey(period)}:${userId}` : null, async () => unwrap(await api.GET("/v1/dashboards/salesperson", { params: { query: { ...periodQuery(period!), user_id: userId || undefined } } })));
 export const useManagerBoard = (period: Period, canSee: boolean) =>
   useApi(canSee ? `dashboards:manager:${periodKey(period)}` : null, async () => unwrap(await api.GET("/v1/dashboards/manager", { params: { query: periodQuery(period) } })));
 export const useMdBoard = (period: Period, canSee: boolean) =>

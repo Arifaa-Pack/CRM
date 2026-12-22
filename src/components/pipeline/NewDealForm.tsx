@@ -37,7 +37,7 @@ export function NewDealForm({ onClose }: { onClose: () => void }) {
   return (
     <div className="mb-4">
       <FormCard title="New deal" submitLabel="Create deal" canSubmit={canCreate} onCancel={onClose} onSubmit={() => void submit()}>
-        <TextInput label="Product *" placeholder="450ml foil container" autoFocus value={draft.product_text} onChange={(event) => update({ product_text: event.target.value })} maxLength={500} />
+        <TextInput label="Product" placeholder="450ml foil container" autoFocus value={draft.product_text} onChange={(event) => update({ product_text: event.target.value })} maxLength={500} />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <TextInput label="Phone" type="tel" placeholder="+971 50 000 0000" value={draft.phone} onChange={(event) => update({ phone: event.target.value })} />
           <TextInput label="Email" type="email" value={draft.email} onChange={(event) => update({ email: event.target.value })} />
@@ -49,7 +49,6 @@ export function NewDealForm({ onClose }: { onClose: () => void }) {
             <TextInput label="City" value={draft.delivery_city} onChange={(event) => update({ delivery_city: event.target.value })} />
           </div>
         </div>
-        <p className="text-xs text-neutral-500">A product and a phone or email are enough. Everything else can be added later.</p>
       </FormCard>
     </div>
   );

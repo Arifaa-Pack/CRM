@@ -75,9 +75,8 @@ function SettingRow({ setting, canEdit }: { setting: Setting; canEdit: boolean }
     // A group of boxes (business hours) needs more room: its label sits above it until the screen is wide.
     <li className={`group grid grid-cols-1 gap-3 py-5 ${isGroup(draft) ? "xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] xl:items-center" : "sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:items-center"}`}>
       <div className="min-w-0" title={`Changed ${formatDateTime(setting.updated_at)}`}>
+        {/* Team review (21 Dec): the name only, no description line under it. */}
         <p className="text-sm font-medium transition-transform duration-500 ease-(--ease-smooth) group-hover:translate-x-1">{label}</p>
-        {/* "(v2)" is an internal version name: people read "(coming later)". */}
-        <p className="text-xs text-neutral-500">{setting.description?.replace(/\s*\(v2\)/i, " (coming later)")}</p>
       </div>
       <form
         className="flex items-center gap-2"
@@ -101,7 +100,7 @@ function SettingRow({ setting, canEdit }: { setting: Setting; canEdit: boolean }
  * §20.11 the feature switches, each with its real state (GET /v1/feature-flags). #264 (16 Dec): each says its own
  * purpose and its default (the matching "features.<key>" setting's description for an older backend).
  */
-function FeatureSwitches({ canEdit, settings }: { canEdit: boolean; settings: Setting[] }) {
+function FeatureSwitches({ canEdit }: { canEdit: boolean }) {
   const { data: flags, error } = useFeatureFlags();
   // A switch asks first (team review, 18 Dec): it changes how the whole app behaves at once.
   const [asking, setAsking] = useState<{ key: string; label: string; enabled: boolean } | null>(null);
@@ -115,14 +114,11 @@ function FeatureSwitches({ canEdit, settings }: { canEdit: boolean; settings: Se
         {flags.map((flag) => {
           const key = `${FLAG_PREFIX}${flag.key}`;
           const label = nameOf(key);
-          const description = flag.purpose || settings.find((setting) => setting.key === key)?.description;
           return (
             <li key={flag.key} className="flex items-center gap-4 py-5" title={`Changed ${formatDateTime(flag.updated_at)}`}>
               <div className="min-w-0 flex-1">
+                {/* The switch says On or Off itself; the name only (team review, 21 Dec). */}
                 <p className="text-sm font-medium">{label}</p>
-                {/* The switch says On or Off itself. */}
-                {description && <p className="text-xs text-neutral-500">{description.replace(/\s*\(v2\)/i, " (coming later)")}</p>}
-                {typeof flag.default === "boolean" && <p className="text-[11px] text-neutral-400">Default: {flag.default ? "on" : "off"}{flag.enabled !== flag.default ? " · changed" : ""}</p>}
               </div>
               <Toggle checked={flag.enabled} label={label} disabled={!canEdit} onChange={(enabled) => setAsking({ key: flag.key, label, enabled })} />
             </li>
@@ -159,7 +155,7 @@ export function BusinessSettings({ canEdit }: { canEdit: boolean }) {
           <SettingRow key={`${setting.key}-${setting.updated_at}`} setting={setting} canEdit={canEdit} />
         ))}
       </ul>
-      <FeatureSwitches canEdit={canEdit} settings={settings} />
+      <FeatureSwitches canEdit={canEdit} />
     </div>
   );
 }

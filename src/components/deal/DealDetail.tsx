@@ -18,6 +18,7 @@ import { DealOrder } from "@/components/deal/DealOrder";
 import { QuotePanel } from "@/components/deal/QuotePanel";
 import { WinbackPanel } from "@/components/deal/WinbackPanel";
 import { RequestCard } from "@/components/requests/RequestCard";
+import { StatusPage } from "@/components/StatusPage";
 import { StageProgress } from "@/components/StageProgress";
 import { DealStarted } from "@/components/pipeline/DealStarted";
 import { Avatar, DealFlag, DetailList, ErrorState, LoadingState, Section, StageTag, StatCard, enterDelay } from "@/components/ui";
@@ -88,20 +89,13 @@ export function DealDetail({ id }: { id: string }) {
   }, [isLoaded]);
 
   if (error && !deal) {
-    return error.status === 404 || error.status === 403 ? (
-      <div className="py-20 text-center">
-        {/* 3.1 (19 Dec): the backend says why a deal is closed to this person (403 not_assigned / other_salesperson) */}
-        <p className="text-sm text-neutral-500">
-          {error.status === 403 && (error.reason === "not_assigned" || error.reason === "other_salesperson")
-            ? `${error.message.charAt(0).toUpperCase()}${error.message.slice(1)}.`.replace(/\.\.$/, ".")
-            : error.status === 404
-              ? "This deal doesn't exist (it may have been deleted)."
-              : "This deal isn't assigned to you."}
-        </p>
-        <Link href="/pipeline" className="mt-3 inline-block text-sm font-medium underline">
-          Back to leads
+    // Team review: a deleted deal shows the 404 page (19 Dec); someone else's deal the usual panel with the reason (21 Dec).
+    return error.status === 404 ? (
+      <StatusPage code="404" title="Deal Not Found" text="This deal doesn't exist, or it was deleted.">
+        <Link href="/pipeline" className="press inline-flex h-10 items-center rounded-full border border-neutral-300 bg-white/70 px-5 text-sm font-medium hover:border-black">
+          Back to Leads
         </Link>
-      </div>
+      </StatusPage>
     ) : (
       <ErrorState message={error.message} />
     );
@@ -130,9 +124,10 @@ export function DealDetail({ id }: { id: string }) {
         <div className="flex min-w-0 items-center gap-4">
           <Avatar name={title} size="lg" inverted />
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-3">
+            {/* Phone and tablet (team review, 22 Dec): a smaller name, the tags close under it. */}
+            <div className="flex flex-wrap items-center gap-3 max-lg:gap-x-2 max-lg:gap-y-1.5">
               {/* A long name with no spaces breaks onto the next line instead of running off the screen; at most 3 lines. */}
-              <h1 className="line-clamp-3 min-w-0 text-4xl font-light tracking-tight wrap-anywhere md:text-5xl" title={title}>
+              <h1 className="line-clamp-3 min-w-0 text-4xl font-light tracking-tight wrap-anywhere max-lg:text-2xl max-lg:font-normal md:text-5xl" title={title}>
                 {title}
               </h1>
               <StageTag stage={deal.stage} />
@@ -143,9 +138,10 @@ export function DealDetail({ id }: { id: string }) {
               {deal.quotation_in_progress && <span className="rounded-full border border-black px-2.5 py-1 text-[10px] font-semibold">Quotation in progress</span>}
               {deal.taken_over_by && <span className="rounded-full bg-black px-2.5 py-1 text-[10px] font-semibold text-white">Taken over by {nameOf(deal.taken_over_by)}</span>}
             </div>
-            <p className="mt-1 text-sm text-neutral-500">
-              {deal.number}
-              <DealStarted dealId={deal.id} prefix=" · Created " className="font-normal" />
+            <p className="mt-1 text-sm text-neutral-500 max-lg:text-xs">
+              {/* Phone and tablet (team review, 22 Dec): no deal number on this line. */}
+              <span className="max-lg:hidden">{deal.number} · </span>
+              <DealStarted dealId={deal.id} prefix="Created " className="font-normal" />
               {productLabel && ` · ${productLabel}`}
             </p>
           </div>

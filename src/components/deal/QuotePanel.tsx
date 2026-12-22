@@ -1,28 +1,27 @@
 "use client";
 
-import { Download, FileText } from "lucide-react";
+import { Download, FileText, X } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ROLE_LABEL, type Role, can } from "@/config/roles";
 import { isClosedStage } from "@/config/stages";
 import { type ApiError, hasMfaSession } from "@/lib/api/client";
 import { type Approval, type DealDetail, type QuoteDecision, type QuoteVersion, decideApproval, findOpenApproval, requestQuote, useDecidedApprovals, useInbox, useOpenApprovals, useQuotes } from "@/lib/api/crm";
 import { reviseForRequest, revisePrefillOf, useChangeRequests } from "@/lib/api/change-requests";
-import { downloadQuotePdf, isSentQuote, openQuotePdf, reviseQuote, useQuoteVersion, useQuoteVersions } from "@/lib/api/deal-work";
+import { downloadQuotePdf, isSentQuote, openQuotePdf, reviseQuote, useQuoteVersion } from "@/lib/api/deal-work";
 import { fieldLabel, formatDate, formatDateTime, formatMoney, formatRelative, humanize } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
 import { ManualQuoteForm } from "@/components/quote/ManualQuoteForm";
 import { ConfirmButton } from "@/components/ConfirmButton";
-import { LineFixer } from "@/components/deal/DealLines";
+import { DEAL_FORM_OPENED, LineFixer } from "@/components/deal/DealLines";
 import { lineProblemOf } from "@/lib/api/deal-lines";
-import { QuoteCompare } from "@/components/quote/QuoteCompare";
 import { QuoteEditForm } from "@/components/quote/QuoteEditForm";
 import { FinalQuoteForm } from "@/components/quote/FinalQuoteForm";
 import { decisionText, sentText } from "@/components/quote/quoteStatus";
 import { QuoteLines } from "@/components/quote/QuoteLines";
-import { Button, Section } from "@/components/ui";
+import { Button, CAPS_LABEL, Section } from "@/components/ui";
 import { Dropdown } from "@/components/Dropdown";
 import { QuoteCosts } from "@/components/quote/QuoteCosts";
 
@@ -44,13 +43,14 @@ function ApprovalActions({ approval, dealId, hasDelivery }: { approval: { id: st
   return (
     <div className="mt-5 space-y-3 border-t border-dashed border-neutral-200 pt-4">
       {approval.dueAt && now !== null && (
-        <p className={`text-sm ${isOverdue ? "font-semibold" : "text-neutral-600"}`}>{isOverdue ? `Approval overdue · due ${formatRelative(approval.dueAt, now)}` : `Approve ${formatRelative(approval.dueAt, now)}`}</p>
+        // Team review (21 Dec): bold black, like the approval line above it.
+        <p className="text-sm font-semibold text-black">{isOverdue ? `Approval overdue · due ${formatRelative(approval.dueAt, now)}` : `Approve ${formatRelative(approval.dueAt, now)}`}</p>
       )}
       <input
         value={note}
         onChange={(event) => setNote(event.target.value)}
         placeholder="Note (needed to ask for a correction or to reject)"
-        className="h-10 w-full rounded-full border border-neutral-200 bg-white px-4 text-sm transition-[border-color,box-shadow] outline-none hover:border-neutral-400 focus:shadow-md placeholder:text-neutral-400 focus:border-black"
+        className="h-10 w-full rounded-full border border-neutral-200 bg-white px-4 text-sm transition-[border-color,box-shadow] outline-none hover:border-black focus:shadow-md placeholder:text-neutral-400 focus:border-black"
       />
       {!hasDelivery && <p className="text-sm font-medium">Select a delivery date to approve this quotation.</p>}
       {!hasMfa && (
@@ -66,10 +66,10 @@ function ApprovalActions({ approval, dealId, hasDelivery }: { approval: { id: st
           Approve
         </Button>
         {/* the backend refuses a correction or a rejection without a note for the team */}
-        <Button variant="secondary" disabled={!hasMfa || !note.trim()} title={note.trim() ? undefined : "Write a note for the team first"} onClick={() => decide("correct")}>
+        <Button variant="field" disabled={!hasMfa || !note.trim()} title={note.trim() ? undefined : "Write a note for the team first"} onClick={() => decide("correct")}>
           Ask for correction
         </Button>
-        <ConfirmButton disabled={!hasMfa || !note.trim()} title={note.trim() ? undefined : "Write a note for the team first"} question="Reject this quote?" detail="The team gets your note and makes a new one." confirmLabel="Reject" onConfirm={() => decide("reject")}>
+        <ConfirmButton variant="field" disabled={!hasMfa || !note.trim()} title={note.trim() ? undefined : "Write a note for the team first"} question="Reject this quote?" detail="The team gets your note and makes a new one." confirmLabel="Reject" onConfirm={() => decide("reject")}>
           Reject
         </ConfirmButton>
       </div>
@@ -96,7 +96,8 @@ function ApprovalStatus({ version, canList, approvals }: { version: QuoteVersion
   };
   if (!open && !last && !decision && !sent) return null;
   return (
-    <div className="mt-4 space-y-1 text-xs text-neutral-500">
+    // Team review (21 Dec): the approval lines in bold black, not light grey.
+    <div className="mt-4 space-y-1 text-xs font-semibold text-black">
       {open && (
         <p>
           Waiting for {waitingFor(open)}
@@ -169,7 +170,33 @@ function QuoteRequestError({ error, missingFields, onClose, onManual }: { error:
   );
 }
 
-const COMPARE_ALL = "all";
+
+/** One version opened from the versions list: its items and totals, who approved and sent it, and its PDF. */
+function VersionView({ quote, isCurrent, onClose }: { quote: QuoteVersion; isCurrent: boolean; onClose: () => void }) {
+  const isLoading = quote.lines.length === 0;
+  return (
+    <div className="animate-enter rounded-3xl border border-neutral-200 p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-semibold">
+          Version {quote.version_no} <span className="font-bold text-black">· {isCurrent ? "Current" : humanize(quote.status)}</span>
+        </p>
+        <div className="flex items-center gap-2">
+          {quote.pdf_s3_key && (
+            <Button variant="secondary" className="h-8 px-3.5 text-xs" onClick={() => void openQuotePdf(quote.id)}>
+              <FileText className="size-3.5" /> Open PDF
+            </Button>
+          )}
+          <button type="button" onClick={onClose} aria-label="Close this version" className="press grid size-8 place-items-center rounded-full hover-white">
+            <X className="size-4" />
+          </button>
+        </div>
+      </div>
+      {isLoading ? <div className="h-16 animate-pulse rounded-2xl bg-neutral-100" /> : <QuoteValues quote={quote} />}
+      {(decisionText(quote) || sentText(quote)) && <p className="text-xs text-neutral-500">{[decisionText(quote), sentText(quote)].filter(Boolean).join(" · ")}</p>}
+    </div>
+  );
+}
+
 
 const withLines = <T extends QuoteVersion | undefined>(listed: T, loaded: QuoteVersion | undefined): T =>
   listed && loaded?.id === listed.id && listed.lines.length === 0 ? { ...listed, lines: loaded.lines } : listed;
@@ -178,15 +205,24 @@ const withLines = <T extends QuoteVersion | undefined>(listed: T, loaded: QuoteV
 export function QuotePanel({ deal }: { deal: DealDetail }) {
   const { role } = useSession();
   const { data: quotes } = useQuotes(deal.id);
-  const [compareId, setCompareId] = useState<string | null>(null);
   // CRM-02: the list may come without lines; each shown version is loaded on its own (GET /v1/quote-versions/{id}).
   const { data: loadedCurrent } = useQuoteVersion(quotes?.[0]?.id ?? null);
-  const { data: loadedCompared } = useQuoteVersion(compareId === COMPARE_ALL ? null : compareId);
-  // "Compare all versions" loads every version with its lines, oldest first.
-  const { data: allVersions } = useQuoteVersions(compareId === COMPARE_ALL && quotes ? quotes.map((quote) => quote.id).reverse() : []);
+  // Team review (19 Dec): any version picked from the list opens in full under the buttons.
+  const [viewId, setViewIdOnly] = useState<string | null>(null);
+  const { data: loadedViewed } = useQuoteVersion(viewId);
   const { data: approvals } = useOpenApprovals(can(role, "LIST_APPROVALS"));
   const { data: inbox } = useInbox();
-  const [mode, setMode] = useState<Mode>("VIEW");
+  const [mode, setModeOnly] = useState<Mode>("VIEW");
+  // Team review (19 Dec): opening a form (revise, manual quote, a product's add or edit) closes the version shown.
+  const setMode = (next: Mode) => {
+    if (next !== "VIEW") setViewIdOnly(null);
+    setModeOnly(next);
+  };
+  useEffect(() => {
+    const close = () => setViewIdOnly(null);
+    window.addEventListener(DEAL_FORM_OPENED, close);
+    return () => window.removeEventListener(DEAL_FORM_OPENED, close);
+  }, []);
   // With an open request, Revise answers it (so approving the revision closes the request); with several, pick one.
   const { data: openRequests } = useChangeRequests("open", deal.id);
   const [answeredRequestId, setAnsweredRequestId] = useState<string | null>(null);
@@ -261,18 +297,31 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
   // Never show (or revise) a quote without its lines while the full version is still loading.
   const isLoadingLines = currentQuote.lines.length === 0 && loadedCurrent?.id !== currentQuote.id;
   const openApproval = findOpenApproval(currentQuote, deal.id, approvals, inbox);
-  const listedCompared = olderQuotes.find((quote) => quote.id === compareId);
-  const comparedQuote = withLines(listedCompared, loadedCompared);
+  const viewedQuote = withLines(quotes.find((quote) => quote.id === viewId), loadedViewed);
   // #138: after a quote was sent, in Quotation or Negotiation, and not a final quote already.
   const canMakeFinal = can(role, "MAKE_FINAL_QUOTE") && (deal.stage === "QUOTATION" || deal.stage === "NEGOTIATION") && isSentQuote(currentQuote) && currentQuote.kind !== "final";
 
   return (
     <Section title="Quote">
-      <div className="mb-5 flex items-center justify-between gap-3">
-        <p className="text-sm font-medium">
-          Version {currentQuote.version_no}
-        </p>
-        <span className={`rounded-full px-3 py-1 text-xs font-medium ${openApproval ? "bg-black text-white" : "bg-neutral-100"}`}>{humanize(currentQuote.status)}</span>
+      {/* Team review (19 Dec): the earlier versions at the top right, beside the version shown; a version picked from the
+          list opens right under this line. Compare all was removed (team review, 21 Dec). */}
+      <div className="mb-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="flex items-center gap-2 text-sm font-medium">
+            Version {currentQuote.version_no}
+            <span className={`rounded-full px-3 py-1 text-xs font-medium ${openApproval ? "bg-black text-white" : "bg-neutral-100"}`}>{humanize(currentQuote.status)}</span>
+          </p>
+          {olderQuotes.length > 0 && (
+            <Dropdown
+                label="Earlier versions"
+                value={viewId ?? ""}
+                options={[{ value: "", label: `Earlier versions (${olderQuotes.length})` }, ...olderQuotes.map((quote) => ({ value: quote.id, label: `Version ${quote.version_no} · ${formatMoney(quote.total, quote.currency)} · ${humanize(quote.status)}` }))]}
+                onChange={(id) => setViewIdOnly(id || null)}
+                className={`glass h-9 rounded-full px-4 text-xs font-semibold shadow-sm outline-none hover-white ${viewId ? "text-black" : "text-neutral-600"}`}
+              />
+          )}
+        </div>
+        {viewedQuote && <VersionView quote={viewedQuote} isCurrent={false} onClose={() => setViewIdOnly(null)} />}
       </div>
 
       {/* Usability review (18 Dec): the items, totals and terms in one table, and the card grows to fit it. */}
@@ -292,7 +341,8 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
             "Quote PDF",
             currentQuote.pdf_s3_key ? (
               // Usability review (18 Dec): two real buttons, not underlined text.
-              <span key="pdf" className="flex flex-wrap gap-2">
+              // Real data (19 Dec): each button stays on one line; in a narrow card the two stack, so neither is cut off.
+              <span key="pdf" className="inline-flex flex-wrap justify-end gap-2 whitespace-nowrap @xl:flex-nowrap">
                 <Button variant="secondary" className="h-9 px-4" onClick={() => void openQuotePdf(currentQuote.id)}>
                   <FileText className="size-4" /> Open PDF
                 </Button>
@@ -311,11 +361,16 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
 
       {currentQuote.cover_note && <p className="mt-4 rounded-2xl bg-black/[0.03] px-4 py-3 text-sm">“{currentQuote.cover_note}”</p>}
       {currentQuote.clauses.length > 0 && (
-        <div className="mt-4">
-          <p className="mb-1 text-xs text-neutral-500">Clauses</p>
-          <ol className="list-decimal space-y-0.5 pl-5 text-sm text-neutral-700">
-            {currentQuote.clauses.map((clause) => (
-              <li key={clause}>{clause}</li>
+        // Team review (21 Dec): a white card like the quote table above: the heading inside, each clause with its number in
+        // a small black circle, dark text, a dashed line between clauses.
+        <div className="panel mt-5 px-5 py-4 [background:#fff]">
+          <p className={CAPS_LABEL}>Clauses</p>
+          <ol className="mt-2 divide-y divide-dashed divide-neutral-200">
+            {currentQuote.clauses.map((clause, index) => (
+              <li key={clause} className="flex items-start gap-3 py-2.5 text-sm leading-6 font-medium text-black">
+                <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-black text-[11px] font-semibold text-white">{index + 1}</span>
+                {clause}
+              </li>
             ))}
           </ol>
         </div>
@@ -334,10 +389,10 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
 
       {canQuote && mode === "VIEW" && (
         <div className="mt-5 flex flex-wrap gap-2">
-          <Button variant="secondary" disabled={isLoadingLines} onClick={() => setMode("REVISE")}>
+          <Button variant="field" disabled={isLoadingLines} onClick={() => setMode("REVISE")}>
             Revise
           </Button>
-          <Button variant="secondary" onClick={() => setMode("MANUAL")}>
+          <Button variant="field" onClick={() => setMode("MANUAL")}>
             Manual quote
           </Button>
           {canMakeFinal && <FinalQuoteForm key={currentQuote.id} dealId={deal.id} />}
@@ -371,38 +426,6 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
       )}
       {mode === "MANUAL" && <div className="mt-5">{manualForm}</div>}
 
-      {olderQuotes.length > 1 && (
-        <button type="button" onClick={() => setCompareId(compareId === COMPARE_ALL ? null : COMPARE_ALL)} aria-pressed={compareId === COMPARE_ALL} className="press mt-5 -mb-3 rounded-full px-2 py-1 text-xs font-medium hover-white">
-          {compareId === COMPARE_ALL ? "Close comparison" : `Compare all ${olderQuotes.length + 1} versions`}
-        </button>
-      )}
-      {olderQuotes.length > 0 && (
-        <ul className="mt-5 space-y-1 border-t border-dashed border-neutral-200 pt-4 text-xs text-neutral-500">
-          {olderQuotes.map((quote) => (
-            <li key={quote.id} className="-mx-2 flex items-center gap-1">
-              <button
-                onClick={() => setCompareId(compareId === quote.id ? null : quote.id)}
-                aria-pressed={compareId === quote.id}
-                className={`flex min-w-0 flex-1 justify-between rounded-full px-2 py-1 text-left transition-colors hover-white hover:text-black ${compareId === quote.id ? "bg-black/[0.06] text-black" : ""}`}
-              >
-                <span className="min-w-0">
-                  v{quote.version_no} · {formatMoney(quote.total, quote.currency)}
-                  {/* #218: who decided and when it went out, without opening the version */}
-                  {(decisionText(quote) || sentText(quote)) && <span className="block truncate text-[11px]">{[decisionText(quote), sentText(quote)].filter(Boolean).join(" · ")}</span>}
-                </span>
-                <span className="shrink-0">{humanize(quote.status)}</span>
-              </button>
-              {quote.pdf_s3_key && (
-                <button type="button" onClick={() => void openQuotePdf(quote.id)} aria-label={`Open the PDF of version ${quote.version_no}`} className="press shrink-0 rounded-full px-2 py-1 font-medium text-black hover-white">
-                  PDF
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {comparedQuote && <QuoteCompare versions={[comparedQuote, currentQuote]} onClose={() => setCompareId(null)} />}
-      {compareId === COMPARE_ALL && (allVersions ? <QuoteCompare versions={allVersions} onClose={() => setCompareId(null)} /> : <div className="mt-5 h-24 animate-pulse rounded-3xl bg-neutral-100" />)}
     </Section>
   );
 }

@@ -16,7 +16,8 @@ export function FinalQuoteForm({ dealId }: { dealId: string }) {
 
   if (!isOpen) {
     return (
-      <Button variant="secondary" onClick={() => setIsOpen(true)}>
+      // The same input-box look as Revise and Manual quote beside it (team review, 21 Dec).
+      <Button variant="field" onClick={() => setIsOpen(true)}>
         Make final quote
       </Button>
     );

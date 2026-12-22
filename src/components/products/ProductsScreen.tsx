@@ -10,7 +10,8 @@ import { formatCount, formatMoney, tidyCategory } from "@/lib/format";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
 import { type Column, DataTable, SearchBox, TABLE_HEAD_ROW } from "@/components/DataTable";
-import { ExportButtons } from "@/components/ExportButtons";
+import { ExportButtons, ExportIconMenu } from "@/components/ExportButtons";
+import { FiltersButton } from "@/components/pipeline/PipelineToolbar";
 import { ChangeHistory } from "@/components/products/ChangeHistory";
 import { ProductDrawer, ProductPanel } from "@/components/products/ProductPanel";
 import { type ProductTool, ProductToolsMenu } from "@/components/products/ProductToolsMenu";
@@ -252,12 +253,15 @@ export function ProductsScreen() {
   const closeTool = () => setTool(null);
   // #317 / #205 (16 Dec): one product at a time (manager / MD)
   const [isAdding, setIsAdding] = useState(false);
+  const [areFiltersOpen, setAreFiltersOpen] = useState(false);
   // WP-D12 / #112: the ERP items (manager, admin, MD) and their costs (manager, MD) beside the catalogue.
-  const [view, setView] = useUrlTab<"PRODUCTS" | "ERP_ITEMS" | "ERP_COSTS">("view", "PRODUCTS", ["PRODUCTS", "ERP_ITEMS", "ERP_COSTS"]);
+  const [view, setView] = useUrlTab<"PRODUCTS" | "ERP_ITEMS" | "ERP_COSTS" | "REPRICE">("view", "PRODUCTS", ["PRODUCTS", "ERP_ITEMS", "ERP_COSTS", "REPRICE"]);
   const views = [
     { id: "PRODUCTS" as const, label: "Catalog" },
     ...(can(role, "SEE_ERP_ITEMS") ? [{ id: "ERP_ITEMS" as const, label: "ERP items" }] : []),
     ...(can(role, "SEE_ERP_COSTS") ? [{ id: "ERP_COSTS" as const, label: "ERP costs" }] : []),
+    // Team review (22 Dec): the quotes to re-price and the products that can't be quoted, on their own tab.
+    ...(can(role, "REPRICE_QUOTES") || can(role, "SEE_UNPRICED") ? [{ id: "REPRICE" as const, label: "Reprice" }] : []),
   ];
 
   const needle = search.trim().toLowerCase();
@@ -269,13 +273,34 @@ export function ProductsScreen() {
     return item ? { onHand: Number(item.quantity), unit: item.unit } : undefined;
   };
 
+  const canAdd = can(role, "EDIT_PRODUCTS") && !isAdding;
+  const catalogFilters = (
+    <>
+      <Dropdown
+        label="Category"
+        value={category}
+        options={[{ value: "", label: "All categories" }, ...categories.map((code) => ({ value: code, label: tidyCategory(code) }))]}
+        onChange={setCategory}
+        // The same type as the search placeholder and the Leads filters: semibold, slightly spaced, dark grey.
+        className={`glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white ${category ? "text-black" : "text-neutral-600"}`}
+      />
+      <button
+        type="button"
+        aria-pressed={isQuotableOnly}
+        onClick={() => setIsQuotableOnly((only) => !only)}
+        className={`press h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm transition-colors ${isQuotableOnly ? "bg-black text-white" : "glass text-neutral-600 hover-white"}`}
+      >
+        Quotable only
+      </button>
+    </>
+  );
   return (
     <>
       <PageHeader title="Catalog">
-        <div className="flex flex-wrap gap-2">
+        <div className="hidden flex-wrap gap-2 lg:flex">
           <ProductToolsMenu canUseWorkbook={canUseWorkbook} onOpen={setTool} />
           <ExportButtons entity="products" />
-          {can(role, "EDIT_PRODUCTS") && !isAdding && (
+          {canAdd && (
             <Button onClick={() => setIsAdding(true)}>
               <Plus className="size-4" /> Add product
             </Button>
@@ -289,38 +314,52 @@ export function ProductsScreen() {
       )}
 
       {views.length > 1 && (
-        <div className="mb-4 flex">
+        <div className="mb-4 hidden lg:flex">
           <SegmentedControl options={views} value={view} onChange={setView} label="Catalogue view" />
         </div>
       )}
+      {/* Phone and tablet (team review, 22 Dec): filter, download and + icons in the right corner; a tap on the filter
+          icon shows Import / export, the Catalog / ERP / Reprice picker and, on the catalogue, its filters. */}
+      <div className="mb-4 lg:hidden">
+        <div className="flex items-center justify-end gap-2">
+          <FiltersButton isOpen={areFiltersOpen} count={(category ? 1 : 0) + (isQuotableOnly ? 1 : 0)} onToggle={() => setAreFiltersOpen((open) => !open)} />
+          <ExportIconMenu entity="products" alignRight />
+          {canAdd && (
+            <Button aria-label="Add product" onClick={() => setIsAdding(true)} className="size-10 px-0!">
+              <Plus className="size-4" />
+            </Button>
+          )}
+        </div>
+        {areFiltersOpen && (
+          <div className="animate-enter mt-2 flex flex-wrap items-center gap-2">
+            <div className="flex w-full items-center gap-2">
+              <ProductToolsMenu canUseWorkbook={canUseWorkbook} onOpen={setTool} />
+              {views.length > 1 && (
+                <div className="min-w-0 flex-1">
+                  <SegmentedControl options={views} value={view} onChange={setView} label="Catalogue view" />
+                </div>
+              )}
+            </div>
+            {view === "PRODUCTS" && catalogFilters}
+          </div>
+        )}
+      </div>
       {view === "ERP_ITEMS" ? (
         <ErpItems />
       ) : view === "ERP_COSTS" ? (
         <ErpCosts />
+      ) : view === "REPRICE" ? (
+        <>
+          {/* D64: after a price-list change, the sent quotes to re-price (manager / MD). */}
+          <OutdatedQuotes showEmpty />
+          <UnpricedProducts onOpen={setOpenId} />
+        </>
       ) : (
         <>
-          {/* D64: after a price-list change, the sent quotes to re-price (manager / MD; hidden when there are none). */}
-          <OutdatedQuotes />
-          <UnpricedProducts onOpen={setOpenId} />
 
-          <div className="mb-4 flex flex-wrap items-center gap-2">
+          <div className="mb-4 hidden flex-wrap items-center gap-2 lg:flex">
             <SearchBox value={search} onChange={setSearch} placeholder="Search" />
-            <Dropdown
-              label="Category"
-              value={category}
-              options={[{ value: "", label: "All categories" }, ...categories.map((code) => ({ value: code, label: tidyCategory(code) }))]}
-              onChange={setCategory}
-              // The same type as the search placeholder and the Leads filters: semibold, slightly spaced, dark grey.
-              className={`glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white ${category ? "text-black" : "text-neutral-600"}`}
-            />
-            <button
-              type="button"
-              aria-pressed={isQuotableOnly}
-              onClick={() => setIsQuotableOnly((only) => !only)}
-              className={`press h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm transition-colors ${isQuotableOnly ? "bg-black text-white" : "glass text-neutral-600 hover-white"}`}
-            >
-              Quotable only
-            </button>
+            {catalogFilters}
           </div>
 
           {tool && (
@@ -354,31 +393,30 @@ export function ProductsScreen() {
               activeKey={openId}
               onRowClick={(product) => setOpenId(product.id)}
               emptyText="No products found"
+              // Phone and tablet (team review, 22 Dec): the product name and its category; a tap opens it as before.
               mobileCard={(product) => (
                 <>
-                  <p className="text-sm font-semibold">{product.name}</p>
-                  <p className="mt-0.5 text-xs text-neutral-600">
-                    {[categoryOf(product), moqOf(product, stockOf(product.id)) && `MOQ ${moqOf(product, stockOf(product.id))?.toLocaleString()}`, stockOf(product.id) && `In stock ${stockText(stockOf(product.id))}`, !product.is_quotable && "Not quotable"].filter(Boolean).join(" · ")}
-                  </p>
+                  <p className="truncate text-sm font-semibold">{product.name}</p>
+                  <p className="mt-0.5 truncate text-xs text-neutral-600">{categoryOf(product)}</p>
                 </>
               )}
+              showMoreOnPhone
             />
           ) : (
             <LoadingState />
           )}
-
-          {openId && (
-            <ProductDrawer onClose={() => setOpenId(null)}>
-              {openProduct.data?.id === openId ? (
-                <ProductPanel product={openProduct.data} onClose={() => setOpenId(null)} />
-              ) : openProduct.error ? (
-                <ErrorState message={openProduct.error.message} />
-              ) : (
-                <div className="h-48 animate-pulse rounded-3xl bg-neutral-100" />
-              )}
-            </ProductDrawer>
-          )}
         </>
+      )}
+      {openId && (view === "PRODUCTS" || view === "REPRICE") && (
+        <ProductDrawer onClose={() => setOpenId(null)}>
+          {openProduct.data?.id === openId ? (
+            <ProductPanel product={openProduct.data} onClose={() => setOpenId(null)} />
+          ) : openProduct.error ? (
+            <ErrorState message={openProduct.error.message} />
+          ) : (
+            <div className="h-48 animate-pulse rounded-3xl bg-neutral-100" />
+          )}
+        </ProductDrawer>
       )}
     </>
   );

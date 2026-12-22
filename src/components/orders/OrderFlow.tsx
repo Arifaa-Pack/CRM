@@ -56,7 +56,6 @@ export function OrderProgress({ order }: { order: Order }) {
 export function OrderNextStep({ order, canCancel }: { order: Order; canCancel: boolean }) {
   const next = NEXT_STATUS[order.status];
   const [asking, setAsking] = useState<OrderStatus | null>(null);
-  const [trackingRef, setTrackingRef] = useState("");
   const [onDate, setOnDate] = useState("");
   const [isBusy, setIsBusy] = useState(false);
   if (!next && !canCancel) return null;
@@ -64,7 +63,7 @@ export function OrderNextStep({ order, canCancel }: { order: Order; canCancel: b
   const confirm = async () => {
     if (!asking) return;
     setIsBusy(true);
-    const done = await updateOrderStatus(order, asking, asking === "shipped" ? trackingRef.trim() : undefined, onDate);
+    const done = await updateOrderStatus(order, asking, undefined, onDate);
     setIsBusy(false);
     if (done) setAsking(null);
   };
@@ -93,11 +92,7 @@ export function OrderNextStep({ order, canCancel }: { order: Order; canCancel: b
       <p className="text-xs text-neutral-500">The buyer may get an update. This can&apos;t be undone here.</p>
       {/* The wrappers set the widths: INPUT is w-full, so a width on the box itself is overridden. */}
       <div className="flex flex-wrap gap-2">
-        {asking === "shipped" && (
-          <span className="w-56 max-w-full">
-            <input value={trackingRef} onChange={(event) => setTrackingRef(event.target.value)} placeholder="Tracking number" aria-label="Tracking number" autoFocus className={INPUT} />
-          </span>
-        )}
+        {/* Team review (21 Dec): no tracking number box here. */}
         <span className="w-48 max-w-full" title="Leave empty for today">
           <DatePicker value={onDate} onChange={setOnDate} label="On date (empty = today)" placeholder="Today" className={INPUT} />
         </span>

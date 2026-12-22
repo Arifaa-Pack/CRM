@@ -5,7 +5,7 @@ import { api, unwrap } from "./client";
 import { runAction } from "./crm";
 import { revalidate } from "./use-api";
 import { showToast } from "@/components/Toaster";
-import { humanize } from "@/lib/format";
+import { capitalize, humanize } from "@/lib/format";
 
 /** The kinds closed by hand, by name; every other inbox item closes itself when its work is done (approve, answer, …). */
 export const TASK_LABEL: Record<string, string> = {
@@ -38,6 +38,12 @@ export const byAttention = (a: { kind: string; overdue: boolean; due_at: string 
 /** The name shown for an inbox type, on the tabs and the rows. */
 export const inboxKindLabel = (kind: string) => INBOX_KIND_LABEL[kind] ?? TASK_LABEL[kind] ?? humanize(kind);
 /** The tab name: team names as given, other types in the plural ("Change requests"). */
+/** The company a task is about: its title starts "FreshBox Meals: …" (an inbox item has no company field). */
+export const inboxCompanyOf = (item: { title: string }) => {
+  const cut = item.title.indexOf(": ");
+  return cut > 0 ? capitalize(item.title.slice(0, cut)) : undefined;
+};
+
 export const inboxTabLabel = (kind: string) => INBOX_KIND_LABEL[kind] ?? TASK_LABEL[kind] ?? (humanize(kind).endsWith("s") ? humanize(kind) : `${humanize(kind)}s`);
 
 export function markTaskDone(taskId: string) {

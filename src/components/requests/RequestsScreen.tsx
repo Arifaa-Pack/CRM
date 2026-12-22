@@ -12,6 +12,7 @@ import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { SideDrawer } from "@/components/SideDrawer";
 import { Dropdown } from "@/components/Dropdown";
 import { ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
+import { FiltersButton } from "@/components/pipeline/PipelineToolbar";
 
 const TAB_LABEL: Record<RequestStatus, string> = { open: "Open", closed: "Closed" };
 const FILTER_CLASS = "glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white";
@@ -20,13 +21,13 @@ const FILTER_CLASS = "glass h-10 rounded-full px-4 text-sm font-semibold trackin
 interface RequestFilters {
   type: string;
   owner: string;
-  escalated: "" | "yes";
   deal: string;
 }
-const NO_FILTERS: RequestFilters = { type: "", owner: "", escalated: "", deal: "" };
+const NO_FILTERS: RequestFilters = { type: "", owner: "", deal: "" };
 
 /** Overdue and soonest due first (team review, 18 Dec, item 63). */
-const byDue = (a: ChangeRequest, b: ChangeRequest) => a.sla_due_at.localeCompare(b.sla_due_at);
+// Team review (19 Dec): the latest due time first, like every time list.
+const byDue = (a: ChangeRequest, b: ChangeRequest) => b.sla_due_at.localeCompare(a.sla_due_at);
 
 /**
  * §13: every change request the buyer made, open ones overdue first. Laid out like the Catalog (team review, 19 Dec):
@@ -40,6 +41,7 @@ export function RequestsScreen() {
   const now = useNow();
   const [openId, setOpenId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [areFiltersOpen, setAreFiltersOpen] = useState(false);
   const [filters, setFilters] = useStoredState<RequestFilters>("requests.filters", NO_FILTERS);
   const dealOf = (dealId: string) => deals?.find((deal) => deal.id === dealId);
   const buyerOf = (dealId: string) => {
@@ -51,7 +53,6 @@ export function RequestsScreen() {
   const shown = (requests ?? [])
     .filter((request) => !filters.type || request.type === filters.type)
     .filter((request) => !filters.owner || request.assigned_to === filters.owner)
-    .filter((request) => !filters.escalated || Boolean(request.escalated_at))
     .filter((request) => !filters.deal || request.deal_id === filters.deal)
     .filter((request) => !query || `${request.buyer_text} ${request.buyer_text_en ?? ""} ${humanize(request.type)} ${dealOf(request.deal_id)?.number ?? ""} ${buyerOf(request.deal_id) ?? ""}`.toLowerCase().includes(query))
     .sort(status === "open" ? byDue : (a, b) => b.created_at.localeCompare(a.created_at));
@@ -75,33 +76,52 @@ export function RequestsScreen() {
     return isOverdue(request) ? `${formatRelative(request.sla_due_at, now).replace(" ago", "")} overdue` : `Due ${formatRelative(request.sla_due_at, now)}`;
   };
   const columns: Column<ChangeRequest>[] = [
-    { label: "Request", cell: (request) => humanize(request.type), sub: (request) => request.buyer_text_en || request.buyer_text, width: "34%" },
+    // Team review (21 Dec): one line per cell, no grey lines under them.
+    { label: "Request", cell: (request) => humanize(request.type), width: "34%" },
     { label: "Buyer", cell: buyerLine, width: "22%" },
-    { label: "Handled by", cell: (request) => (request.assigned_to ? nameOf(request.assigned_to) : "—"), sub: (request) => (request.escalated_at ? "Escalated" : undefined), width: "18%" },
+    { label: "Handled by", cell: (request) => (request.assigned_to ? nameOf(request.assigned_to) : "—"), width: "18%" },
     { label: status === "open" ? "Due" : "Status", cell: (request) => <span className={isOverdue(request) ? "font-semibold" : ""}>{dueOf(request)}</span>, width: "14%" },
     { label: "Asked", cell: (request) => (now === null ? "" : formatRelative(request.created_at, now)), width: "12%" },
   ];
   const openRequest = requests?.find((request) => request.id === openId);
+  const filterCount = Object.values(filters).filter(Boolean).length;
+
+  const pickers = (
+    <>
+      <Dropdown label="Type" value={filters.type} options={[{ value: "", label: "All types" }, ...types.map((type) => ({ value: type, label: humanize(type) }))]} onChange={setFilter("type")} className={FILTER_CLASS} />
+      <Dropdown label="Handled by" value={filters.owner} options={[{ value: "", label: "Everyone" }, ...owners.map((id) => ({ value: id, label: nameOf(id) }))]} onChange={setFilter("owner")} className={FILTER_CLASS} />
+      <Dropdown label="Deal" value={filters.deal} options={[{ value: "", label: "All deals" }, ...dealIds.map((id) => ({ value: id, label: [buyerOf(id), dealOf(id)?.number].filter(Boolean).join(" · ") || "Deal" }))]} onChange={setFilter("deal")} className={FILTER_CLASS} />
+      {/* Team review (21 Dec): no Escalated filter. */}
+      {isFiltered && (
+        <button type="button" onClick={() => (setFilters(NO_FILTERS), setSearch(""))} className="press h-10 rounded-full px-4 text-sm font-medium text-neutral-500 hover-white hover:text-black">
+          Clear
+        </button>
+      )}
+    </>
+  );
 
   return (
     <>
       <PageHeader title="Requests">
-        <SegmentedControl options={tabs} value={status} onChange={setStatus} label="Status" />
+        {/* Phone and tablet (team review, 22 Dec): Open / Closed move to the chips line above the table. */}
+        <div className="hidden lg:block">
+          <SegmentedControl options={tabs} value={status} onChange={setStatus} label="Status" />
+        </div>
       </PageHeader>
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-4 hidden flex-wrap items-center gap-2 lg:flex">
         <SearchBox value={search} onChange={setSearch} placeholder="Search" />
-        <Dropdown label="Type" value={filters.type} options={[{ value: "", label: "All types" }, ...types.map((type) => ({ value: type, label: humanize(type) }))]} onChange={setFilter("type")} className={FILTER_CLASS} />
-        <Dropdown label="Handled by" value={filters.owner} options={[{ value: "", label: "Everyone" }, ...owners.map((id) => ({ value: id, label: nameOf(id) }))]} onChange={setFilter("owner")} className={FILTER_CLASS} />
-        <Dropdown label="Deal" value={filters.deal} options={[{ value: "", label: "All deals" }, ...dealIds.map((id) => ({ value: id, label: [buyerOf(id), dealOf(id)?.number].filter(Boolean).join(" · ") || "Deal" }))]} onChange={setFilter("deal")} className={FILTER_CLASS} />
-        <button type="button" aria-pressed={Boolean(filters.escalated)} onClick={() => setFilter("escalated")(filters.escalated ? "" : "yes")} className={`press h-10 rounded-full px-4 text-sm font-semibold shadow-sm transition-colors ${filters.escalated ? "bg-black text-white" : "glass text-neutral-600 hover-white"}`}>
-          Escalated
-        </button>
-        {isFiltered && (
-          <button type="button" onClick={() => (setFilters(NO_FILTERS), setSearch(""))} className="press h-10 rounded-full px-4 text-sm font-medium text-neutral-500 hover-white hover:text-black">
-            Clear
-          </button>
-        )}
+        {pickers}
+      </div>
+      {/* Phone and tablet (team review, 22 Dec): Open / Closed chips, the filter icon in the right corner; a tap shows the filters. */}
+      <div className="mb-4 lg:hidden">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <SegmentedControl options={tabs} value={status} onChange={setStatus} label="Status" phoneChips />
+          </div>
+          <FiltersButton isOpen={areFiltersOpen} count={filterCount} onToggle={() => setAreFiltersOpen((open) => !open)} />
+        </div>
+        {areFiltersOpen && <div className="animate-enter mt-2 flex flex-wrap items-center gap-2">{pickers}</div>}
       </div>
 
       {error && !requests ? (

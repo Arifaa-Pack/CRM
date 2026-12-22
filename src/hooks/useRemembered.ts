@@ -5,6 +5,8 @@ import { useCallback, useSyncExternalStore } from "react";
 /**
  * Team review (18 Dec): a page keeps its chosen tab and filters after a refresh.
  * - The tab lives in the address (?tab=…), so a copied link opens the same tab.
+ * - The tab is also kept for this browser tab (sessionStorage), so leaving the page and coming back opens the same tab
+ *   until the browser tab is closed (team review, 22 Dec).
  * - Filters live in the browser (localStorage), per page.
  */
 
@@ -22,11 +24,21 @@ function subscribe(listener: () => void) {
   };
 }
 
+const tabKey = (name: string) => `arifaa.tab.${window.location.pathname}.${name}`;
+
+function readSessionTab(name: string): string | null {
+  try {
+    return window.sessionStorage.getItem(tabKey(name));
+  } catch {
+    return null;
+  }
+}
+
 /** A tab kept in the address as ?name=value. The default tab leaves the address clean. Unknown values fall back. */
 export function useUrlTab<T extends string>(name: string, fallback: T, allowed?: readonly T[]): [T, (next: T) => void] {
   const raw = useSyncExternalStore(
     subscribe,
-    () => new URLSearchParams(window.location.search).get(name),
+    () => new URLSearchParams(window.location.search).get(name) ?? readSessionTab(name),
     () => null,
   );
   const setTab = useCallback(
@@ -34,6 +46,11 @@ export function useUrlTab<T extends string>(name: string, fallback: T, allowed?:
       const url = new URL(window.location.href);
       if (next === fallback) url.searchParams.delete(name);
       else url.searchParams.set(name, next);
+      try {
+        window.sessionStorage.setItem(tabKey(name), next);
+      } catch {
+        // Private mode: the address still keeps the tab after a refresh.
+      }
       window.history.replaceState(window.history.state, "", url);
       notify();
     },

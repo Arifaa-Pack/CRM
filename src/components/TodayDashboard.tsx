@@ -5,14 +5,14 @@ import { type ReactNode, useState } from "react";
 import { STAGES, isClosedStage } from "@/config/stages";
 import { useSalespersonBoard } from "@/lib/api/admin";
 import { type Deal, type InboxItem, useDeals, useInbox } from "@/lib/api/crm";
-import { inboxKindLabel, inboxTabLabel, inboxTabOf } from "@/lib/api/tasks";
+import { inboxCompanyOf, inboxKindLabel, inboxTabLabel, inboxTabOf } from "@/lib/api/tasks";
 import { localIsoDate, personName } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
 import { type ChartPoint, ColumnChart, DonutChart, LineChart } from "@/components/charts/OverviewCharts";
 import { FollowUpsPanel, groupFollowUps } from "@/components/FollowUpsPanel";
-import { DUE_OPTIONS, type Due, byUrgency, dueGroupOf, inboxColumns, inboxKey } from "@/components/InboxTable";
+import { DUE_OPTIONS, type Due, byDueLatestFirst, dueGroupOf, inboxColumns, inboxKey } from "@/components/InboxTable";
 import { Dropdown } from "@/components/Dropdown";
 import { DataTable, SearchBox } from "@/components/DataTable";
 import Link from "next/link";
@@ -21,7 +21,7 @@ import { PageTitle } from "@/components/PageTitle";
 import { CAPS_LABEL, ErrorState, LoadingState, StatCard, enterDelay } from "@/components/ui";
 
 const LIST_LIMIT = 6;
-const FILTER_CLASS = "glass h-9 rounded-full px-4 text-xs font-semibold tracking-wide shadow-sm outline-none hover-white";
+const FILTER_CLASS = "glass h-9 rounded-full px-4 text-xs font-semibold tracking-wide shadow-sm outline-none hover-white focus:border-black";
 const DAY = 24 * 60 * 60 * 1000;
 /** The sales numbers are for the last 30 days, said on the card (the dashboard API takes the dates). */
 const PERIOD_DAYS = 30;
@@ -71,7 +71,7 @@ function activityByDay(deals: Deal[], now: number): ChartPoint[] {
  * What is waiting for this person, most urgent first: the same table as the Inbox (team review, 19 Dec), the six most
  * urgent here and the rest on the Inbox page. A row opens its deal.
  */
-function InboxPanel({ items: unsorted, now, deals }: { items: InboxItem[]; now: number; deals: Deal[] }) {
+function InboxPanel({ items: unsorted, now, deals, refusedReason }: { items: InboxItem[]; now: number; deals: Deal[]; refusedReason?: string }) {
   const router = useRouter();
   // Team review (19 Dec): filter by type and by when it is due, like the Inbox.
   const [type, setType] = useState("");
@@ -86,54 +86,60 @@ function InboxPanel({ items: unsorted, now, deals }: { items: InboxItem[]; now: 
   const items = unsorted
     .filter((item) => (!type || item.kind === type) && (!due || dueGroupOf(item, now) === due))
     .filter((item) => !needle || `${item.title} ${item.title_en ?? ""} ${item.deal_number} ${buyerOf(item) ?? ""} ${inboxKindLabel(item.kind)}`.toLowerCase().includes(needle))
-    .sort(byUrgency);
+    .sort(byDueLatestFirst);
   return (
-    <section className="animate-enter flex h-full flex-col gap-2" style={enterDelay(9)}>
-      <header className="flex items-center justify-between px-1">
-        <h2 className={CAPS_LABEL}>Waiting for you · {items.length}</h2>
-        <div className="flex flex-wrap items-center gap-2">
-          <SearchBox value={search} onChange={setSearch} placeholder="Search" />
-          <Dropdown label="Type" value={type} options={[{ value: "", label: "All types" }, ...types.map((kind) => ({ value: kind, label: inboxKindLabel(kind) }))]} onChange={setType} className={`${FILTER_CLASS} ${type ? "text-black" : "text-neutral-600"}`} />
-          <Dropdown label="Due" value={due} options={DUE_OPTIONS} onChange={(next) => setDue(next as Due)} className={`${FILTER_CLASS} ${due ? "text-black" : "text-neutral-600"}`} />
-          <Link href="/inbox" className="press rounded-full px-3 py-1 text-xs font-medium text-neutral-600 hover-white hover:text-black">
-            View all
+    <DataTable
+      rows={items.slice(0, LIST_LIMIT)}
+      columns={inboxColumns(now, buyerOf)}
+      rowKey={inboxKey}
+      onRowClick={(item) => router.push(`/deals/${item.deal_id}`)}
+      minWidth={620}
+      pageSize={Infinity}
+      // A role refused the inbox keeps the same card, with the backend's reason inside ("requires role manager", 21 Dec).
+      emptyText={refusedReason ? "Couldn't load this" : type || due || needle ? "Nothing matches" : "Nothing waiting"}
+      emptyDetail={refusedReason}
+      header={
+        <header className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className={CAPS_LABEL}>Waiting for you · {items.length}</h2>
+          {/* Phone and tablet (team review, 22 Dec): the heading, a search box and the list; the filters are on the Inbox page. */}
+          <div className="hidden flex-wrap items-center gap-2 lg:flex">
+            <SearchBox value={search} onChange={setSearch} placeholder="Search" small />
+            <Dropdown label="Type" value={type} options={[{ value: "", label: "All types" }, ...types.map((kind) => ({ value: kind, label: inboxKindLabel(kind) }))]} onChange={setType} className={`${FILTER_CLASS} ${type ? "text-black" : "text-neutral-600"}`} />
+            <Dropdown label="Due" value={due} options={DUE_OPTIONS} onChange={(next) => setDue(next as Due)} className={`${FILTER_CLASS} ${due ? "text-black" : "text-neutral-600"}`} />
+            <Link href="/inbox" className={`${FILTER_CLASS} press inline-flex shrink-0 items-center text-neutral-600 hover:text-black`}>
+              View all
+            </Link>
+          </div>
+          <div className="w-full lg:hidden">
+            <SearchBox value={search} onChange={setSearch} placeholder="Search" small keepOnPhone />
+          </div>
+        </header>
+      }
+      // Phone and tablet (team review, 22 Dec): more than six waiting → a link to the rest on the Inbox page.
+      footer={
+        items.length > LIST_LIMIT && (
+          <Link href="/inbox" className="press mx-1 mt-1 mb-2 block rounded-full px-3 py-2.5 text-center text-sm font-semibold hover-white lg:hidden">
+            See all ({items.length}) →
           </Link>
-        </div>
-      </header>
-      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">
-        <DataTable
-          rows={items.slice(0, LIST_LIMIT)}
-          columns={inboxColumns(now, buyerOf)}
-          rowKey={inboxKey}
-          onRowClick={(item) => router.push(`/deals/${item.deal_id}`)}
-          minWidth={620}
-          pageSize={Infinity}
-          emptyText={type || due || needle ? "Nothing matches" : "Nothing waiting"}
-          mobileCard={(item) => (
-            <>
-              <p className="truncate text-sm font-semibold">{item.title}</p>
-              <p className="mt-0.5 truncate text-xs text-neutral-600">{[buyerOf(item), item.deal_number].filter(Boolean).join(" · ")}</p>
-            </>
-          )}
-        />
-      </div>
-    </section>
+        )
+      }
+      // Phone and tablet (team review, 22 Dec): only the company name; a tap opens the lead.
+      mobileCard={(item) => <p className="text-sm font-semibold wrap-break-word capitalize">{inboxCompanyOf(item) ?? buyerOf(item) ?? item.deal_number}</p>}
+    />
   );
 }
 
 /** Overview (bugs 17, 19, 23): four key numbers, then statistics, analytics and graphs as charts (each card names its part), then the two lists that need action. */
 export function TodayDashboard() {
-  // 19 Dec walk-through (3.4): today comes from the browser (useNow), never read while the page is pre-built: a
-  // Date.now() during render stopped the production build ("unstable value Date.now() in a Client Component").
-  const today = useNow(DAY);
-  return today === null ? <LoadingState /> : <Overview today={today} />;
-}
-
-function Overview({ today }: { today: number }) {
   const { data: deals, error } = useDeals();
-  const { data: inbox } = useInbox();
-  // Worked out once when the page opens, so the request (and its cache key) stays the same while it is open.
-  const [period] = useState(() => ({ from: isoDay(today - PERIOD_DAYS * DAY), to: isoDay(today) }));
+  // A role refused the inbox (the admin: "requires role manager") still gets the page, with zero counts; the
+  // Waiting for you card shows the reason instead of "nothing waiting" (21 Dec).
+  const { data: loadedInbox, error: inboxError } = useInbox();
+  const inbox = loadedInbox ?? (inboxError ? [] : undefined);
+  // The day comes from the browser (the page is pre-built without a clock, so reading Date.now() here broke the
+  // prerender); it changes once a day, so the request (and its cache key) stays the same while the page is open.
+  const today = useNow(DAY);
+  const period = today === null ? null : { from: isoDay(today - PERIOD_DAYS * DAY), to: isoDay(today) };
   const { user } = useSession();
   const { data: board } = useSalespersonBoard(period);
   const { nameOf } = useStaffNames();
@@ -169,7 +175,7 @@ function Overview({ today }: { today: number }) {
 
       {/* One screen, like the reference (usability review, 18 Dec): the four charts in one row of small cards, then the two lists. */}
       {/* The four charts in one row of small cards from a laptop up (xl); two by two on a tablet, one on a phone. */}
-      <div className="grid gap-4 md:grid-cols-2 md:gap-5 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5 xl:grid-cols-4">
         <ChartCard part="Statistics" icon={BarChart3} title="Open deals by stage" index={5}>
           <ColumnChart points={byStage} label="Open deals by stage" />
         </ChartCard>
@@ -196,11 +202,12 @@ function Overview({ today }: { today: number }) {
         </ChartCard>
       </div>
 
-      <div className="grid gap-4 md:gap-5 lg:grid-cols-3">
-        <div className="lg:col-span-2 lg:h-80">
-          <InboxPanel items={inbox} now={now} deals={deals} />
+      {/* grid-cols-1 (not the default auto column): on a phone a long line can't make the cards wider than the screen. */}
+      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-3">
+        <div className="lg:col-span-2 lg:h-96">
+          <InboxPanel items={inbox} now={now} deals={deals} refusedReason={!loadedInbox ? inboxError?.message : undefined} />
         </div>
-        <div className="lg:h-80">
+        <div className="lg:h-96">
           <FollowUpsPanel deals={deals} now={now} ownerName={nameOf} index={10} />
         </div>
       </div>
