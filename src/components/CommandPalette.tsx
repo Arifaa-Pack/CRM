@@ -79,11 +79,11 @@ function PaletteDialog() {
             }}
             onKeyDown={handleKeyDown}
             role="combobox"
-            aria-label="Search deals, contacts, companies, products and orders"
+            aria-label="Search deals, buyers, contacts, companies, products, orders and pages"
             aria-controls="command-results"
             aria-expanded={results.length > 0}
             aria-activedescendant={results.length > 0 ? `command-result-${selectedIndex}` : undefined}
-            placeholder="Search Deals, Contacts, Products, Orders"
+            placeholder="Search anything: deals, buyers, products, pages"
             // The popup is only this field, so the site-wide keyboard ring would just box the text; the caret shows focus.
             className="h-14 flex-1 bg-transparent text-[15px] outline-none! placeholder:text-neutral-400"
           />

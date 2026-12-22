@@ -6,8 +6,7 @@ import { type Deal, type InboxItem, useDeals, useInbox } from "@/lib/api/crm";
 import { useOrders } from "@/lib/api/records";
 import { useNow } from "@/hooks/useNow";
 import { useStoredState, useUrlTab } from "@/hooks/useRemembered";
-import { inboxKindLabel, inboxTabLabel, inboxTabOf, isClosableTask, markTasksDone } from "@/lib/api/tasks";
-import { capitalize } from "@/lib/format";
+import { inboxCompanyOf, inboxKindLabel, inboxTabLabel, inboxTabOf, isClosableTask, markTasksDone } from "@/lib/api/tasks";
 import { DataTable, SearchBox } from "@/components/DataTable";
 import { Dropdown } from "@/components/Dropdown";
 import { ConfirmButton } from "@/components/ConfirmButton";
@@ -18,7 +17,8 @@ import { PageHeader, ErrorState, LoadingState, SegmentedControl } from "@/compon
 const ALL = "all";
 /** Bug 16: delivered orders and their messages, as the last tab of the Inbox. */
 const ORDER_HISTORY = "order_history";
-const FILTER_CLASS = "glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white";
+// Phone and tablet (team review, 22 Dec): no Due / Buyer filters, only the tabs and the search box.
+const FILTER_CLASS = "glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white max-lg:hidden";
 
 /** The Inbox filters, kept in the browser after a refresh (team review, 19 Dec). */
 interface InboxFilters {
@@ -74,7 +74,7 @@ export function InboxScreen() {
   return (
     <>
       <PageHeader title="Inbox">
-        <SegmentedControl options={[...tabs, { id: ORDER_HISTORY, label: `Order history (${delivered?.length ?? 0})` }]} value={kind} onChange={(next) => (setKind(next), setChosen(new Set()))} label="Type" />
+        <SegmentedControl options={[...tabs, { id: ORDER_HISTORY, label: `Order history (${delivered?.length ?? 0})` }]} value={kind} onChange={(next) => (setKind(next), setChosen(new Set()))} label="Type" phoneChips />
       </PageHeader>
       {kind === ORDER_HISTORY ? (
         <OrderHistoryList />
@@ -109,15 +109,16 @@ export function InboxScreen() {
             activeKey={openKey}
             onRowClick={(item) => setOpenKey(inboxKey(item))}
             minWidth={820}
+            showMoreOnPhone
             emptyText={isFiltered ? "Nothing matches" : "Nothing waiting"}
             mobileCard={(item) => (
               <>
+                {/* Phone and tablet (team review, 22 Dec): only the company and what the task is, with when it is due. */}
                 <p className="flex items-start justify-between gap-3 text-sm font-semibold">
-                  {/* The whole title, wrapped, not cut with "…" (team review, 22 Dec). */}
-                  <span className="min-w-0 wrap-break-word capitalize">{capitalize(item.title)}</span>
+                  <span className="min-w-0 wrap-break-word capitalize">{inboxCompanyOf(item) ?? buyerOf(item) ?? item.deal_number}</span>
                   <span className={`shrink-0 text-xs ${item.overdue ? "font-bold" : "font-medium text-neutral-500"}`}>{inboxColumns(now, buyerOf)[3].cell(item)}</span>
                 </p>
-                <p className="mt-0.5 truncate text-xs text-neutral-600 capitalize">{[buyerOf(item), item.deal_number, inboxKindLabel(item.kind)].filter(Boolean).join(" · ")}</p>
+                <p className="mt-0.5 truncate text-xs text-neutral-600">{inboxKindLabel(item.kind)}</p>
               </>
             )}
           />

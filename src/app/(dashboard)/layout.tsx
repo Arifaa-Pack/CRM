@@ -2,7 +2,7 @@ import { CommandPalette } from "@/components/CommandPalette";
 import { GlassBackdrop } from "@/components/GlassBackdrop";
 import { NavigationSpinner } from "@/components/PageSpinner";
 import { Sidebar } from "@/components/Sidebar";
-import { TopBar } from "@/components/TopBar";
+import { PhoneActions, TopBar } from "@/components/TopBar";
 import { Suspense } from "react";
 import { SessionProvider } from "@/store/session";
 
@@ -12,7 +12,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     <SessionProvider>
       <GlassBackdrop />
       <div className="crm-shell flex min-h-screen flex-col gap-3 p-3 md:flex-row md:gap-4 md:p-4">
-        <Sidebar />
+        <Sidebar phoneActions={<PhoneActions />} />
         <div className="min-w-0 flex-1">
           <TopBar />
           <main className="px-1 pb-10 md:px-4">{children}</main>

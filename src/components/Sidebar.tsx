@@ -1,9 +1,9 @@
 "use client";
 
-import { BarChart3, Boxes, FilePen, Inbox, LayoutDashboard, Menu, Package, Settings, SquareKanban, Truck, Users, X } from "lucide-react";
+import { BarChart3, Boxes, FilePen, Inbox, LayoutDashboard, Package, Settings, SquareKanban, Truck, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { type Permission, can } from "@/config/roles";
 import { useDismiss } from "@/hooks/useDismiss";
@@ -13,7 +13,7 @@ import { ProfileMenu } from "@/components/ProfileMenu";
 import { useSmoothScroll } from "@/hooks/useSmoothScroll";
 import { useTypedNumbers } from "@/hooks/useTypedNumbers";
 
-const NAV_ITEMS: { href: string; label: string; icon: typeof Inbox; matches: string[]; permission?: Permission }[] = [
+export const NAV_ITEMS: { href: string; label: string; icon: typeof Inbox; matches: string[]; permission?: Permission }[] = [
   { href: "/", label: "Overview", icon: LayoutDashboard, matches: [] },
   { href: "/inbox", label: "Inbox", icon: Inbox, matches: ["/inbox"] },
   { href: "/pipeline", label: "Leads", icon: SquareKanban, matches: ["/pipeline", "/deals"] },
@@ -59,6 +59,15 @@ function ActiveNavLinks({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 /**
+ * Phone (team review, 22 Dec): the page's name beside the logo in the top bar ("Arifaa" on the Overview, whose own
+ * title is the greeting). Null on other screens (a deal, the account), which keep their own title on the page.
+ */
+export function phoneTitleFor(pathname: string): string | null {
+  if (pathname === "/") return "Arifaa";
+  return NAV_ITEMS.find((item) => item.href === pathname)?.label ?? null;
+}
+
+/**
  * Phone (usability review, 18 Dec): the row of small icons at the top was hard to use, so the top bar shows only the
  * logo and the person; a tap on the logo slides the full menu in from the left, with every page's name. A tap on a
  * page, outside the menu or Escape closes it.
@@ -68,14 +77,15 @@ function PhoneMenu() {
   const panelRef = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setIsOpen(false), []);
   useDismiss(panelRef, isOpen, close);
+  const title = phoneTitleFor(usePathname()) ?? "Arifaa";
   return (
-    <div className="md:hidden">
-      {/* ☰ first, on the far left, then the logo: a tap on either opens the menu. */}
-      <button type="button" onClick={() => setIsOpen(true)} aria-label="Open the menu" aria-expanded={isOpen} className="press flex items-center gap-2.5 rounded-full py-0.5 pr-3 pl-1">
-        <Menu className="size-5 shrink-0" strokeWidth={2} />
-        <BrandMark size={40} />
-        <span className="text-xl leading-none font-bold tracking-tight">Arifaa</span>
+    <div className="flex min-w-0 flex-1 items-center gap-2 md:hidden">
+      {/* The logo mark only, on the far left (team review, 22 Dec: no "Arifaa" word, no ☰): a tap opens the menu. */}
+      <button type="button" onClick={() => setIsOpen(true)} aria-label="Open the menu" aria-expanded={isOpen} className="press flex items-center rounded-full p-1">
+        <BrandMark size={32} />
       </button>
+      {/* A long name (Personal Information) is a step smaller and may take two lines, never cut off. */}
+      <span className={`line-clamp-2 min-w-0 leading-tight font-semibold tracking-tight ${title.length > 12 ? "text-base" : "text-lg"}`}>{title}</span>
       {/* Drawn on the page body: inside the glass top bar (backdrop-filter) a fixed menu would be trapped in the bar. */}
       {isOpen &&
         createPortal(
@@ -93,6 +103,10 @@ function PhoneMenu() {
             <Suspense fallback={<NavLinks activePath={null} onNavigate={close} />}>
               <ActiveNavLinks onNavigate={close} />
             </Suspense>
+            {/* The person, with Log out, at the bottom of the menu (team review, 22 Dec). */}
+            <div className="mt-auto pt-6">
+              <ProfileMenu inMenu onNavigate={close} />
+            </div>
           </div>
         </div>,
           document.body,
@@ -101,7 +115,8 @@ function PhoneMenu() {
   );
 }
 
-export function Sidebar() {
+/** `phoneActions`: the global search and the bell, in the phone top bar beside the menu (team review, 22 Dec). */
+export function Sidebar({ phoneActions }: { phoneActions?: ReactNode }) {
   const scroller = useRef<HTMLDivElement>(null);
   useSmoothScroll(scroller);
   // The sidebar is on every CRM screen, so number boxes everywhere are typed only.
@@ -109,6 +124,7 @@ export function Sidebar() {
   return (
     <aside className="panel relative z-50 flex items-center justify-between gap-3 px-3 py-2.5 md:sticky md:top-4 md:h-[calc(100vh-2rem)] md:w-60 md:shrink-0 md:flex-col md:items-stretch md:justify-start md:p-4 md:pt-6">
       <PhoneMenu />
+      <div className="flex items-center gap-2 md:hidden">{phoneActions}</div>
       <Link href="/" className="group hidden shrink-0 items-end gap-3 border-b border-neutral-200 px-3 pb-5 md:flex">
         <BrandMark size={40} className="transition-transform duration-500 group-hover:-rotate-6" />
         <span className="text-xl leading-none font-bold tracking-tight">Arifaa</span>

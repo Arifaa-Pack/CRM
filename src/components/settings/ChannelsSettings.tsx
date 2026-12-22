@@ -170,13 +170,19 @@ export function ChannelsSettings({ canEditNumbers, canEditTemplates }: { canEdit
   const shownTemplates = groups.map((group) => group.newest).filter((template) => matches(templateSearch, humanize(template.name), template.name, channelLabel(template.channel), template.body));
   // The title, the search and the add button inside each card (team review, 21 Dec).
   const cardHeader = (title: string, search: string, onSearch: (value: string) => void, addButton: React.ReactNode) => (
-    <header className="flex flex-wrap items-center justify-between gap-2">
+    <header className="flex items-center justify-between gap-2 lg:flex-wrap">
       <h2 className={CAPS_LABEL}>{title}</h2>
       <div className="flex flex-wrap items-center gap-2">
         <SearchBox value={search} onChange={onSearch} placeholder="Search" small />
         {addButton}
       </div>
     </header>
+  );
+  const phoneRow = (name: string, line: string) => (
+    <>
+      <p className="truncate text-sm font-semibold">{name}</p>
+      <p className="mt-0.5 truncate text-xs text-neutral-600">{line}</p>
+    </>
   );
   const openAccount = accounts.find((account) => account.id === openAccountId);
   const openGroup = groups.find((group) => group.newest.id === openTemplateId);
@@ -191,16 +197,18 @@ export function ChannelsSettings({ canEditNumbers, canEditTemplates }: { canEdit
         columns={accountColumns}
         rowKey={(account) => account.id}
         activeKey={openAccountId}
-        onRowClick={canEditNumbers ? (account) => setOpenAccountId(account.id) : undefined}
+        onRowClick={canEditNumbers ? (account) => (setOpenAccountId(account.id), window.scrollTo({ top: 0, behavior: "smooth" })) : undefined}
         emptyText="Nothing matches"
+        // Phone and tablet (team review, 22 Dec): the number or address and its channel; a tap opens it as before.
+        mobileCard={(account) => phoneRow(account.address, channelLabel(account.channel))}
         header={cardHeader(
           "Numbers and addresses",
           accountSearch,
           setAccountSearch,
           canEditNumbers && openAccountId !== "new" && (
             // The same button as + User (team review, 21 Dec).
-            <Button onClick={() => setOpenAccountId("new")}>
-              <Plus className="size-4" /> Number or address
+            <Button aria-label="Add a number or address" onClick={() => setOpenAccountId("new")} className="max-lg:size-10 max-lg:px-0">
+              <Plus className="size-4" /> <span className="max-lg:hidden">Number or address</span>
             </Button>
           ),
         )}
@@ -224,15 +232,16 @@ export function ChannelsSettings({ canEditNumbers, canEditTemplates }: { canEdit
         columns={templateColumns}
         rowKey={(template) => template.id}
         activeKey={openTemplateId}
-        onRowClick={canEditTemplates ? (template) => setOpenTemplateId(template.id) : undefined}
+        onRowClick={canEditTemplates ? (template) => (setOpenTemplateId(template.id), window.scrollTo({ top: 0, behavior: "smooth" })) : undefined}
         emptyText="Nothing matches"
+        mobileCard={(template) => phoneRow(humanize(template.name), channelLabel(template.channel))}
         header={cardHeader(
           "Message templates",
           templateSearch,
           setTemplateSearch,
           canEditTemplates && openTemplateId !== "new" && (
-            <Button onClick={() => setOpenTemplateId("new")}>
-              <Plus className="size-4" /> Template
+            <Button aria-label="Add a template" onClick={() => setOpenTemplateId("new")} className="max-lg:size-10 max-lg:px-0">
+              <Plus className="size-4" /> <span className="max-lg:hidden">Template</span>
             </Button>
           ),
         )}

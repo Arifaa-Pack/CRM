@@ -8,6 +8,8 @@ import { useNow } from "@/hooks/useNow";
 import { BarList } from "@/components/dashboards/BarList";
 import { useOpenList } from "@/components/dashboards/useOpenList";
 import { SampleInsights, TopSalespeople } from "@/components/dashboards/MdInsights";
+import { useUrlTab } from "@/hooks/useRemembered";
+import { PhoneTabBar } from "@/components/PhoneTabBar";
 import { DateInput } from "@/components/forms";
 import { CAPS_LABEL, ErrorState, LoadingState, PageHeader, enterDelay } from "@/components/ui";
 
@@ -78,6 +80,18 @@ function ManagerSection({ board }: { board: ManagerBoard }) {
   );
 }
 
+/** Phone and tablet (team review, 22 Dec): the page in parts, one shown at a time, picked from chips. */
+const PARTS = [
+  { id: "numbers", label: "Numbers" },
+  { id: "salespeople", label: "Salespeople" },
+  { id: "deals", label: "Deals" },
+  { id: "insights", label: "Insights" },
+  { id: "peak", label: "Peak times" },
+] as const;
+type Part = (typeof PARTS)[number]["id"];
+/** Hidden below a laptop unless it is the chosen part. */
+const phoneOnly = (part: Part, shown: Part) => (part === shown ? "" : "max-lg:hidden");
+
 const total = (map: Record<string, number>) => Object.values(map).reduce((sum, count) => sum + count, 0);
 
 /**
@@ -98,27 +112,22 @@ function MdNumbers({ board, team }: { board: MdBoard; team: ManagerBoard | undef
 }
 
 /** Under the three number cards: the top salespeople, the deals by country, category and channel, and the insights. */
-function MdLists({ board, team }: { board: MdBoard; team: ManagerBoard | undefined }) {
+function MdLists({ board, team, part }: { board: MdBoard; team: ManagerBoard | undefined; part: Part }) {
   const open = useOpenList();
   return (
     <>
-      <TopSalespeople salespeople={team?.salespeople ?? []} onPick={open.bySalesperson} />
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className={phoneOnly("salespeople", part)}>
+        <TopSalespeople salespeople={team?.salespeople ?? []} onPick={open.bySalesperson} />
+      </div>
+      <div className={`grid grid-cols-1 gap-4 lg:grid-cols-2 ${phoneOnly("deals", part)}`}>
         <BarList title="Deals by country" entries={sortedEntries(board.deals_by_country, countryName)} searchable />
         <BarList title="Deals by category" entries={sortedEntries(board.deals_by_category)} searchable />
         <BarList title="Deals by channel" entries={sortedEntries(board.deals_by_channel, channelLabel)} />
       </div>
-      <SampleInsights />
+      <SampleInsights phonePart={part === "insights" || part === "peak" ? part : "none"} />
     </>
   );
 }
-
-/** Quick periods, each ending today. */
-const QUICK_PERIODS = [
-  { days: 7, label: "7 days" },
-  { days: 30, label: "30 days" },
-  { days: 90, label: "90 days" },
-];
 
 /** §21 dashboards: everyone sees their own numbers; the manager adds the team, the MD the business. */
 function Dashboards({ today }: { today: number }) {
@@ -128,30 +137,28 @@ function Dashboards({ today }: { today: number }) {
   // (team review, 21 Dec).
   const manager = useManagerBoard(period, true);
   const md = useMdBoard(period, true);
+  // Only the MD board has more than the numbers, so the chips show only with it.
+  const [part, setPart] = useUrlTab<Part>("part", "numbers", PARTS.map((item) => item.id));
+  const shownPart: Part = md.data ? part : "numbers";
 
   return (
     <div className="space-y-4 md:space-y-5">
       <PageHeader title="Personal Information">
         <div className="flex w-full flex-wrap items-end gap-2 sm:w-auto">
-          {QUICK_PERIODS.map(({ days, label }) => {
-            const quick = { from: isoDate(today - days * DAY), to: isoDate(today) };
-            const isOn = period.from === quick.from && period.to === quick.to;
-            return (
-              <button key={days} type="button" aria-pressed={isOn} onClick={() => setPeriod(quick)} className={`press h-10 rounded-full px-4 text-sm shadow-sm transition-colors ${isOn ? "bg-black font-medium text-white" : "glass text-neutral-600 hover-white"}`}>
-                {label}
-              </button>
-            );
-          })}
           <DateInput label="From" className="min-w-36 flex-1 sm:w-44 sm:flex-none" value={period.from} max={period.to} onChange={(from) => setPeriod((current) => ({ ...current, from }))} />
           <DateInput label="To" className="min-w-36 flex-1 sm:w-44 sm:flex-none" value={period.to} min={period.from} onChange={(to) => setPeriod((current) => ({ ...current, to }))} />
         </div>
       </PageHeader>
+      {/* The same tab bar as Settings (team review, 22 Dec). */}
+      {md.data && <PhoneTabBar tabs={[...PARTS]} value={part} onChange={setPart} label="Part of the page" />}
       {/* Mine, Team and Business: one full-width card each (team review, 19 Dec). */}
+      <div className={`space-y-4 md:space-y-5 ${phoneOnly("numbers", shownPart)}`}>
       {sales.error && !sales.data ? <ErrorState message={sales.error.message} /> : sales.data ? <SalesSection board={sales.data} /> : <LoadingState />}
       {/* #257 (16 Dec): a refused board says why (422 names the parameter); one the role may not see (403) is left out. */}
       {manager.error && !manager.data ? manager.error.status !== 403 && <ErrorState message={manager.error.message} /> : manager.data ? <ManagerSection board={manager.data} /> : <LoadingState />}
       {md.error && !md.data ? md.error.status !== 403 && <ErrorState message={md.error.message} /> : md.data ? <MdNumbers board={md.data} team={manager.data} /> : <LoadingState />}
-      {md.data && <MdLists board={md.data} team={manager.data} />}
+      </div>
+      {md.data && <MdLists board={md.data} team={manager.data} part={shownPart} />}
     </div>
   );
 }

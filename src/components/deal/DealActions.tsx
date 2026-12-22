@@ -218,7 +218,9 @@ export function StageActions({ deal }: { deal: DealDetail }) {
   const canHandBack = Boolean(deal.taken_over_by);
 
   return (
-    <div className="flex flex-wrap gap-2">
+    // Phone and tablet (team review, 22 Dec): a neat grid, two buttons a row at the same width; the next step (first,
+    // black) takes the whole first row.
+    <div className="flex flex-wrap gap-2 max-lg:grid max-lg:w-full max-lg:grid-cols-2 max-lg:*:w-full max-lg:[&>*:first-child]:col-span-2">
       {/* The next step comes first and is the only black button, so it stands out from the extra actions. */}
       {canWin && <Button onClick={() => setMode("WON")}>Move to Won</Button>}
       {canMove && (

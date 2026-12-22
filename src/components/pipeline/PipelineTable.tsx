@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { stageLabel } from "@/config/stages";
 import type { Deal } from "@/lib/api/crm";
-import { formatRelative, pauseReasonLabel } from "@/lib/format";
+import { pauseReasonLabel } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
 import { productsLine } from "@/components/pipeline/BuyerBoard";
-import { TABLE_CARD, TABLE_HEAD_ROW, TABLE_LIMITS } from "@/components/DataTable";
+import { TABLE_BODY, TABLE_CARD, TABLE_HEAD_ROW, TABLE_LIMITS } from "@/components/DataTable";
+import { useShowMore } from "@/components/Pagination";
 import { DealStarted } from "@/components/pipeline/DealStarted";
 import { ConfirmedTick } from "@/components/ui";
+import { PhoneDealRow, followUpText } from "@/components/pipeline/PhoneDealRow";
 
 /** Fixed widths keep every column lined up, whatever the text length. */
 const COLUMNS = [
@@ -31,12 +33,28 @@ function Cell({ main, sub, subIsStrong = false }: { main: ReactNode; sub?: React
   );
 }
 
-/** When the deal's follow-up is due, in the same words as the board cards and Today. */
-function followUpText(deal: Deal, now: number | null): { text: string; isOverdue: boolean } {
-  if (!deal.next_action_at || now === null) return { text: "—", isOverdue: false };
-  const isOverdue = new Date(deal.next_action_at).getTime() < now;
-  const relative = formatRelative(deal.next_action_at, now);
-  return { text: isOverdue ? `${relative.replace(" ago", "")} overdue` : `Follow-up ${relative}`, isOverdue };
+
+
+/** Phone and tablet (team review, 22 Dec): a simple list, only the buyer and the deal number; the deal page shows the rest. */
+function PhoneDealList({ deals }: { deals: Deal[] }) {
+  const more = useShowMore(deals);
+  const now = useNow();
+  return (
+    <div className="space-y-3 lg:hidden">
+      <ul className={`animate-enter panel p-1.5 ${TABLE_BODY}`}>
+        {more.shownItems.map((deal) => (
+          <li key={deal.id}>
+            <PhoneDealRow deal={deal} now={now} />
+          </li>
+        ))}
+      </ul>
+      {more.hasMore && (
+        <button type="button" onClick={more.showMore} className="press glass block h-11 w-full rounded-full text-sm font-semibold shadow-sm hover-white">
+          Show more
+        </button>
+      )}
+    </div>
+  );
 }
 
 export function PipelineTable({ deals, ownerName }: { deals: Deal[]; ownerName: (id: string | null) => string }) {
@@ -45,8 +63,8 @@ export function PipelineTable({ deals, ownerName }: { deals: Deal[]; ownerName: 
 
   return (
     <>
-      {/* Team review (22 Dec): the same table on a phone as on a laptop; it scrolls sideways there. */}
-    <div className={`animate-enter lift ${TABLE_CARD} ${TABLE_LIMITS}`}>
+      <PhoneDealList deals={deals} />
+    <div className={`animate-enter lift hidden lg:block ${TABLE_CARD} ${TABLE_LIMITS}`}>
       {/* Below a laptop the columns fit their text (table-auto), so nothing is cut with "…". */}
       <table className="table-hover w-full min-w-[760px] table-fixed text-sm max-lg:table-auto">
         <colgroup>

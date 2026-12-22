@@ -8,7 +8,7 @@ import { useStaffNames } from "@/hooks/useStaffNames";
 import { type Column, DataTable } from "@/components/DataTable";
 import { TEXTAREA } from "@/components/forms";
 import { SideDrawer } from "@/components/SideDrawer";
-import { Button, ErrorState, LoadingState, SegmentedControl } from "@/components/ui";
+import { Button, ErrorState, LoadingState, SegmentedControl } from "@/components/ui";
 import { useUrlTab } from "@/hooks/useRemembered";
 
 type Group = (typeof TEXT_GROUPS)[number]["id"];
@@ -142,7 +142,7 @@ export function MessageTexts({ canEdit }: { canEdit: boolean }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedControl options={TEXT_GROUPS} value={group} onChange={(next) => (setGroup(next), setOpenKey(null))} label="Group" />
+        <SegmentedControl options={TEXT_GROUPS} value={group} onChange={(next) => (setGroup(next), setOpenKey(null))} label="Group" phoneChips />
         {/* Always there for editors (CRM_API.md §5.2): the backend also translates built-in texts our count can't see. */}
         {canEdit && (
           <Button variant="secondary" onClick={() => void translateMissing()}>

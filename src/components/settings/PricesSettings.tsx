@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { overrideFxRate, useFxRates } from "@/lib/api/admin";
 import { formatDate, humanize, localIsoDate } from "@/lib/format";
@@ -51,16 +52,35 @@ export function PricesSettings({ canSeeFx }: { canSeeFx: boolean }) {
       <div className="flex items-center justify-between">
         <h2 className={`px-1 ${CAPS_LABEL}`}>Currency rates</h2>
         <div className="flex items-center gap-2">
-          {fxRates && <CsvButton fileName="currency-rates" rows={fxRates} columns={[["Currency", (row) => row.currency], ["1 unit in AED", (row) => row.rate_to_aed], ["Day", (row) => row.as_of], ["Source", (row) => fxSourceLabel(row.source)]]} />}
+          {fxRates && <CsvButton iconOnPhone fileName="currency-rates" rows={fxRates} columns={[["Currency", (row) => row.currency], ["1 unit in AED", (row) => row.rate_to_aed], ["Day", (row) => row.as_of], ["Source", (row) => fxSourceLabel(row.source)]]} />}
           {!isSettingFx && (
-            <Button variant="secondary" onClick={() => setIsSettingFx(true)}>
-              Set a rate
+            // Phone and tablet (team review, 22 Dec): a round + like the other pages.
+            <Button variant="secondary" aria-label="Set a rate" onClick={() => setIsSettingFx(true)} className="max-lg:size-10 max-lg:border-0 max-lg:bg-black max-lg:px-0 max-lg:text-white">
+              <Plus className="size-4 lg:hidden" />
+              <span className="max-lg:hidden">Set a rate</span>
             </Button>
           )}
         </div>
       </div>
       {isSettingFx && <FxOverride onClose={() => setIsSettingFx(false)} />}
-      {error && !fxRates ? <ErrorState message={error.message} /> : !fxRates ? <LoadingState /> : <DataTable rows={fxRates} columns={FX_COLUMNS} rowKey={(row) => row.currency} minWidth={480} />}
+      {error && !fxRates ? <ErrorState message={error.message} /> : !fxRates ? <LoadingState /> : (
+        <DataTable
+          rows={fxRates}
+          columns={FX_COLUMNS}
+          rowKey={(row) => row.currency}
+          minWidth={480}
+          // Phone and tablet (team review, 22 Dec): the currency and its rate, the day under it.
+          mobileCard={(row) => (
+            <>
+              <p className="flex justify-between gap-3 text-sm font-semibold">
+                <span>{row.currency}</span>
+                <span className="tabular-nums">{row.rate_to_aed} AED</span>
+              </p>
+              <p className="mt-0.5 text-xs text-neutral-600">{formatDate(row.as_of)}</p>
+            </>
+          )}
+        />
+      )}
     </div>
   );
 }

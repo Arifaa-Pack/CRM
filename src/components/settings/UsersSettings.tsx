@@ -15,6 +15,7 @@ import { Button, ErrorState, LoadingState } from "@/components/ui";
 import { useSession } from "@/store/session";
 import { CodeList, CountryList, LanguageList } from "@/components/CodePickers";
 import { CsvButton } from "@/components/ExportButtons";
+import { FiltersButton } from "@/components/pipeline/PipelineToolbar";
 
 // Backend 4 Dec (Bug_Fix_1): exactly one MD, never given or removed by an edit (422 md_exists / md_protected)
 const ROLE_OPTIONS = (Object.keys(ROLE_LABEL) as Role[]).filter((role) => role !== "md").map((role) => ({ value: role, label: ROLE_LABEL[role] }));
@@ -174,7 +175,7 @@ export function UserEditor({ account, staff, canManage, selfId, onClose }: { acc
     >
       {canManage && (
         <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
             <TextInput label="Name" value={fullName} onChange={(event) => setFullName(event.target.value)} maxLength={200} />
             {isRoleFixed ? (
               <TextInput label="Role" value={ROLE_LABEL[account.role as Role] ?? account.role} disabled readOnly />
@@ -186,7 +187,8 @@ export function UserEditor({ account, staff, canManage, selfId, onClose }: { acc
             <CountryList label="Countries" values={toList(countries, true)} onChange={(codes) => setCountries(joinList(codes))} />
             <div>
               <p className={`mb-1.5 px-1 ${FIELD_LABEL}`}>Alerts by</p>
-              <div className="flex h-10 flex-wrap items-center gap-4 px-1">
+              {/* min-h, not h: on a phone the four boxes wrap onto two lines without running into the next field. */}
+              <div className="flex min-h-10 flex-wrap items-center gap-x-4 gap-y-2 px-1">
                 {ALERT_CHANNELS.map((option) => (
                   <label key={option.value} className="flex cursor-pointer items-center gap-2 text-sm">
                     <input type="checkbox" checked={alertChannels.includes(option.value)} onChange={() => toggleAlert(option.value)} className="size-4 accent-black" /> {option.label}
@@ -199,11 +201,11 @@ export function UserEditor({ account, staff, canManage, selfId, onClose }: { acc
           <CodeList label="Product categories" values={categories} codes={categoryOptions} nameOf={humanize} onChange={setCategories} />
         </>
       )}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
         <Select label="Backup while away" value={backupId} onChange={(event) => setBackupId(event.target.value)} options={[{ value: "", label: "None" }, ...backups.map((member) => ({ value: member.id, label: personName(member.full_name) }))]} />
         <div>
           <p className={`mb-1.5 px-1 ${FIELD_LABEL}`}>Status</p>
-          <div className="flex h-10 flex-wrap items-center gap-5 px-1">
+          <div className="flex min-h-10 flex-wrap items-center gap-5 px-1">
           <label className="flex cursor-pointer items-center gap-2 text-sm">
             <input type="checkbox" checked={isAway} onChange={(event) => setIsAway(event.target.checked)} className="size-4 accent-black" /> Away
           </label>
@@ -240,6 +242,7 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
   // Team review (18 Dec, item 74): find a person by name, email or phone, or show one role.
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
+  const [areFiltersOpen, setAreFiltersOpen] = useState(false);
 
   if (error && !staff) return <ErrorState message={error.message} />;
   if (!staff) return <LoadingState />;
@@ -275,6 +278,17 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
     return backup && personName(backup.full_name);
   };
   const openAccount = staff.find((account) => account.id === openId);
+  const roleDropdown = (className = "") => (
+    <Dropdown
+      label="Role"
+      value={roleFilter}
+      options={[{ value: "", label: "All roles" }, ...(Object.keys(ROLE_LABEL) as Role[]).map((role) => ({ value: role, label: ROLE_LABEL[role] }))]}
+      onChange={setRoleFilter}
+      className={`glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white ${roleFilter ? "text-black" : "text-neutral-600"} ${className}`}
+    />
+  );
+  // The form opens above the list: on a phone, bring it into view.
+  const openRow = (account: StaffAccount) => (setOpenId(account.id), setIsAdding(false), window.scrollTo({ top: 0, behavior: "smooth" }));
 
   return (
     <div className="space-y-4">
@@ -288,28 +302,44 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
           )}
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Phone and tablet (team review, 22 Dec): filter, download and + icons in the right corner; All roles shows on a tap. */}
+      <div className="flex flex-wrap items-center gap-2 max-lg:justify-end">
         <SearchBox value={search} onChange={setSearch} placeholder="Search" />
+        <div className="lg:hidden">
+          <FiltersButton isOpen={areFiltersOpen} count={roleFilter ? 1 : 0} onToggle={() => setAreFiltersOpen((open) => !open)} />
+        </div>
         <CsvButton
+          iconOnPhone
           fileName="users"
           rows={shownStaff}
           columns={[["Name", (account) => personName(account.full_name)], ["Email", (account) => account.email], ["Phone", (account) => account.phone_e164], ["Role", (account) => roleName(account.role)], ["Status", statusOf], ["Gets deals in", dealsIn], ["Backup", backupOf]]}
         />
-        <Dropdown label="Role" value={roleFilter} options={[{ value: "", label: "All roles" }, ...(Object.keys(ROLE_LABEL) as Role[]).map((role) => ({ value: role, label: ROLE_LABEL[role] }))]} onChange={setRoleFilter} className={`glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white ${roleFilter ? "text-black" : "text-neutral-600"}`} />
+        {roleDropdown("max-lg:hidden")}
         {/* Team review (21 Dec): + User at the right end of the search row. */}
         {canManage && !isAdding && (
           <Button
-            className="ml-auto"
+            aria-label="Add user"
+            className="ml-auto max-lg:ml-0 max-lg:size-10 max-lg:px-0"
             onClick={() => {
               setIsAdding(true);
               setOpenId(null);
             }}
           >
-            <Plus className="size-4" /> User
+            <Plus className="size-4" /> <span className="max-lg:hidden">User</span>
           </Button>
         )}
+        {areFiltersOpen && <div className="animate-enter w-full lg:hidden">{roleDropdown()}</div>}
       </div>
-      <DataTable rows={shownStaff} emptyText="Nobody matches" columns={columns} minWidth={960} rowKey={(account) => account.id} activeKey={openId} onRowClick={(account) => (setOpenId(account.id), setIsAdding(false))} />
+      <DataTable rows={shownStaff} emptyText="Nobody matches" columns={columns} minWidth={960} rowKey={(account) => account.id} activeKey={openId} onRowClick={openRow}
+        // Phone and tablet (team review, 22 Dec): the name and the email; a tap opens the person's form as before.
+        mobileCard={(account) => (
+          <>
+            <p className="truncate text-sm font-semibold">{personName(account.full_name)}</p>
+            <p className="mt-0.5 truncate text-xs text-neutral-600">{account.email}</p>
+          </>
+        )}
+        showMoreOnPhone
+      />
     </div>
   );
 }

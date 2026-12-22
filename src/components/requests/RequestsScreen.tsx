@@ -12,6 +12,7 @@ import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { SideDrawer } from "@/components/SideDrawer";
 import { Dropdown } from "@/components/Dropdown";
 import { ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
+import { FiltersButton } from "@/components/pipeline/PipelineToolbar";
 
 const TAB_LABEL: Record<RequestStatus, string> = { open: "Open", closed: "Closed" };
 const FILTER_CLASS = "glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white";
@@ -40,6 +41,7 @@ export function RequestsScreen() {
   const now = useNow();
   const [openId, setOpenId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [areFiltersOpen, setAreFiltersOpen] = useState(false);
   const [filters, setFilters] = useStoredState<RequestFilters>("requests.filters", NO_FILTERS);
   const dealOf = (dealId: string) => deals?.find((deal) => deal.id === dealId);
   const buyerOf = (dealId: string) => {
@@ -82,30 +84,44 @@ export function RequestsScreen() {
     { label: "Asked", cell: (request) => (now === null ? "" : formatRelative(request.created_at, now)), width: "12%" },
   ];
   const openRequest = requests?.find((request) => request.id === openId);
+  const filterCount = Object.values(filters).filter(Boolean).length;
+
+  const pickers = (
+    <>
+      <Dropdown label="Type" value={filters.type} options={[{ value: "", label: "All types" }, ...types.map((type) => ({ value: type, label: humanize(type) }))]} onChange={setFilter("type")} className={FILTER_CLASS} />
+      <Dropdown label="Handled by" value={filters.owner} options={[{ value: "", label: "Everyone" }, ...owners.map((id) => ({ value: id, label: nameOf(id) }))]} onChange={setFilter("owner")} className={FILTER_CLASS} />
+      <Dropdown label="Deal" value={filters.deal} options={[{ value: "", label: "All deals" }, ...dealIds.map((id) => ({ value: id, label: [buyerOf(id), dealOf(id)?.number].filter(Boolean).join(" · ") || "Deal" }))]} onChange={setFilter("deal")} className={FILTER_CLASS} />
+      {/* Team review (21 Dec): no Escalated filter. */}
+      {isFiltered && (
+        <button type="button" onClick={() => (setFilters(NO_FILTERS), setSearch(""))} className="press h-10 rounded-full px-4 text-sm font-medium text-neutral-500 hover-white hover:text-black">
+          Clear
+        </button>
+      )}
+    </>
+  );
 
   return (
     <>
       <PageHeader title="Requests">
-        {/* Phone (team review, 22 Dec): Open / Closed sit on the filters' line instead, beside All deals. */}
-        <div className="hidden sm:block">
+        {/* Phone and tablet (team review, 22 Dec): Open / Closed move to the chips line above the table. */}
+        <div className="hidden lg:block">
           <SegmentedControl options={tabs} value={status} onChange={setStatus} label="Status" />
         </div>
       </PageHeader>
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-4 hidden flex-wrap items-center gap-2 lg:flex">
         <SearchBox value={search} onChange={setSearch} placeholder="Search" />
-        <Dropdown label="Type" value={filters.type} options={[{ value: "", label: "All types" }, ...types.map((type) => ({ value: type, label: humanize(type) }))]} onChange={setFilter("type")} className={FILTER_CLASS} />
-        <Dropdown label="Handled by" value={filters.owner} options={[{ value: "", label: "Everyone" }, ...owners.map((id) => ({ value: id, label: nameOf(id) }))]} onChange={setFilter("owner")} className={FILTER_CLASS} />
-        <Dropdown label="Deal" value={filters.deal} options={[{ value: "", label: "All deals" }, ...dealIds.map((id) => ({ value: id, label: [buyerOf(id), dealOf(id)?.number].filter(Boolean).join(" · ") || "Deal" }))]} onChange={setFilter("deal")} className={FILTER_CLASS} />
-        <div className="sm:hidden">
-          <SegmentedControl options={tabs} value={status} onChange={setStatus} label="Status" />
+        {pickers}
+      </div>
+      {/* Phone and tablet (team review, 22 Dec): Open / Closed chips, the filter icon in the right corner; a tap shows the filters. */}
+      <div className="mb-4 lg:hidden">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <SegmentedControl options={tabs} value={status} onChange={setStatus} label="Status" phoneChips />
+          </div>
+          <FiltersButton isOpen={areFiltersOpen} count={filterCount} onToggle={() => setAreFiltersOpen((open) => !open)} />
         </div>
-        {/* Team review (21 Dec): no Escalated filter. */}
-        {isFiltered && (
-          <button type="button" onClick={() => (setFilters(NO_FILTERS), setSearch(""))} className="press h-10 rounded-full px-4 text-sm font-medium text-neutral-500 hover-white hover:text-black">
-            Clear
-          </button>
-        )}
+        {areFiltersOpen && <div className="animate-enter mt-2 flex flex-wrap items-center gap-2">{pickers}</div>}
       </div>
 
       {error && !requests ? (

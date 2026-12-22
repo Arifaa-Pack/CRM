@@ -92,7 +92,8 @@ export function FormCard({ title, submitLabel, canSubmit = true, onSubmit, onCan
           Cancel
         </Button>
         {/* Other actions on the same row, at the right (the user form's Reset authenticator and Unlock, 21 Dec). */}
-        {extraActions && <div className="ml-auto flex flex-wrap gap-2">{extraActions}</div>}
+        {/* Phone (team review, 22 Dec): the extra buttons (Reset authenticator, …) in their own row under a line, not squeezed beside Save. */}
+        {extraActions && <div className="ml-auto flex flex-wrap gap-2 max-sm:mt-2 max-sm:ml-0 max-sm:w-full max-sm:border-t max-sm:border-neutral-200 max-sm:pt-4">{extraActions}</div>}
       </div>
     </form>
   );

@@ -66,12 +66,7 @@ export function KanbanBoard({
     <>
       {/* Phone / tablet: stage tabs and a list instead of sideways columns (usability review, 18 Dec). */}
       <div className="lg:hidden">
-        <StageList
-          deals={deals}
-          ownerName={ownerName}
-          requestsByDeal={requestsByDeal}
-          onMove={onMove}
-        />
+        <StageList deals={deals} />
       </div>
       {/* Team review (21 Dec): the board fits the screen and each column scrolls on its own, so a long column never
           makes the page very tall and the sideways scrollbar stays in view. */}

@@ -5,8 +5,8 @@ import { type ReactNode, useState } from "react";
 import { STAGES, isClosedStage } from "@/config/stages";
 import { useSalespersonBoard } from "@/lib/api/admin";
 import { type Deal, type InboxItem, useDeals, useInbox } from "@/lib/api/crm";
-import { inboxKindLabel, inboxTabLabel, inboxTabOf } from "@/lib/api/tasks";
-import { capitalize, localIsoDate, personName } from "@/lib/format";
+import { inboxCompanyOf, inboxKindLabel, inboxTabLabel, inboxTabOf } from "@/lib/api/tasks";
+import { localIsoDate, personName } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
@@ -101,7 +101,8 @@ function InboxPanel({ items: unsorted, now, deals, refusedReason }: { items: Inb
       header={
         <header className="flex flex-wrap items-center justify-between gap-2">
           <h2 className={CAPS_LABEL}>Waiting for you · {items.length}</h2>
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Phone and tablet (team review, 22 Dec): the heading, a search box and the list; the filters are on the Inbox page. */}
+          <div className="hidden flex-wrap items-center gap-2 lg:flex">
             <SearchBox value={search} onChange={setSearch} placeholder="Search" small />
             <Dropdown label="Type" value={type} options={[{ value: "", label: "All types" }, ...types.map((kind) => ({ value: kind, label: inboxKindLabel(kind) }))]} onChange={setType} className={`${FILTER_CLASS} ${type ? "text-black" : "text-neutral-600"}`} />
             <Dropdown label="Due" value={due} options={DUE_OPTIONS} onChange={(next) => setDue(next as Due)} className={`${FILTER_CLASS} ${due ? "text-black" : "text-neutral-600"}`} />
@@ -109,15 +110,21 @@ function InboxPanel({ items: unsorted, now, deals, refusedReason }: { items: Inb
               View all
             </Link>
           </div>
+          <div className="w-full lg:hidden">
+            <SearchBox value={search} onChange={setSearch} placeholder="Search" small keepOnPhone />
+          </div>
         </header>
       }
-      mobileCard={(item) => (
-        <>
-          {/* The whole title, wrapped, not cut with "…" (team review, 22 Dec). */}
-          <p className="text-sm font-semibold wrap-break-word capitalize">{capitalize(item.title)}</p>
-          <p className="mt-0.5 truncate text-xs text-neutral-600 capitalize">{[buyerOf(item), item.deal_number].filter(Boolean).join(" · ")}</p>
-        </>
-      )}
+      // Phone and tablet (team review, 22 Dec): more than six waiting → a link to the rest on the Inbox page.
+      footer={
+        items.length > LIST_LIMIT && (
+          <Link href="/inbox" className="press mx-1 mt-1 mb-2 block rounded-full px-3 py-2.5 text-center text-sm font-semibold hover-white lg:hidden">
+            See all ({items.length}) →
+          </Link>
+        )
+      }
+      // Phone and tablet (team review, 22 Dec): only the company name; a tap opens the lead.
+      mobileCard={(item) => <p className="text-sm font-semibold wrap-break-word capitalize">{inboxCompanyOf(item) ?? buyerOf(item) ?? item.deal_number}</p>}
     />
   );
 }

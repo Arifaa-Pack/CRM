@@ -31,7 +31,7 @@ export function PipelineScreen() {
   // Kept after a refresh (team review, 18 Dec): the view in the address, the filters in the browser.
   // #180 (16 Dec): the pipeline shows the buyer first
   const [filters, setFilters] = useStoredState<PipelineFilters>("pipeline.filters", EMPTY_FILTERS);
-  const [view, setView] = useUrlTab<PipelineView>("view", "BUYERS");
+  const [view, setView] = useUrlTab<PipelineView>("view", "BOARD");
   // Kept here, not in the toolbar: a filter change reloads the deals, and the toolbar is re-created after that.
   const [areFiltersOpen, setFiltersOpen] = useState(false);
   const [isAddingDeal, setIsAddingDeal] = useState(false);
@@ -90,18 +90,18 @@ export function PipelineScreen() {
   return (
     <>
       <PageHeader title="Leads">
-        {/* Phone (team review, 22 Dec): the view switch on its own line, then New deal on the left and CSV / Excel on
-            the right; from a tablet up all in one row as before. */}
-        <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
-          <div className="max-sm:order-last max-sm:ml-auto">
+        {/* Phone and tablet (team review, 22 Dec): By buyer / Board / Table and New deal on one line; the download is
+            an icon beside the filters (PipelineToolbar). From a laptop up all in one row as before. */}
+        <div className="flex items-center gap-2 max-lg:w-full lg:flex-wrap">
+          <div className="max-lg:hidden">
             <ExportButtons entity="deals" />
           </div>
-          <div className="max-sm:order-first max-sm:basis-full">
+          <div className="max-lg:min-w-0 max-lg:flex-1">
             <ViewToggle view={view} onViewChange={switchView} />
           </div>
           {can(role, "CREATE_DEALS") && !isAddingDeal && (
-            <Button onClick={() => setIsAddingDeal(true)}>
-              <Plus className="size-4" /> New deal
+            <Button onClick={() => setIsAddingDeal(true)} aria-label="New deal" className="max-lg:size-10 max-lg:shrink-0 max-lg:px-0">
+              <Plus className="size-4" /> <span className="max-lg:hidden">New deal</span>
             </Button>
           )}
         </div>

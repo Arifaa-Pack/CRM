@@ -78,7 +78,17 @@ export function BuyerBoard({ cards, ownerName }: { cards: BuyerCard[]; ownerName
       onRowClick={(card) => setOpenBuyerId(card.contact_id)}
       minWidth={1080}
       emptyText="No buyers match"
-      // Team review (22 Dec): the same table on a phone as on a laptop (it scrolls sideways there).
+      showMoreOnPhone
+      // Phone and tablet (team review, 22 Dec): only the buyer's name; a tap opens their details.
+      // Team review (22 Dec): the name and one important fact, how many deals.
+      mobileCard={(card) => (
+        <>
+          <p className="text-sm font-semibold wrap-break-word">{nameOf(card)}</p>
+          <p className="mt-0.5 text-xs text-neutral-600">
+            {card.deals.length} {card.deals.length === 1 ? "deal" : "deals"}
+          </p>
+        </>
+      )}
     />
     {openCard && (
       <SideDrawer title={nameOf(openCard)} onClose={() => setOpenBuyerId(null)}>

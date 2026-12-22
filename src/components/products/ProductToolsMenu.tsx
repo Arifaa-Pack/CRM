@@ -28,7 +28,7 @@ export function ProductToolsMenu({ canUseWorkbook, onOpen }: { canUseWorkbook: b
       </Button>
       {isOpen && (
         // On a phone the button sits on the left, so the menu opens from its left edge and never leaves the screen.
-        <ul role="menu" className="animate-enter absolute top-full left-0 z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-3xl bg-white p-2 shadow-2xl ring-1 ring-black/5 md:right-0 md:left-auto">
+        <ul role="menu" className="animate-enter absolute top-full left-0 z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-3xl bg-white p-2 shadow-2xl ring-1 ring-black/5 lg:right-0 lg:left-auto">
           {TOOLS.filter((tool) => canUseWorkbook || !tool.needsWorkbook).map((tool) => (
             <li key={tool.id}>
               <button

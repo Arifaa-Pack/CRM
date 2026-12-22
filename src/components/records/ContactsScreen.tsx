@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { ROLE_LABEL, can, toRole } from "@/config/roles";
@@ -11,7 +11,8 @@ import { useDebounced } from "@/hooks/useDebounced";
 import { useSession } from "@/store/session";
 import { showToast } from "@/components/Toaster";
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
-import { ExportButtons } from "@/components/ExportButtons";
+import { ExportButtons, ExportIconMenu } from "@/components/ExportButtons";
+import { FiltersButton } from "@/components/pipeline/PipelineToolbar";
 import { CompanyEditor, ContactEditor } from "@/components/records/RecordEditors";
 import { UserEditor } from "@/components/settings/UsersSettings";
 import { useStaffAccounts } from "@/lib/api/admin";
@@ -63,6 +64,38 @@ function ViewChannelLink({ contactId }: { contactId: string }) {
   );
 }
 
+/** The label column of the phone company rows: "Name", "Type", … (team review, 22 Dec, like the shared picture). */
+const COMPANY_ROW_GRID = "grid grid-cols-[5.5rem_1fr] items-center gap-x-3 text-sm";
+
+/** Phone and tablet (team review, 22 Dec): a company's details, straight under its row, and an Action line to edit it. */
+function CompanyDetails({ company, onEdit }: { company: Company; onEdit: () => void }) {
+  const facts: [string, string][] = [
+    ["Type", company.customer_type ? humanize(company.customer_type) : "—"],
+    ["Location", locationOf(company) || "—"],
+    ["VAT / TRN", company.vat_trn ?? "—"],
+    ["Website", company.website ?? "—"],
+    ["Notes", company.notes ?? "—"],
+    ["Added", formatDate(company.created_at)],
+  ];
+  return (
+    // pl-10: lined up with the name, after the round arrow.
+    <dl className={`${COMPANY_ROW_GRID} gap-y-2.5 pl-10`}>
+      {facts.map(([label, value]) => (
+        <div key={label} className="contents">
+          <dt className="text-xs text-neutral-500">{label}</dt>
+          <dd className="min-w-0 wrap-break-word">{value}</dd>
+        </div>
+      ))}
+      <dt className="text-xs text-neutral-500">Action</dt>
+      <dd>
+        <button type="button" onClick={onEdit} aria-label="Edit company" title="Edit company" className="press grid size-9 place-items-center rounded-full border border-neutral-300 bg-white hover:border-black">
+          <Pencil className="size-4" />
+        </button>
+      </dd>
+    </dl>
+  );
+}
+
 /** §20.6 contacts and companies: search, open one to edit it, add a company. */
 export function ContactsScreen() {
   const { role, user } = useSession();
@@ -85,6 +118,7 @@ export function ContactsScreen() {
   // #182: /contacts?contact=<id> opens that contact (the link on a deal's "Probably ..." line)
   const [openId, setOpenId] = useState<string | null>(linked.get("contact") ?? linked.get("company"));
   const [isAddingCompany, setIsAddingCompany] = useState(false);
+  const [areFiltersOpen, setAreFiltersOpen] = useState(false);
   const editorRef = useRef<HTMLDivElement>(null);
   // The form opens above the list: bring it into view, or a tap low on a phone's list seems to do nothing.
   useEffect(() => {
@@ -157,6 +191,14 @@ export function ContactsScreen() {
     { label: "Added", cell: (company) => formatDate(company.created_at), width: "14%" },
   ];
 
+  // Phone and tablet (team review, 22 Dec): one simple row per person, the name and one grey line.
+  const phoneRow = (name: string, line?: string | null) => (
+    <>
+      <p className="truncate text-sm font-semibold">{name}</p>
+      {line && <p className="mt-0.5 truncate text-xs text-neutral-600">{line}</p>}
+    </>
+  );
+
   const active = listsClients ? contacts : showTeam ? staff : companies;
   // An opened row is loaded on its own (GET /v1/contacts/{id}), so the form shows the contact as it is now.
   const openContact = useContact(listsClients ? openId : null);
@@ -167,16 +209,40 @@ export function ContactsScreen() {
   return (
     <>
       <PageHeader title="Contacts" subtitle={listsClients ? "A contact is added with its first deal" : undefined}>
-        <SegmentedControl options={TABS} value={tab} onChange={switchTab} label="Records" />
+        <div className="hidden lg:block">
+          <SegmentedControl options={TABS} value={tab} onChange={switchTab} label="Records" />
+        </div>
       </PageHeader>
 
       {tab === "contacts" && canSeeTeam && (
-        <div className="mb-4">
+        <div className="mb-4 hidden lg:block">
           <SegmentedControl options={GROUPS} value={group} onChange={switchGroup} label="Who" />
         </div>
       )}
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      {/* Phone and tablet (team review, 22 Dec): Contacts / Companies on the left and icons only in the right corner, on one
+          line: filters (All / Internal Team / Client show on a tap), download, and + to add a company. */}
+      <div className="mb-4 lg:hidden">
+        <div className="flex items-center gap-2">
+          <div className="mr-auto min-w-0">
+            <SegmentedControl options={TABS} value={tab} onChange={switchTab} label="Records" phoneChips />
+          </div>
+          {tab === "contacts" && canSeeTeam && <FiltersButton isOpen={areFiltersOpen} count={group === "all" ? 0 : 1} onToggle={() => setAreFiltersOpen((open) => !open)} />}
+          {!showTeam && <ExportIconMenu entity={tab} alignRight />}
+          {tab === "companies" && (
+            <Button aria-label="Add company" onClick={() => (setIsAddingCompany(true), setOpenId(null))} className="size-10 px-0!">
+              <Plus className="size-4" />
+            </Button>
+          )}
+        </div>
+        {tab === "contacts" && canSeeTeam && areFiltersOpen && (
+          <div className="animate-enter mt-2">
+            <SegmentedControl options={GROUPS} value={group} onChange={switchGroup} label="Who" />
+          </div>
+        )}
+      </div>
+
+      <div className="mb-4 hidden flex-wrap items-center gap-2 lg:flex">
         <SearchBox value={search} onChange={setSearch} placeholder="Search" />
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {tab === "companies" && (
@@ -230,13 +296,24 @@ export function ContactsScreen() {
             // A client opens their contact form, a team member their staff form.
             onRowClick={(person) => (person.kind === "client" ? (setOpenStaffId(null), setOpenId(person.contact.id)) : (setOpenId(null), setOpenStaffId(person.member.id)))}
             emptyText="No contacts found"
+            mobileCard={(person) => phoneRow(nameOf(person), person.kind === "staff" ? "Internal Team" : person.contact.company?.name)}
+            showMoreOnPhone
           />
         ) : (
           <LoadingState />
         )
       ) : listsClients ? (
         contacts.data ? (
-          <DataTable rows={contacts.data} columns={contactColumns} rowKey={(contact) => contact.id} activeKey={openId} onRowClick={(contact) => setOpenId(contact.id)} emptyText="No contacts found" />
+          <DataTable
+            rows={contacts.data}
+            columns={contactColumns}
+            rowKey={(contact) => contact.id}
+            activeKey={openId}
+            onRowClick={(contact) => setOpenId(contact.id)}
+            emptyText="No contacts found"
+            mobileCard={(contact) => phoneRow(contact.full_name ?? "—", contact.company?.name)}
+            showMoreOnPhone
+          />
         ) : (
           <LoadingState />
         )
@@ -249,12 +326,34 @@ export function ContactsScreen() {
             activeKey={openStaffId}
             onRowClick={(member) => setOpenStaffId(member.id)}
             emptyText="No staff found"
+            mobileCard={(member) => phoneRow(personName(member.full_name), ROLE_LABEL[toRole(member.role)])}
+            showMoreOnPhone
           />
         ) : (
           <LoadingState />
         )
       ) : companyRows ? (
-        <DataTable rows={companyRows} columns={companyColumns} rowKey={(company) => company.id} activeKey={openId} onRowClick={(company) => (setOpenId(company.id), setIsAddingCompany(false))} emptyText="No companies found" />
+        <DataTable
+          rows={companyRows}
+          columns={companyColumns}
+          rowKey={(company) => company.id}
+          activeKey={openId}
+          onRowClick={(company) => (setOpenId(company.id), setIsAddingCompany(false))}
+          emptyText="No companies found"
+          mobileCard={(company) => (
+            <span className={COMPANY_ROW_GRID}>
+              <span className="text-xs text-neutral-500">Name</span>
+              {/* Team review (22 Dec): one important fact under the name, where the company is. */}
+              <span className="min-w-0">
+                <span className="block truncate font-semibold">{company.name}</span>
+                {locationOf(company) && <span className="mt-0.5 block truncate text-xs text-neutral-600">{locationOf(company)}</span>}
+              </span>
+            </span>
+          )}
+          phoneArrowFirst
+          phoneExpanded={(company) => <CompanyDetails company={company} onEdit={() => (setOpenId(company.id), setIsAddingCompany(false))} />}
+          showMoreOnPhone
+        />
       ) : (
         <LoadingState />
       )}

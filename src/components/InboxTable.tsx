@@ -56,7 +56,7 @@ export function InboxDrawer({ item, now, buyerName, onClose }: { item: InboxItem
   ];
   return (
     <SideDrawer title={<span className="capitalize">{capitalize(item.title)}</span>} subtitle={item.title_en ? <TranslatedLine text={item.title_en} /> : undefined} onClose={onClose}>
-      <dl className="panel grid grid-cols-[7rem_1fr] gap-x-4 gap-y-3 p-5 text-sm">
+      <dl className="panel grid grid-cols-[7rem_1fr] gap-x-4 gap-y-3 p-5 text-sm max-lg:grid-cols-[4.5rem_1fr] max-lg:p-4">
         {facts.map(([label, value]) => (
           <div key={label} className="contents">
             <dt className="text-xs font-bold tracking-wide uppercase">{label}</dt>

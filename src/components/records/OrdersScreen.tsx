@@ -11,7 +11,8 @@ import { formatDate, humanize } from "@/lib/format";
 import { useSession } from "@/store/session";
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { SideDrawer } from "@/components/SideDrawer";
-import { ExportButtons } from "@/components/ExportButtons";
+import { ExportButtons, ExportIconMenu } from "@/components/ExportButtons";
+import { FiltersButton } from "@/components/pipeline/PipelineToolbar";
 import { OrderNextStep, OrderProgress, statusLine } from "@/components/orders/OrderFlow";
 import { ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
 import { useUrlTab } from "@/hooks/useRemembered";
@@ -62,6 +63,7 @@ export function OrdersScreen() {
   const { role } = useSession();
   const [status, setStatus] = useUrlTab<Filter>("tab", "", FILTERS.map((filter) => filter.id));
   const [search, setSearch] = useState("");
+  const [areFiltersOpen, setAreFiltersOpen] = useState(false);
   const { data: orders, error } = useOrders(status);
   // Every order once, for the counts on the tabs (the list itself is filtered by the backend).
   const { data: allOrders } = useOrders("");
@@ -98,9 +100,24 @@ export function OrdersScreen() {
   return (
     <>
       <PageHeader title="Orders">
-        <ExportButtons entity="orders" />
+        <div className="hidden lg:block">
+          <ExportButtons entity="orders" />
+        </div>
       </PageHeader>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      {/* Phone and tablet (team review, 22 Dec): the filter and download icons in the right corner; a tap on the filter
+          icon shows the status picker. */}
+      <div className="mb-4 lg:hidden">
+        <div className="flex items-center justify-end gap-2">
+          <FiltersButton isOpen={areFiltersOpen} count={status ? 1 : 0} onToggle={() => setAreFiltersOpen((open) => !open)} />
+          <ExportIconMenu entity="orders" alignRight />
+        </div>
+        {areFiltersOpen && (
+          <div className="animate-enter mt-2">
+            <SegmentedControl options={tabs} value={status} onChange={setStatus} label="Status" />
+          </div>
+        )}
+      </div>
+      <div className="mb-4 hidden flex-wrap items-center gap-2 lg:flex">
         <SearchBox value={search} onChange={setSearch} placeholder="Search" />
         <div className="w-full max-w-full overflow-x-auto lg:w-auto">
           <SegmentedControl options={tabs} value={status} onChange={setStatus} label="Status" />
@@ -129,11 +146,12 @@ export function OrdersScreen() {
           minWidth={600}
           mobileCard={(order) => (
             <>
+              {/* Team review (22 Dec): the buyer and the deal number on the right, then one important fact, the status. */}
               <p className="flex justify-between gap-3 text-sm font-medium">
                 <span className="truncate">{buyerOf(order) ?? order.number}</span>
-                <span className="shrink-0 text-xs text-neutral-500">{statusLabel(order.status)}</span>
+                {dealNumberOf(order) && <span className="shrink-0 text-xs text-neutral-500">{dealNumberOf(order)}</span>}
               </p>
-              <p className="mt-0.5 truncate text-xs text-neutral-500">{[dealNumberOf(order), formatDate(order.created_at)].filter(Boolean).join(" · ")}</p>
+              <p className="mt-0.5 text-xs text-neutral-600">{statusLabel(order.status)}</p>
             </>
           )}
         />

@@ -15,7 +15,9 @@ import { useDismiss } from "@/hooks/useDismiss";
 import { useNow } from "@/hooks/useNow";
 import { openCommandPalette } from "@/components/CommandPalette";
 import { NotificationList } from "@/components/NotificationList";
+import { SearchBox } from "@/components/DataTable";
 import { PAGE_TITLE_SLOT } from "@/components/PageTitle";
+import { phoneTitleFor } from "@/components/Sidebar";
 import { PricingNeededTag, TranslatedLine } from "@/components/lists";
 import { Avatar, SegmentedControl } from "@/components/ui";
 import { POPOVER_SPRING } from "@/config/motion";
@@ -28,10 +30,13 @@ function AttentionBell() {
   const now = useNow();
   const [isOpen, setIsOpen] = useState(false);
   const [tab, setTab] = useState<"NOTIFICATIONS" | "ATTENTION" | null>(null);
+  const [search, setSearch] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
   useDismiss(containerRef, isOpen, useCallback(() => setIsOpen(false), []));
   // Pricing needed first, then overdue, then by due time: the same order as the Inbox.
   const items = [...(inbox ?? [])].sort(byAttention);
+  const needle = search.trim().toLowerCase();
+  const shownItems = needle ? items.filter((item) => [item.title, item.title_en, item.deal_number, inboxKindLabel(item.kind)].join(" ").toLowerCase().includes(needle)) : items;
   const pricingCount = items.filter((item) => isPricingNeeded(item.kind)).length;
   const unread = notifications?.unread ?? 0;
   const count = unread + items.length;
@@ -73,14 +78,18 @@ function AttentionBell() {
             <div className="px-1 pt-1 pb-3">
               <SegmentedControl options={tabs} value={shownTab} onChange={setTab} label="Bell" fill />
             </div>
+            {/* Team review (22 Dec): one search box for both tabs. */}
+            <div className="px-1 pb-3 [&_label]:sm:w-full">
+              <SearchBox value={search} onChange={setSearch} placeholder="Search" small keepOnPhone />
+            </div>
             {shownTab === "NOTIFICATIONS" ? (
-              <NotificationList items={notifications?.items ?? []} unread={unread} now={now} onOpen={() => setIsOpen(false)} />
+              <NotificationList items={notifications?.items ?? []} unread={unread} now={now} onOpen={() => setIsOpen(false)} search={search} />
             ) : (
               <>
               {/* Every item, so the list matches the number on the bell; a long list scrolls inside the box. */}
               {/* Usability review (18 Dec): a wider, solid box; each row shows its whole title (up to two lines) with room around it. */}
               <div className="scroll-thin max-h-[26rem] space-y-0.5 overflow-y-auto">
-              {items.map((item) => (
+              {shownItems.map((item) => (
                 <Link
                   key={`${item.kind}-${item.ref_id}`}
                   href={`/deals/${item.deal_id}`}
@@ -102,6 +111,7 @@ function AttentionBell() {
               ))}
               </div>
               {items.length === 0 && <p className="px-3 pb-4 text-sm text-neutral-400">Nothing needs you right now.</p>}
+              {items.length > 0 && shownItems.length === 0 && <p className="px-3 pb-4 text-sm text-neutral-400">Nothing matches your search.</p>}
               {items.length > 0 && (
                 <Link href="/inbox" onClick={() => setIsOpen(false)} className="press mt-2 block rounded-full px-3 py-2.5 text-center text-xs font-medium text-neutral-600 hover-white hover:text-black">
                   Open inbox
@@ -134,12 +144,21 @@ function EmailCodeNotice() {
   );
 }
 
-/** Leads has its own search, owner and filters, so the deal search is left out of the bar there (usability review, 18 Dec). */
+/**
+ * Leads has its own search, owner and filters, so the deal search is left out of the bar there from a laptop up
+ * (usability review, 18 Dec); on a phone or tablet the page's own search is hidden, so the bar keeps it (22 Dec).
+ */
 const PAGES_WITHOUT_SEARCH = ["/pipeline"];
 
 /** Reads the URL, so it waits inside Suspense: deal pages are made at runtime (the Sidebar does the same). */
 function SearchForPage() {
-  return PAGES_WITHOUT_SEARCH.includes(usePathname()) ? null : <GlobalSearchButton />;
+  return PAGES_WITHOUT_SEARCH.includes(usePathname()) ? (
+    <div className="lg:hidden">
+      <GlobalSearchButton />
+    </div>
+  ) : (
+    <GlobalSearchButton />
+  );
 }
 
 function GlobalSearchButton() {
@@ -148,26 +167,41 @@ function GlobalSearchButton() {
       onClick={openCommandPalette}
       aria-label="Global search: deals, contacts, companies, products and orders"
       title="Search deals, contacts, companies, products and orders (Ctrl+K)"
-      className="group press glass flex h-11 flex-1 items-center gap-3 rounded-full py-1.5 pr-4 pl-1.5 text-sm text-neutral-400 shadow-sm hover-white hover:text-black max-sm:size-11 max-sm:flex-none max-sm:justify-center max-sm:p-0 lg:w-80 lg:flex-none"
+      className="group press glass flex h-11 flex-1 items-center gap-3 rounded-full py-1.5 pr-4 pl-1.5 text-sm text-neutral-400 shadow-sm hover-white hover:text-black max-lg:size-11 max-lg:flex-none max-lg:justify-center max-lg:p-0 lg:w-80 lg:flex-none"
     >
       <span className="grid size-8 place-items-center rounded-full bg-black text-white transition-transform duration-500 group-hover:rotate-90">
         <Search className="size-3.5" />
       </span>
       {/* Looks like the other search boxes' placeholder (usability review, 18 Dec). */}
-      {/* On a phone only the round icon shows, beside the bell, so it isn't mistaken for the page's own search (22 Dec). */}
-      <span className="min-w-0 flex-1 truncate text-left font-semibold tracking-wide text-neutral-600 group-hover:text-black max-sm:hidden">Global Search</span>
+      {/* On a phone or tablet only the round icon shows, beside the bell, so it isn't mistaken for the page's own search (22 Dec). */}
+      <span className="min-w-0 flex-1 truncate text-left font-semibold tracking-wide text-neutral-600 group-hover:text-black max-lg:hidden">Global Search</span>
     </button>
   );
 }
 
-export function TopBar() {
+/** The global search and the bell: in this bar from a tablet up, in the phone top bar (Sidebar) below that. */
+export function PhoneActions() {
   return (
-    <header className="flex flex-wrap items-center justify-between gap-2 px-1 pt-1 pb-4 sm:flex-nowrap md:px-4 md:pb-5">
-      {/* The page's title is drawn here (PageTitle). On a phone the title, the round search button and the bell share one
-          line. */}
-      <div id={PAGE_TITLE_SLOT} className="min-w-0 flex-1 sm:max-w-[60%] sm:flex-none sm:shrink-0" />
+    <>
+      <Suspense fallback={<GlobalSearchButton />}>
+        <SearchForPage />
+      </Suspense>
+      <AttentionBell />
+    </>
+  );
+}
+
+export function TopBar() {
+  // Phone (team review, 22 Dec): a main page's name is in the top bar beside the logo, so not again here; the
+  // Overview keeps its greeting.
+  const pathname = usePathname();
+  const isNamedInPhoneBar = pathname !== "/" && phoneTitleFor(pathname) !== null;
+  return (
+    <header className={`flex flex-wrap items-center justify-between gap-2 px-1 pt-1 pb-4 sm:flex-nowrap md:px-4 md:pb-5 ${isNamedInPhoneBar ? "max-md:pt-0 max-md:pb-1" : ""}`}>
+      {/* The page's title is drawn here (PageTitle). On a phone the search and the bell sit in the top bar above. */}
+      <div id={PAGE_TITLE_SLOT} className={`min-w-0 flex-1 lg:max-w-[60%] lg:flex-none lg:shrink-0 ${isNamedInPhoneBar ? "max-md:hidden" : ""}`} />
       <EmailCodeNotice />
-      <div className="contents sm:flex sm:min-w-0 sm:flex-1 sm:items-center sm:justify-end sm:gap-2">
+      <div className="hidden md:flex md:min-w-0 md:items-center md:justify-end md:gap-2 lg:flex-1">
         <Suspense fallback={<GlobalSearchButton />}>
           <SearchForPage />
         </Suspense>

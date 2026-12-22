@@ -121,9 +121,10 @@ export function DealDetail({ id }: { id: string }) {
         <div className="flex min-w-0 items-center gap-4">
           <Avatar name={title} size="lg" inverted />
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-3">
+            {/* Phone and tablet (team review, 22 Dec): a smaller name, the tags close under it. */}
+            <div className="flex flex-wrap items-center gap-3 max-lg:gap-x-2 max-lg:gap-y-1.5">
               {/* A long name with no spaces breaks onto the next line instead of running off the screen; at most 3 lines. */}
-              <h1 className="line-clamp-3 min-w-0 text-4xl font-light tracking-tight wrap-anywhere md:text-5xl" title={title}>
+              <h1 className="line-clamp-3 min-w-0 text-4xl font-light tracking-tight wrap-anywhere max-lg:text-2xl max-lg:font-normal md:text-5xl" title={title}>
                 {title}
               </h1>
               <StageTag stage={deal.stage} />
@@ -134,9 +135,10 @@ export function DealDetail({ id }: { id: string }) {
               {deal.quotation_in_progress && <span className="rounded-full border border-black px-2.5 py-1 text-[10px] font-semibold">Quotation in progress</span>}
               {deal.taken_over_by && <span className="rounded-full bg-black px-2.5 py-1 text-[10px] font-semibold text-white">Taken over by {nameOf(deal.taken_over_by)}</span>}
             </div>
-            <p className="mt-1 text-sm text-neutral-500">
-              {deal.number}
-              <DealStarted dealId={deal.id} prefix=" · Created " className="font-normal" />
+            <p className="mt-1 text-sm text-neutral-500 max-lg:text-xs">
+              {/* Phone and tablet (team review, 22 Dec): no deal number on this line. */}
+              <span className="max-lg:hidden">{deal.number} · </span>
+              <DealStarted dealId={deal.id} prefix="Created " className="font-normal" />
               {productLabel && ` · ${productLabel}`}
             </p>
           </div>

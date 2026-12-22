@@ -4,13 +4,13 @@ import { Check, X } from "lucide-react";
 import { useState } from "react";
 import { can } from "@/config/roles";
 import { type StockItem, setStock, useProducts, useStock } from "@/lib/api/catalogue";
-import { formatCount, humanize, tidyCategory, unitLabel } from "@/lib/format";
+import { formatCount, humanize, tidyCategory } from "@/lib/format";
 import { useSession } from "@/store/session";
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { Dropdown } from "@/components/Dropdown";
 import { INPUT } from "@/components/forms";
 import { CONTROL, ClearFiltersButton, FiltersButton } from "@/components/pipeline/PipelineToolbar";
-import { ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
+import { CAPS_LABEL, ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
 import { useUrlTab } from "@/hooks/useRemembered";
 import { CsvButton } from "@/components/ExportButtons";
 
@@ -39,7 +39,7 @@ function QuantityInput({ item, value, onChange, onEnter }: { item: StockItem; va
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => event.key === "Enter" && onEnter()}
-        aria-label={`Quantity on hand (${unitLabel(item.unit)})`}
+        aria-label={`Quantity on hand (${item.unit})`}
         className={`${INPUT} h-9 tabular-nums`}
       />
     </span>
@@ -98,7 +98,7 @@ export function StockScreen() {
     // Team review (21 Dec): the type (Finished…) in its own column, headed Status.
     { label: "Status", cell: (item) => humanize(item.item_type), width: "12%" },
     // Its own column (team request), so the numbers are plain counts in this unit.
-    { label: "Unit", cell: (item) => unitLabel(item.unit), width: "15%" },
+    { label: "Unit", cell: (item) => item.unit, width: "15%" },
     { label: "On hand", cell: onHand, width: "15%" },
     { label: "Available", cell: (item) => <span className="font-semibold">{formatCount(availableOf(item))}</span>, width: "14%" },
     { label: "", cell: actions, width: "14%" },
@@ -112,7 +112,7 @@ export function StockScreen() {
   // The filters list what this tab holds, A to Z.
   const sortedSet = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
   const itemOptions = sortedSet(ofKind.map(nameOf)).map((name) => ({ value: name, label: name }));
-  const unitOptions = sortedSet(ofKind.map((item) => item.unit)).map((value) => ({ value, label: unitLabel(value) }));
+  const unitOptions = sortedSet(ofKind.map((item) => item.unit)).map((value) => ({ value, label: value }));
   const filterCount = Number(Boolean(itemName)) + Number(Boolean(unit));
   const picker = "min-w-0 flex-1 px-4 sm:flex-none";
   const tabs = (Object.keys(KIND_LABEL) as Kind[]).map((id) => ({ id, label: `${KIND_LABEL[id]} (${stock?.filter((item) => id === "all" || item.item_type === id).length ?? 0})` }));
@@ -120,16 +120,23 @@ export function StockScreen() {
   return (
     <>
       <PageHeader title="Inventory">
-        {stock && <SegmentedControl options={tabs} value={kind} onChange={(next) => (setKind(next), setItemName(""))} label="Kind" />}
+        {/* Phone and tablet (team review, 22 Dec): the tab bar, full width under the title. */}
+        {stock && (
+          <div className="w-full lg:w-auto">
+            <SegmentedControl options={tabs} value={kind} onChange={(next) => (setKind(next), setItemName(""))} label="Kind" phoneChips />
+          </div>
+        )}
       </PageHeader>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      {/* Phone and tablet (team review, 22 Dec): the filter and download icons in the right corner. */}
+      <div className="mb-4 flex flex-wrap items-center gap-2 max-lg:justify-end">
         <SearchBox value={search} onChange={setSearch} placeholder="Search" />
         <FiltersButton isOpen={areFiltersOpen} count={filterCount} onToggle={() => setFiltersOpen((open) => !open)} />
         {filterCount > 0 && <ClearFiltersButton onClear={() => (setItemName(""), setUnit(""))} />}
         <CsvButton
+          iconOnPhone
           fileName="inventory"
           rows={shown}
-          columns={[["Item", nameOf], ["Kind", (item) => humanize(item.item_type)], ["Unit", (item) => unitLabel(item.unit)], ["On hand", (item) => item.quantity], ["Available", availableOf]]}
+          columns={[["Item", nameOf], ["Kind", (item) => humanize(item.item_type)], ["Unit", (item) => item.unit], ["On hand", (item) => item.quantity], ["Available", availableOf]]}
         />
         {areFiltersOpen && (
           <div className="animate-enter flex w-full flex-wrap items-center gap-2">
@@ -148,7 +155,44 @@ export function StockScreen() {
       {error && !stock ? (
         <ErrorState message={error.message} />
       ) : stock ? (
-        <DataTable rows={shown} columns={columns} rowKey={(item) => item.id} minWidth={900} emptyText="No stock yet" />
+        <DataTable
+          rows={shown}
+          columns={columns}
+          rowKey={(item) => item.id}
+          minWidth={900}
+          emptyText="No stock yet"
+          // Phone and tablet (team review, 22 Dec): the item name only; a tap opens its numbers and Edit under it.
+          mobileCard={(item) => (
+            <>
+              <p className="truncate text-sm font-semibold">{nameOf(item)}</p>
+              {/* Team review (22 Dec): one important fact, what can still be promised. */}
+              <p className="mt-0.5 text-xs text-neutral-600">
+                Available {formatCount(availableOf(item))} of {formatCount(item.quantity)}
+              </p>
+            </>
+          )}
+          phoneExpanded={(item) => (
+            <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5">
+              <dl className="grid grid-cols-[5.5rem_1fr] items-center gap-x-3 gap-y-2.5 text-sm">
+                {(
+                  [
+                    ["Status", humanize(item.item_type)],
+                    ["Unit", item.unit],
+                    ["On hand", onHand(item)],
+                    ["Available", <span key="available" className="font-semibold">{formatCount(availableOf(item))}</span>],
+                  ] as const
+                ).map(([label, value]) => (
+                  <div key={label} className="contents">
+                    <dt className={CAPS_LABEL}>{label}</dt>
+                    <dd className="min-w-0 wrap-break-word">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              {canEdit && <div className="mt-4">{actions(item)}</div>}
+            </div>
+          )}
+          showMoreOnPhone
+        />
       ) : (
         <LoadingState />
       )}

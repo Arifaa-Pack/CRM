@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { can, type Role } from "@/config/roles";
 import { stageLabel } from "@/config/stages";
 import { useProducts } from "@/lib/api/catalogue";
-import { useDeals } from "@/lib/api/crm";
+import { useBuyers, useDeals } from "@/lib/api/crm";
 import { useCompanies, useContacts, useOrders } from "@/lib/api/records";
 import { humanize } from "@/lib/format";
+import { useSession } from "@/store/session";
+import { NAV_ITEMS } from "@/components/Sidebar";
+import { tabsFor } from "@/components/settings/SettingsScreen";
 
 export interface SearchResult {
   key: string;
@@ -22,10 +26,26 @@ const TYPING_PAUSE_MS = 250;
 const MIN_SERVER_QUERY = 2;
 
 const matches = (needle: string, ...texts: (string | null | undefined)[]) => texts.join(" ").toLowerCase().includes(needle);
+const ALL_BUYERS = {};
+
+/** Team review (22 Dec): the pages, Settings sections and Catalog tabs the role can open, so "channel" finds Channels. */
+function placesFor(role: Role): SearchResult[] {
+  const pages = NAV_ITEMS.filter((item) => !item.permission || can(role, item.permission)).map((item) => ({ key: `page-${item.href}`, title: item.label, subtitle: "Page", trailing: "Page", href: item.href }));
+  const settings = can(role, "OPEN_SETTINGS") ? tabsFor(role).map((tab) => ({ key: `settings-${tab.id}`, title: tab.label, subtitle: "Settings", trailing: "Settings", href: `/settings?tab=${tab.id}` })) : [];
+  const catalogTabs = [
+    { view: "ERP_ITEMS", label: "ERP items", show: can(role, "SEE_ERP_ITEMS") },
+    { view: "ERP_COSTS", label: "ERP costs", show: can(role, "SEE_ERP_COSTS") },
+    { view: "REPRICE", label: "Reprice", show: can(role, "REPRICE_QUOTES") },
+  ]
+    .filter((tab) => tab.show)
+    .map((tab) => ({ key: `catalog-${tab.view}`, title: tab.label, subtitle: "Catalog", trailing: "Catalog", href: `/products?view=${tab.view}` }));
+  return [...pages, ...settings, ...catalogTabs];
+}
 
 /**
  * Team review (18 Dec): one search over deals, contacts, companies, products and orders; each result opens its page.
  * Deals, products and orders are filtered from their loaded lists; contacts and companies come from the backend.
+ * 22 Dec: also the pages and sections (placesFor) and the buyers by name, phone or email.
  */
 export function useGlobalSearch(query: string): SearchResult[] {
   const needle = query.trim().toLowerCase();
@@ -35,7 +55,9 @@ export function useGlobalSearch(query: string): SearchResult[] {
     return () => clearTimeout(timer);
   }, [needle]);
 
+  const { role } = useSession();
   const { data: deals } = useDeals();
+  const { data: buyers } = useBuyers(needle ? ALL_BUYERS : null);
   const { data: contacts } = useContacts(serverQuery || null);
   const { data: companies } = useCompanies(serverQuery || null);
   const { data: products } = useProducts();
@@ -48,8 +70,13 @@ export function useGlobalSearch(query: string): SearchResult[] {
   // With nothing typed, the latest deals only (the pages are already in the side menu).
   if (!needle) return dealResults;
 
+  const placeResults = placesFor(role).filter((place) => matches(needle, place.title, place.subtitle));
+  const buyerResults = (buyers ?? [])
+    .filter((buyer) => matches(needle, buyer.name, buyer.company?.name, buyer.phone, buyer.email))
+    .slice(0, RESULTS_PER_KIND)
+    .map((buyer) => ({ key: `contact-${buyer.contact_id}`, title: buyer.name || buyer.email || buyer.phone || "Unnamed buyer", subtitle: [buyer.company?.name, buyer.email ?? buyer.phone].filter(Boolean).join(" · "), trailing: "Buyer", href: `/contacts?contact=${buyer.contact_id}` }));
   const contactResults = serverQuery
-    ? (contacts ?? []).slice(0, RESULTS_PER_KIND).map((contact) => ({ key: `contact-${contact.id}`, title: contact.full_name || contact.email || "Unnamed contact", subtitle: [contact.designation, contact.email].filter(Boolean).join(" · "), trailing: "Contact", href: `/contacts?contact=${contact.id}` }))
+    ? (contacts ?? []).filter((contact) => !buyerResults.some((buyer) => buyer.key === `contact-${contact.id}`)).slice(0, RESULTS_PER_KIND).map((contact) => ({ key: `contact-${contact.id}`, title: contact.full_name || contact.email || "Unnamed contact", subtitle: [contact.designation, contact.email].filter(Boolean).join(" · "), trailing: "Contact", href: `/contacts?contact=${contact.id}` }))
     : [];
   const companyResults = serverQuery
     ? (companies ?? []).slice(0, RESULTS_PER_KIND).map((company) => ({ key: `company-${company.id}`, title: company.name, subtitle: [company.city, company.country_code].filter(Boolean).join(", "), trailing: "Company", href: `/contacts?company=${company.id}` }))
@@ -64,5 +91,5 @@ export function useGlobalSearch(query: string): SearchResult[] {
     .slice(0, RESULTS_PER_KIND)
     .map((order) => ({ key: `order-${order.id}`, title: order.number, subtitle: [dealOf(order.deal_id)?.buyer_name, humanize(order.status)].filter(Boolean).join(" · "), trailing: "Order", href: `/deals/${order.deal_id}` }));
 
-  return [...dealResults, ...contactResults, ...companyResults, ...productResults, ...orderResults];
+  return [...placeResults, ...dealResults, ...buyerResults, ...contactResults, ...companyResults, ...productResults, ...orderResults];
 }

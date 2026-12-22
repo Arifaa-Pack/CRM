@@ -3,14 +3,17 @@
 import { AnimatePresence } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { isClosedStage, stageLabel } from "@/config/stages";
 import type { Deal } from "@/lib/api/crm";
 import { formatHour, formatRelative } from "@/lib/format";
 import { DealRow, EmptyRow, Panel } from "@/components/lists";
-import { TABLE_BODY, TABLE_HEAD_ROW } from "@/components/DataTable";
+import { SearchBox, TABLE_BODY } from "@/components/DataTable";
 import { CAPS_LABEL } from "@/components/ui";
 
 const UPCOMING_LIMIT = 5;
+/** Phone and tablet (team review, 22 Dec): at most five per group, then "See all"; a search shows every match. */
+const PHONE_GROUP_LIMIT = 5;
 
 /** Open deals with a next action, split the way the spec asks: overdue, today, upcoming. */
 export function groupFollowUps(deals: Deal[], now: number) {
@@ -52,46 +55,49 @@ function Group({ group, ownerName }: { group: FollowUpGroup; ownerName: (id: str
   );
 }
 
-/** Team review (22 Dec): on a phone one real table (deal, when, stage, owner), each group a heading row, so the columns line up. */
-function PhoneTable({ groups, ownerName }: { groups: FollowUpGroup[]; ownerName: (id: string | null) => string }) {
+/**
+ * Phone and tablet (team review, 22 Dec): like the Waiting for you list, only the buyer under each group heading; a
+ * tap opens the deal. The deal list has no company name, so the buyer's name shows (the deal number when unknown).
+ */
+function PhoneList({ groups: allGroups }: { groups: FollowUpGroup[] }) {
   const router = useRouter();
+  const [search, setSearch] = useState("");
+  const needle = search.trim().toLowerCase();
+  const groups = allGroups.map((group) =>
+    needle
+      ? { ...group, total: undefined, items: group.items.filter(({ deal }) => `${deal.buyer_name ?? ""} ${deal.number}`.toLowerCase().includes(needle)) }
+      : { ...group, total: group.total ?? group.items.length, items: group.items.slice(0, PHONE_GROUP_LIMIT) },
+  );
+  const isCut = groups.some((group) => (group.total ?? 0) > group.items.length);
   return (
-    // Deal and When stay on one line; Stage and Owner may wrap, so all four columns fit a phone without scrolling.
-    <div className="scroll-thin overflow-x-auto px-2 pb-3">
-      <table className="w-full text-sm wrap-normal">
-        <thead>
-          <tr className={TABLE_HEAD_ROW}>
-            {["Deal", "When", "Stage", "Owner"].map((heading) => (
-              <th key={heading} scope="col" className="px-2 py-2 whitespace-nowrap">
-                {heading}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        {groups.map((group) =>
-          group.items.length ? (
-            <tbody key={group.title} className={TABLE_BODY}>
-              <tr>
-                <td colSpan={4} className={`px-2 pt-3 pb-1.5 whitespace-nowrap ${CAPS_LABEL}`}>
-                  {group.title} · {countText(group)}
-                </td>
-              </tr>
+    <div className="px-2 pb-3">
+      <div className="px-3 pb-1">
+        <SearchBox value={search} onChange={setSearch} placeholder="Search" small keepOnPhone />
+      </div>
+      {needle && groups.every((group) => !group.items.length) && <p className="px-3 py-3 text-sm text-neutral-500">Nothing matches</p>}
+      {groups.map((group) =>
+        group.items.length ? (
+          <div key={group.title}>
+            <p className={`px-3 pt-3 pb-1 ${CAPS_LABEL}`}>
+              {group.title} · {countText(group)}
+            </p>
+            <ul className={TABLE_BODY}>
               {group.items.map((item) => (
-                <tr key={item.deal.id} onClick={() => router.push(`/deals/${item.deal.id}`)} className="cursor-pointer">
-                  <td className="px-2 py-2.5 font-semibold whitespace-nowrap">
-                    <Link href={`/deals/${item.deal.id}`} onClick={(event) => event.stopPropagation()}>
-                      {item.deal.number}
-                    </Link>
-                  </td>
-                  <td className={`px-2 py-2.5 whitespace-nowrap tabular-nums ${group.isUrgent ? "font-bold text-black" : "font-medium"}`}>{group.trailingFor(item)}</td>
-                  <td className="px-2 py-2.5 font-medium">{stageLabel(item.deal.stage)}</td>
-                  <td className="px-2 py-2.5 font-medium">{ownerName(item.deal.owner_user_id)}</td>
-                </tr>
+                <li key={item.deal.id}>
+                  <button type="button" onClick={() => router.push(`/deals/${item.deal.id}`)} className="press block w-full rounded-2xl px-3 py-3 text-left text-sm font-semibold wrap-break-word capitalize transition-colors hover-white">
+                    {item.deal.buyer_name || item.deal.number}
+                  </button>
+                </li>
               ))}
-            </tbody>
-          ) : null,
-        )}
-      </table>
+            </ul>
+          </div>
+        ) : null,
+      )}
+      {isCut && (
+        <Link href="/pipeline" className="press mt-1 block rounded-full px-3 py-2.5 text-center text-sm font-semibold hover-white">
+          See all →
+        </Link>
+      )}
     </div>
   );
 }
@@ -107,14 +113,14 @@ export function FollowUpsPanel({ deals, now, ownerName, index }: { deals: Deal[]
   const isEmpty = !overdue.length && !today.length && !upcoming.length;
   return (
     <Panel title="Follow-ups" index={index}>
-      <div className="hidden sm:block">
+      <div className="hidden lg:block">
         {groups.map((group) => (
           <Group key={group.title} group={group} ownerName={ownerName} />
         ))}
       </div>
       {!isEmpty && (
-        <div className="sm:hidden">
-          <PhoneTable groups={groups} ownerName={ownerName} />
+        <div className="lg:hidden">
+          <PhoneList groups={groups} />
         </div>
       )}
       {isEmpty && <EmptyRow text="No follow-ups planned" />}
