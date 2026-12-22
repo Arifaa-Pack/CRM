@@ -274,18 +274,6 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
     const backup = staff.find((member) => member.id === account.backup_user_id);
     return backup && personName(backup.full_name);
   };
-  /** One person as a card on a phone, instead of a table that scrolls sideways. */
-  const card = (account: StaffAccount) => (
-    <>
-      <p className="font-medium">{personName(account.full_name)}</p>
-      <p className="text-xs text-neutral-500">{account.email}</p>
-      <p className="mt-2 text-sm">
-        {roleName(account.role)} · {statusOf(account)}
-      </p>
-      {dealsIn(account) && <p className="mt-0.5 text-xs text-neutral-500">Gets deals in {dealsIn(account)}</p>}
-      {backupOf(account) && <p className="mt-0.5 text-xs text-neutral-500">Backup: {backupOf(account)}</p>}
-    </>
-  );
   const openAccount = staff.find((account) => account.id === openId);
 
   return (
@@ -321,7 +309,7 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
           </Button>
         )}
       </div>
-      <DataTable rows={shownStaff} emptyText="Nobody matches" columns={columns} minWidth={960} rowKey={(account) => account.id} activeKey={openId} onRowClick={(account) => (setOpenId(account.id), setIsAdding(false))} mobileCard={card} />
+      <DataTable rows={shownStaff} emptyText="Nobody matches" columns={columns} minWidth={960} rowKey={(account) => account.id} activeKey={openId} onRowClick={(account) => (setOpenId(account.id), setIsAdding(false))} />
     </div>
   );
 }

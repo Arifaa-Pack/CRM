@@ -52,8 +52,8 @@ export function BuyerBoard({ cards, ownerName }: { cards: BuyerCard[]; ownerName
     // its "@" ("joseph@" / "spiceroutecatering.in"), not in the middle of a word.
     { label: "Company", cell: (card) => card.company?.name ?? "—", width: "15%", wrap: true },
     { label: "Phone", cell: (card) => card.phone ?? "—", width: "14%" },
-    { label: "Email", cell: (card) => (card.email ? <EmailText email={card.email} /> : "—"), width: "21%", wrap: true },
-    { label: "Deals", cell: (card) => card.deals.length, width: "5%" },
+    { label: "Email", cell: (card) => (card.email ? <EmailText email={card.email} /> : "—"), width: "19%", wrap: true },
+    { label: "Deals", cell: (card) => card.deals.length, width: "7%" },
     {
       label: "Stage",
       // The newest deal's stage, as plain text (a status, not a button).

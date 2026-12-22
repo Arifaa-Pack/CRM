@@ -3,7 +3,7 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { type ChannelAccount, type Template, type TemplateInput, type TemplateStatus, currentTemplates, editChannelAccount, saveTemplate, setTemplateStatus, useChannelAccounts, useTemplates } from "@/lib/api/admin";
-import { channelLabel, countryName, formatDateTime, humanize, languageName } from "@/lib/format";
+import { channelLabel, countryName, formatDateTime, humanize } from "@/lib/format";
 import { useStaffNames } from "@/hooks/useStaffNames";
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { FormCard, Select, TextArea, TextInput } from "@/components/forms";
@@ -112,36 +112,6 @@ function TemplateEditor({ template, versions, onClose }: { template: Template | 
 }
 
 /** §20.11 the company's WhatsApp numbers and email addresses (admin edits) and the message templates (manager, MD, admin). */
-/** One number or address as a card on a phone, instead of a table that scrolls sideways. */
-function AccountCard(account: ChannelAccount) {
-  return (
-    <>
-      <p className="font-medium">{account.address}</p>
-      <p className="text-xs text-neutral-500">{account.display_name}</p>
-      <p className="mt-2 text-sm">
-        {channelLabel(account.channel)} · {humanize(account.status)}
-      </p>
-      <p className="mt-0.5 text-xs text-neutral-500">{[account.countries.map(countryName).join(", "), account.region, account.is_default && "Default"].filter(Boolean).join(" · ") || "All countries"}</p>
-    </>
-  );
-}
-
-/** One template as a row on a phone, instead of a table that scrolls sideways (18 Dec); a tap opens it to edit. */
-function TemplateCard({ template, liveVersion }: { template: Template; liveVersion: number | null }) {
-  return (
-    <>
-      <p className="font-medium">{humanize(template.name)}</p>
-      <p className="mt-0.5 line-clamp-2 text-xs text-neutral-500">{template.body}</p>
-      <p className="mt-2 text-sm">
-        {channelLabel(template.channel)} · {template.live ? "Live" : liveVersion ? "An older version is live" : "Not live yet"}
-      </p>
-      <p className="mt-0.5 text-xs text-neutral-500">
-        {humanize(template.category)} · {languageName(template.language)} · Meta: {humanize(template.provider_status)}
-      </p>
-    </>
-  );
-}
-
 export function ChannelsSettings({ canEditNumbers, canEditTemplates }: { canEditNumbers: boolean; canEditTemplates: boolean }) {
   const { data: accounts, error: accountsError } = useChannelAccounts();
   const { data: templates, error: templatesError } = useTemplates();
@@ -222,7 +192,6 @@ export function ChannelsSettings({ canEditNumbers, canEditTemplates }: { canEdit
         rowKey={(account) => account.id}
         activeKey={openAccountId}
         onRowClick={canEditNumbers ? (account) => setOpenAccountId(account.id) : undefined}
-        mobileCard={AccountCard}
         emptyText="Nothing matches"
         header={cardHeader(
           "Numbers and addresses",
@@ -256,7 +225,6 @@ export function ChannelsSettings({ canEditNumbers, canEditTemplates }: { canEdit
         rowKey={(template) => template.id}
         activeKey={openTemplateId}
         onRowClick={canEditTemplates ? (template) => setOpenTemplateId(template.id) : undefined}
-        mobileCard={(template) => <TemplateCard template={template} liveVersion={liveOf(template)?.version ?? null} />}
         emptyText="Nothing matches"
         header={cardHeader(
           "Message templates",

@@ -37,19 +37,6 @@ const FX_COLUMNS: Column<FxRow>[] = [
   { label: "Source", cell: (row) => fxSourceLabel(row.source), width: "25%" },
 ];
 
-/** One rate as a row on a phone, instead of a table that scrolls sideways (18 Dec). */
-const FxCard = (row: FxRow) => (
-  <>
-    <p className="flex justify-between gap-3 font-medium">
-      <span>{row.currency}</span>
-      <span className="tabular-nums">{row.rate_to_aed} AED</span>
-    </p>
-    <p className="mt-0.5 text-xs text-neutral-500">
-      {formatDate(row.as_of)} · {fxSourceLabel(row.source)}
-    </p>
-  </>
-);
-
 /**
  * The currency rates quotes use (§5.4). The material-rate panels belonged to the v2 cost-based pricing: their routes
  * answer 404 in v1 (price-list mode, step 12, 16 Dec) and are gone from the API documents, so they are gone here too.
@@ -73,7 +60,7 @@ export function PricesSettings({ canSeeFx }: { canSeeFx: boolean }) {
         </div>
       </div>
       {isSettingFx && <FxOverride onClose={() => setIsSettingFx(false)} />}
-      {error && !fxRates ? <ErrorState message={error.message} /> : !fxRates ? <LoadingState /> : <DataTable rows={fxRates} columns={FX_COLUMNS} rowKey={(row) => row.currency} minWidth={480} mobileCard={FxCard} />}
+      {error && !fxRates ? <ErrorState message={error.message} /> : !fxRates ? <LoadingState /> : <DataTable rows={fxRates} columns={FX_COLUMNS} rowKey={(row) => row.currency} minWidth={480} />}
     </div>
   );
 }

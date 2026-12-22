@@ -86,7 +86,7 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
           {/* Every table's headings in black bold capitals, like the reference (usability review, 18 Dec). */}
           <tr className={TABLE_HEAD_ROW}>
             {columns.map((column) => (
-              <th key={column.label} scope="col" className={`${TABLE_TH} ${column.alignRight ? "text-right" : ""}`}>
+              <th key={column.label} scope="col" className={`${TABLE_TH} max-lg:whitespace-nowrap ${column.alignRight ? "text-right" : ""}`}>
                 {column.label}
               </th>
             ))}
