@@ -4,7 +4,7 @@ import { Bell, Search, ShieldAlert } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, useCallback, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { hasMfaSession } from "@/lib/api/client";
 import { useInbox } from "@/lib/api/crm";
 import { byAttention, inboxKindLabel, isPricingNeeded } from "@/lib/api/tasks";
@@ -16,7 +16,7 @@ import { useNow } from "@/hooks/useNow";
 import { openCommandPalette } from "@/components/CommandPalette";
 import { NotificationList } from "@/components/NotificationList";
 import { SearchBox } from "@/components/DataTable";
-import { PAGE_TITLE_SLOT } from "@/components/PageTitle";
+import { PAGE_TITLE_SLOT, markTitleSlotReady } from "@/components/PageTitle";
 import { phoneTitleFor } from "@/components/Sidebar";
 import { PricingNeededTag, TranslatedLine } from "@/components/lists";
 import { Avatar, SegmentedControl } from "@/components/ui";
@@ -196,6 +196,8 @@ export function TopBar() {
   // Overview keeps its greeting.
   const pathname = usePathname();
   const isNamedInPhoneBar = pathname !== "/" && phoneTitleFor(pathname) !== null;
+  // The page's title is drawn into this bar only once it has hydrated (PageTitle).
+  useEffect(markTitleSlotReady, []);
   return (
     <header className={`flex flex-wrap items-center justify-between gap-2 px-1 pt-1 pb-4 sm:flex-nowrap md:px-4 md:pb-5 ${isNamedInPhoneBar ? "max-md:pt-0 max-md:pb-1" : ""}`}>
       {/* The page's title is drawn here (PageTitle). On a phone the search and the bell sit in the top bar above. */}
