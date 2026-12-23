@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowRight, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { createPortal } from "react-dom";
@@ -10,6 +11,7 @@ import { useSession } from "@/store/session";
 import { Button, CAPS_LABEL } from "@/components/ui";
 import { type Column, DataTable, TABLE_BODY, TABLE_HEAD_ROW } from "@/components/DataTable";
 import { ProductDrawer } from "@/components/products/ProductPanel";
+import { PhoneAction, type PhoneFact } from "@/components/PhoneAccordion";
 
 const DIRECTION_LABEL = { down: "Prices down", up: "Prices up", mixed: "Some up, some down" } as const;
 
@@ -35,37 +37,6 @@ const LineParts = ({ quote, part }: { quote: OutdatedQuote; part: "product" | "c
     })}
   </>
 );
-
-/** Phone and tablet (team review, 22 Dec): a quote opened under its row: each price change, Re-price and Open deal. */
-function QuoteDetails({ quote, canAct, onReprice }: { quote: OutdatedQuote; canAct: boolean; onReprice: () => void }) {
-  return (
-    <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5">
-      <p className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="font-medium">Quote v{quote.version_no}</span>
-        <QuoteTags quote={quote} />
-      </p>
-      <ul className={`mt-3 text-sm ${TABLE_BODY}`}>
-        {quote.changed_lines.map((line) => {
-          const cut = line.indexOf(": ");
-          return (
-            <li key={line} className="py-2">
-              <p className="font-medium wrap-break-word">{cut < 0 ? line : line.slice(0, cut)}</p>
-              {cut >= 0 && <p className="mt-0.5 text-neutral-600">{line.slice(cut + 2)}</p>}
-            </li>
-          );
-        })}
-      </ul>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button disabled={!canAct} onClick={onReprice}>
-          Re-price this quote
-        </Button>
-        <Link href={`/deals/${quote.deal_id}`} className="press inline-flex h-10 items-center rounded-full px-4 text-sm font-medium hover-white">
-          Open deal
-        </Link>
-      </div>
-    </div>
-  );
-}
 
 /** Team review (22 Dec): a quote opened from the Reprice list, in the side panel: each price change and Re-price. */
 function QuoteDrawer({ quote, canAct, onReprice, onClose }: { quote: OutdatedQuote; canAct: boolean; onReprice: () => void; onClose: () => void }) {
@@ -183,7 +154,22 @@ export function OutdatedQuotes({ showEmpty = false }: { showEmpty?: boolean }) {
         minWidth={640}
         emptyText="No quotes with outdated prices"
         mobileCard={(quote) => <p className="text-sm font-semibold">{quote.deal_number}</p>}
-        phoneExpanded={(quote) => <QuoteDetails quote={quote} canAct={hasMfa && !isBusy} onReprice={() => void reprice([quote.deal_id])} />}
+        phoneDetails={(quote) => ({
+          facts: [
+            ["Quote", `v${quote.version_no}`],
+            ["Prices", <span key="tags" className="flex flex-wrap gap-1.5"><QuoteTags quote={quote} /></span>],
+            ...quote.changed_lines.map((line, index): PhoneFact => {
+              const cut = line.indexOf(": ");
+              return [index === 0 ? "Changes" : " ".repeat(index), cut < 0 ? line : <><span className="font-medium">{line.slice(0, cut)}</span><span className="block text-neutral-600">{line.slice(cut + 2)}</span></>];
+            }),
+          ],
+          actions: (
+            <>
+              <PhoneAction icon={RefreshCw} label="Re-price this quote" disabled={!hasMfa || isBusy} onClick={() => void reprice([quote.deal_id])} />
+              <PhoneAction icon={ArrowRight} label="Open deal" href={`/deals/${quote.deal_id}`} />
+            </>
+          ),
+        })}
         header={
           <>
             <div className="flex flex-wrap items-center justify-between gap-3">

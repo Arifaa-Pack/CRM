@@ -8,6 +8,7 @@ import { SegmentedControl } from "@/components/ui";
 import { TABLE_BODY } from "@/components/DataTable";
 import { useShowMore } from "@/components/Pagination";
 import { useNow } from "@/hooks/useNow";
+import { useOpenRow } from "@/components/PhoneAccordion";
 import { PhoneDealRow } from "@/components/pipeline/PhoneDealRow";
 
 /**
@@ -24,6 +25,7 @@ export function StageList({ deals }: { deals: Deal[] }) {
   const stageDeals = deals.filter((deal) => deal.stage === stage);
   const more = useShowMore(stageDeals);
   const now = useNow();
+  const openRow = useOpenRow();
 
   return (
     <div className="space-y-3">
@@ -35,7 +37,7 @@ export function StageList({ deals }: { deals: Deal[] }) {
         <ul className={`animate-enter panel p-1.5 ${TABLE_BODY}`}>
           {more.shownItems.map((deal) => (
             <li key={deal.id}>
-              <PhoneDealRow deal={deal} now={now} />
+              <PhoneDealRow deal={deal} now={now} isOpen={openRow.openKey === deal.id} onToggle={() => openRow.toggle(deal.id)} />
             </li>
           ))}
         </ul>

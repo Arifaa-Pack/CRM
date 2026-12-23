@@ -13,6 +13,7 @@ import { showToast } from "@/components/Toaster";
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { ExportButtons, ExportIconMenu } from "@/components/ExportButtons";
 import { FiltersButton } from "@/components/pipeline/PipelineToolbar";
+import { PhoneAction } from "@/components/PhoneAccordion";
 import { CompanyEditor, ContactEditor } from "@/components/records/RecordEditors";
 import { UserEditor } from "@/components/settings/UsersSettings";
 import { useStaffAccounts } from "@/lib/api/admin";
@@ -61,38 +62,6 @@ function ViewChannelLink({ contactId }: { contactId: string }) {
     <button type="button" onClick={(event) => void open(event)} className="press text-xs font-medium text-neutral-600 underline underline-offset-2 hover:text-black">
       View channel
     </button>
-  );
-}
-
-/** The label column of the phone company rows: "Name", "Type", … (team review, 22 Dec, like the shared picture). */
-const COMPANY_ROW_GRID = "grid grid-cols-[5.5rem_1fr] items-center gap-x-3 text-sm";
-
-/** Phone and tablet (team review, 22 Dec): a company's details, straight under its row, and an Action line to edit it. */
-function CompanyDetails({ company, onEdit }: { company: Company; onEdit: () => void }) {
-  const facts: [string, string][] = [
-    ["Type", company.customer_type ? humanize(company.customer_type) : "—"],
-    ["Location", locationOf(company) || "—"],
-    ["VAT / TRN", company.vat_trn ?? "—"],
-    ["Website", company.website ?? "—"],
-    ["Notes", company.notes ?? "—"],
-    ["Added", formatDate(company.created_at)],
-  ];
-  return (
-    // pl-10: lined up with the name, after the round arrow.
-    <dl className={`${COMPANY_ROW_GRID} gap-y-2.5 pl-10`}>
-      {facts.map(([label, value]) => (
-        <div key={label} className="contents">
-          <dt className="text-xs text-neutral-500">{label}</dt>
-          <dd className="min-w-0 wrap-break-word">{value}</dd>
-        </div>
-      ))}
-      <dt className="text-xs text-neutral-500">Action</dt>
-      <dd>
-        <button type="button" onClick={onEdit} aria-label="Edit company" title="Edit company" className="press grid size-9 place-items-center rounded-full border border-neutral-300 bg-white hover:border-black">
-          <Pencil className="size-4" />
-        </button>
-      </dd>
-    </dl>
   );
 }
 
@@ -296,6 +265,7 @@ export function ContactsScreen() {
             // A client opens their contact form, a team member their staff form.
             onRowClick={(person) => (person.kind === "client" ? (setOpenStaffId(null), setOpenId(person.contact.id)) : (setOpenId(null), setOpenStaffId(person.member.id)))}
             emptyText="No contacts found"
+            phoneOpenLabel="Edit contact"
             mobileCard={(person) => phoneRow(nameOf(person), person.kind === "staff" ? "Internal Team" : person.contact.company?.name)}
             showMoreOnPhone
           />
@@ -311,6 +281,7 @@ export function ContactsScreen() {
             activeKey={openId}
             onRowClick={(contact) => setOpenId(contact.id)}
             emptyText="No contacts found"
+            phoneOpenLabel="Edit contact"
             mobileCard={(contact) => phoneRow(contact.full_name ?? "—", contact.company?.name)}
             showMoreOnPhone
           />
@@ -326,6 +297,7 @@ export function ContactsScreen() {
             activeKey={openStaffId}
             onRowClick={(member) => setOpenStaffId(member.id)}
             emptyText="No staff found"
+            phoneOpenLabel="Edit team member"
             mobileCard={(member) => phoneRow(personName(member.full_name), ROLE_LABEL[toRole(member.role)])}
             showMoreOnPhone
           />
@@ -341,17 +313,23 @@ export function ContactsScreen() {
           onRowClick={(company) => (setOpenId(company.id), setIsAddingCompany(false))}
           emptyText="No companies found"
           mobileCard={(company) => (
-            <span className={COMPANY_ROW_GRID}>
-              <span className="text-xs text-neutral-500">Name</span>
-              {/* Team review (22 Dec): one important fact under the name, where the company is. */}
-              <span className="min-w-0">
-                <span className="block truncate font-semibold">{company.name}</span>
-                {locationOf(company) && <span className="mt-0.5 block truncate text-xs text-neutral-600">{locationOf(company)}</span>}
-              </span>
+            // Team review (23 Dec): no "Name" label; the name, then one important fact, where the company is.
+            <span className="block min-w-0 text-sm">
+              <span className="block truncate font-semibold">{company.name}</span>
+              {locationOf(company) && <span className="mt-0.5 block truncate text-xs text-neutral-600">{locationOf(company)}</span>}
             </span>
           )}
-          phoneArrowFirst
-          phoneExpanded={(company) => <CompanyDetails company={company} onEdit={() => (setOpenId(company.id), setIsAddingCompany(false))} />}
+          phoneDetails={(company) => ({
+            facts: [
+              ["Type", company.customer_type ? humanize(company.customer_type) : "—"],
+              ["Location", locationOf(company) || "—"],
+              ["VAT / TRN", company.vat_trn ?? "—"],
+              ["Website", company.website ?? "—"],
+              ["Notes", company.notes ?? "—"],
+              ["Added", formatDate(company.created_at)],
+            ],
+            actions: <PhoneAction icon={Pencil} label="Edit company" onClick={() => (setOpenId(company.id), setIsAddingCompany(false))} />,
+          })}
           showMoreOnPhone
         />
       ) : (

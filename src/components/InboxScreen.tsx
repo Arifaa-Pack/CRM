@@ -10,7 +10,7 @@ import { inboxCompanyOf, inboxKindLabel, inboxTabLabel, inboxTabOf, isClosableTa
 import { DataTable, SearchBox } from "@/components/DataTable";
 import { Dropdown } from "@/components/Dropdown";
 import { ConfirmButton } from "@/components/ConfirmButton";
-import { DUE_OPTIONS, type Due, InboxDrawer, byDueLatestFirst, dueGroupOf, inboxColumns, inboxKey } from "@/components/InboxTable";
+import { DUE_OPTIONS, type Due, InboxDrawer, byDueLatestFirst, dueGroupOf, inboxColumns, inboxKey, inboxPhoneDetails } from "@/components/InboxTable";
 import { OrderHistoryList } from "@/components/records/OrderHistoryScreen";
 import { PageHeader, ErrorState, LoadingState, SegmentedControl } from "@/components/ui";
 
@@ -111,6 +111,7 @@ export function InboxScreen() {
             minWidth={820}
             showMoreOnPhone
             emptyText={isFiltered ? "Nothing matches" : "Nothing waiting"}
+            phoneDetails={(item) => inboxPhoneDetails(item, now, buyerOf(item), () => setOpenKey(inboxKey(item)))}
             mobileCard={(item) => (
               <>
                 {/* Phone and tablet (team review, 22 Dec): only the company and what the task is, with when it is due. */}

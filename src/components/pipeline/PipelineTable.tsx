@@ -12,6 +12,7 @@ import { TABLE_BODY, TABLE_CARD, TABLE_HEAD_ROW, TABLE_LIMITS } from "@/componen
 import { useShowMore } from "@/components/Pagination";
 import { DealStarted } from "@/components/pipeline/DealStarted";
 import { ConfirmedTick } from "@/components/ui";
+import { useOpenRow } from "@/components/PhoneAccordion";
 import { PhoneDealRow, followUpText } from "@/components/pipeline/PhoneDealRow";
 
 /** Fixed widths keep every column lined up, whatever the text length. */
@@ -39,12 +40,13 @@ function Cell({ main, sub, subIsStrong = false }: { main: ReactNode; sub?: React
 function PhoneDealList({ deals }: { deals: Deal[] }) {
   const more = useShowMore(deals);
   const now = useNow();
+  const openRow = useOpenRow();
   return (
     <div className="space-y-3 lg:hidden">
       <ul className={`animate-enter panel p-1.5 ${TABLE_BODY}`}>
         {more.shownItems.map((deal) => (
           <li key={deal.id}>
-            <PhoneDealRow deal={deal} now={now} />
+            <PhoneDealRow deal={deal} now={now} isOpen={openRow.openKey === deal.id} onToggle={() => openRow.toggle(deal.id)} />
           </li>
         ))}
       </ul>

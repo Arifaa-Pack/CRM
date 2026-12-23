@@ -201,6 +201,7 @@ export function ChannelsSettings({ canEditNumbers, canEditTemplates }: { canEdit
         emptyText="Nothing matches"
         // Phone and tablet (team review, 22 Dec): the number or address and its channel; a tap opens it as before.
         mobileCard={(account) => phoneRow(account.address, channelLabel(account.channel))}
+        phoneOpenLabel="Edit number or address"
         header={cardHeader(
           "Numbers and addresses",
           accountSearch,
@@ -235,6 +236,7 @@ export function ChannelsSettings({ canEditNumbers, canEditTemplates }: { canEdit
         onRowClick={canEditTemplates ? (template) => (setOpenTemplateId(template.id), window.scrollTo({ top: 0, behavior: "smooth" })) : undefined}
         emptyText="Nothing matches"
         mobileCard={(template) => phoneRow(humanize(template.name), channelLabel(template.channel))}
+        phoneOpenLabel="Edit template"
         header={cardHeader(
           "Message templates",
           templateSearch,

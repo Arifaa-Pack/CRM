@@ -1,7 +1,8 @@
 "use client";
 
-import { Fragment, type ReactNode, useState } from "react";
-import { ChevronDown, Search, SearchX } from "lucide-react";
+import { Fragment, type ReactNode } from "react";
+import { ArrowRight, Pencil, Search, SearchX } from "lucide-react";
+import { AccordionRow, PhoneAction, type PhoneDetailsContent, useOpenRow } from "@/components/PhoneAccordion";
 import { CAPS_LABEL } from "@/components/ui";
 import { PAGE_SIZE, Pagination, usePaging, useShowMore } from "@/components/Pagination";
 import { titleCase } from "@/lib/format";
@@ -42,10 +43,16 @@ interface DataTableProps<Row> {
   footer?: ReactNode;
   /** Phone and tablet: a "Show more" button under the cards instead of the ‹ 1 2 3 › page tabs (team review, 22 Dec). */
   showMoreOnPhone?: boolean;
-  /** Phone and tablet: a tap opens these details under the row and a second tap closes it, instead of onRowClick (team review, 22 Dec). */
-  phoneExpanded?: (row: Row) => ReactNode;
-  /** With phoneExpanded: a round black arrow before the row instead of a small one after it (team review, 22 Dec). */
-  phoneArrowFirst?: boolean;
+  /**
+   * Phone and tablet (team review, 23 Dec): the one way every list opens there: a tap opens these facts and actions
+   * under the row (PhoneAccordion), a second tap closes it; onRowClick then belongs to an action (e.g. Open).
+   */
+  phoneDetails?: (row: Row) => PhoneDetailsContent;
+  /**
+   * The simple form of phoneDetails: the opened row lists the other columns (label and value), and the Action line has
+   * one button with this name ("Edit …" a pencil, else an arrow) that does what a row click does on a laptop.
+   */
+  phoneOpenLabel?: string;
 }
 
 /**
@@ -69,8 +76,17 @@ export const TABLE_BODY = "divide-y divide-dashed divide-neutral-200";
 const STICKY_HEADINGS = "[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-white";
 
 /** The list layout every records screen shares: fixed columns, a main line and a grey line per cell. */
-export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, minWidth = 720, emptyText = "Nothing here", emptyDetail, mobileCard, cardHasButtons = false, pageSize = PAGE_SIZE, expanded, header, footer, showMoreOnPhone = false, phoneExpanded, phoneArrowFirst = false }: DataTableProps<Row>) {
-  const [openCardKey, setOpenCardKey] = useState<string | null>(null);
+export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, minWidth = 720, emptyText = "Nothing here", emptyDetail, mobileCard, cardHasButtons = false, pageSize = PAGE_SIZE, expanded, header, footer, showMoreOnPhone = false, phoneDetails: customDetails, phoneOpenLabel }: DataTableProps<Row>) {
+  const openRow = useOpenRow();
+  const phoneDetails =
+    customDetails ??
+    (phoneOpenLabel === undefined
+      ? undefined
+      : (row: Row): PhoneDetailsContent => ({
+          // The first column is the row's own name (the card shows it); a column with no heading holds buttons.
+          facts: columns.slice(1).filter((column) => column.label).map((column) => [column.label, column.cell(row)]),
+          actions: onRowClick && <PhoneAction icon={phoneOpenLabel.startsWith("Edit") ? Pencil : ArrowRight} label={phoneOpenLabel} onClick={() => onRowClick(row)} />,
+        }));
   const paging = usePaging(rows, pageSize);
   const more = useShowMore(rows, pageSize);
   const cardRows = showMoreOnPhone && mobileCard ? more.shownItems : paging.pageItems;
@@ -167,16 +183,8 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
         {cardRows.map((row) => (
           <li key={rowKey(row)}>
             {/* A row that opens something is a button; one with its own buttons inside (e.g. Stock's Edit) is a plain box. */}
-            {phoneExpanded ? (
-              <button type="button" aria-expanded={openCardKey === rowKey(row)} onClick={() => setOpenCardKey((key) => (key === rowKey(row) ? null : rowKey(row)))} className={`press flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover-white ${openCardKey === rowKey(row) ? "bg-white" : ""}`}>
-                {phoneArrowFirst && (
-                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-black text-white">
-                    <ChevronDown className={`size-4 transition-transform ${openCardKey === rowKey(row) ? "rotate-180" : ""}`} />
-                  </span>
-                )}
-                <span className="min-w-0 flex-1">{mobileCard(row)}</span>
-                {!phoneArrowFirst && <ChevronDown className={`size-4 shrink-0 text-neutral-500 transition-transform ${openCardKey === rowKey(row) ? "rotate-180" : ""}`} />}
-              </button>
+            {phoneDetails ? (
+              <AccordionRow isOpen={openRow.openKey === rowKey(row)} onToggle={() => openRow.toggle(rowKey(row))} summary={mobileCard(row)} details={phoneDetails(row)} />
             ) : onRowClick && !cardHasButtons ? (
               <button type="button" onClick={() => onRowClick(row)} className={`press block w-full rounded-2xl px-3 py-3 text-left transition-colors hover-white ${activeKey === rowKey(row) ? "bg-white" : ""}`}>
                 {mobileCard(row)}
@@ -185,7 +193,6 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
               <div className="px-3 py-3">{mobileCard(row)}</div>
             )}
             {expanded && activeKey === rowKey(row) && <div className="px-3 pb-3">{expanded(row)}</div>}
-            {phoneExpanded && openCardKey === rowKey(row) && <div className="animate-enter px-3 pb-3">{phoneExpanded(row)}</div>}
           </li>
         ))}
       </ul>

@@ -330,7 +330,7 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
         )}
         {areFiltersOpen && <div className="animate-enter w-full lg:hidden">{roleDropdown()}</div>}
       </div>
-      <DataTable rows={shownStaff} emptyText="Nobody matches" columns={columns} minWidth={960} rowKey={(account) => account.id} activeKey={openId} onRowClick={openRow}
+      <DataTable rows={shownStaff} emptyText="Nobody matches" columns={columns} minWidth={960} rowKey={(account) => account.id} activeKey={openId} onRowClick={openRow} phoneOpenLabel="Edit user"
         // Phone and tablet (team review, 22 Dec): the name and the email; a tap opens the person's form as before.
         mobileCard={(account) => (
           <>

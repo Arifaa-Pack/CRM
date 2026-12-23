@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, X } from "lucide-react";
+import { Check, Pencil, X } from "lucide-react";
+import { PhoneAction } from "@/components/PhoneAccordion";
 import { useState } from "react";
 import { can } from "@/config/roles";
 import { type StockItem, setStock, useProducts, useStock } from "@/lib/api/catalogue";
@@ -10,7 +11,7 @@ import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { Dropdown } from "@/components/Dropdown";
 import { INPUT } from "@/components/forms";
 import { CONTROL, ClearFiltersButton, FiltersButton } from "@/components/pipeline/PipelineToolbar";
-import { CAPS_LABEL, ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
+import { ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
 import { useUrlTab } from "@/hooks/useRemembered";
 import { CsvButton } from "@/components/ExportButtons";
 
@@ -171,26 +172,16 @@ export function StockScreen() {
               </p>
             </>
           )}
-          phoneExpanded={(item) => (
-            <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5">
-              <dl className="grid grid-cols-[5.5rem_1fr] items-center gap-x-3 gap-y-2.5 text-sm">
-                {(
-                  [
-                    ["Status", humanize(item.item_type)],
-                    ["Unit", item.unit],
-                    ["On hand", onHand(item)],
-                    ["Available", <span key="available" className="font-semibold">{formatCount(availableOf(item))}</span>],
-                  ] as const
-                ).map(([label, value]) => (
-                  <div key={label} className="contents">
-                    <dt className={CAPS_LABEL}>{label}</dt>
-                    <dd className="min-w-0 wrap-break-word">{value}</dd>
-                  </div>
-                ))}
-              </dl>
-              {canEdit && <div className="mt-4">{actions(item)}</div>}
-            </div>
-          )}
+          phoneDetails={(item) => ({
+            facts: [
+              ["Status", humanize(item.item_type)],
+              ["Unit", item.unit],
+              ["On hand", onHand(item)],
+              ["Available", <span key="available" className="font-semibold">{formatCount(availableOf(item))}</span>],
+            ],
+            // While editing, Save / Cancel (already round icons); otherwise a round pencil.
+            actions: canEdit ? isEditing(item) ? actions(item) : <PhoneAction icon={Pencil} label="Edit" onClick={() => setDraft({ id: item.id, value: item.quantity })} /> : undefined,
+          })}
           showMoreOnPhone
         />
       ) : (

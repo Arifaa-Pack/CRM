@@ -2,7 +2,8 @@
 
 import { AnimatePresence } from "motion/react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useOpenRow } from "@/components/PhoneAccordion";
+import { PhoneDealRow } from "@/components/pipeline/PhoneDealRow";
 import { useState } from "react";
 import { isClosedStage, stageLabel } from "@/config/stages";
 import type { Deal } from "@/lib/api/crm";
@@ -59,8 +60,8 @@ function Group({ group, ownerName }: { group: FollowUpGroup; ownerName: (id: str
  * Phone and tablet (team review, 22 Dec): like the Waiting for you list, only the buyer under each group heading; a
  * tap opens the deal. The deal list has no company name, so the buyer's name shows (the deal number when unknown).
  */
-function PhoneList({ groups: allGroups }: { groups: FollowUpGroup[] }) {
-  const router = useRouter();
+function PhoneList({ groups: allGroups, now }: { groups: FollowUpGroup[]; now: number }) {
+  const openRow = useOpenRow();
   const [search, setSearch] = useState("");
   const needle = search.trim().toLowerCase();
   const groups = allGroups.map((group) =>
@@ -84,9 +85,8 @@ function PhoneList({ groups: allGroups }: { groups: FollowUpGroup[] }) {
             <ul className={TABLE_BODY}>
               {group.items.map((item) => (
                 <li key={item.deal.id}>
-                  <button type="button" onClick={() => router.push(`/deals/${item.deal.id}`)} className="press block w-full rounded-2xl px-3 py-3 text-left text-sm font-semibold wrap-break-word capitalize transition-colors hover-white">
-                    {item.deal.buyer_name || item.deal.number}
-                  </button>
+                  {/* Team review (23 Dec): the same row as Leads: a tap opens it under the row, with Open deal. */}
+                  <PhoneDealRow deal={item.deal} now={now} isOpen={openRow.openKey === item.deal.id} onToggle={() => openRow.toggle(item.deal.id)} />
                 </li>
               ))}
             </ul>
@@ -120,7 +120,7 @@ export function FollowUpsPanel({ deals, now, ownerName, index }: { deals: Deal[]
       </div>
       {!isEmpty && (
         <div className="lg:hidden">
-          <PhoneList groups={groups} />
+          <PhoneList groups={groups} now={now} />
         </div>
       )}
       {isEmpty && <EmptyRow text="No follow-ups planned" />}

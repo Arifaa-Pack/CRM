@@ -79,6 +79,7 @@ export function BuyerBoard({ cards, ownerName }: { cards: BuyerCard[]; ownerName
       minWidth={1080}
       emptyText="No buyers match"
       showMoreOnPhone
+      phoneOpenLabel="Open buyer"
       // Phone and tablet (team review, 22 Dec): only the buyer's name; a tap opens their details.
       // Team review (22 Dec): the name and one important fact, how many deals.
       mobileCard={(card) => (

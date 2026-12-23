@@ -1,6 +1,8 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check, PanelRight } from "lucide-react";
+import { markTaskDone } from "@/lib/api/tasks";
+import { PhoneAction, type PhoneDetailsContent } from "@/components/PhoneAccordion";
 import Link from "next/link";
 import type { InboxItem } from "@/lib/api/crm";
 import { inboxKindLabel, isClosableTask } from "@/lib/api/tasks";
@@ -45,6 +47,27 @@ export function inboxColumns(now: number, buyerOf: (item: InboxItem) => string |
     { label: "Type", cell: (item) => inboxKindLabel(item.kind), width: "16%", wrap: true },
     { label: "Due", cell: (item) => <span className={item.overdue ? "font-semibold" : ""}>{dueText(item, now)}</span>, width: "18%" },
   ];
+}
+
+/**
+ * Phone and tablet (team review, 23 Dec): an inbox item opened under its row: buyer, type, due, then Open deal, Mark done
+ * (a task) and the side panel (onMore) for the rest, e.g. Delete.
+ */
+export function inboxPhoneDetails(item: InboxItem, now: number, buyerName: string | undefined, onMore?: () => void): PhoneDetailsContent {
+  return {
+    facts: [
+      ["Buyer", [buyerName, item.deal_number].filter(Boolean).join(" · ") || "—"],
+      ["Type", inboxKindLabel(item.kind)],
+      ["Due", <span key="due" className={item.overdue ? "font-semibold" : ""}>{dueText(item, now)}</span>],
+    ],
+    actions: (
+      <>
+        <PhoneAction icon={ArrowRight} label="Open deal" href={`/deals/${item.deal_id}`} />
+        {isClosableTask(item.kind) && <PhoneAction icon={Check} label="Mark done" onClick={() => void markTaskDone(item.ref_id)} />}
+        {onMore && <PhoneAction icon={PanelRight} label="More" onClick={onMore} />}
+      </>
+    ),
+  };
 }
 
 /** One inbox item in the side panel: what it is, when it is due, and its buttons. */

@@ -12,7 +12,7 @@ import { useStaffNames } from "@/hooks/useStaffNames";
 import { useSession } from "@/store/session";
 import { type ChartPoint, ColumnChart, DonutChart, LineChart } from "@/components/charts/OverviewCharts";
 import { FollowUpsPanel, groupFollowUps } from "@/components/FollowUpsPanel";
-import { DUE_OPTIONS, type Due, byDueLatestFirst, dueGroupOf, inboxColumns, inboxKey } from "@/components/InboxTable";
+import { DUE_OPTIONS, type Due, byDueLatestFirst, dueGroupOf, inboxColumns, inboxKey, inboxPhoneDetails } from "@/components/InboxTable";
 import { Dropdown } from "@/components/Dropdown";
 import { DataTable, SearchBox } from "@/components/DataTable";
 import Link from "next/link";
@@ -123,8 +123,14 @@ function InboxPanel({ items: unsorted, now, deals, refusedReason }: { items: Inb
           </Link>
         )
       }
-      // Phone and tablet (team review, 22 Dec): only the company name; a tap opens the lead.
-      mobileCard={(item) => <p className="text-sm font-semibold wrap-break-word capitalize">{inboxCompanyOf(item) ?? buyerOf(item) ?? item.deal_number}</p>}
+      // Phone and tablet (team review, 22/23 Dec): the company name and what the task is; a tap opens it under the row.
+      mobileCard={(item) => (
+        <>
+          <p className="text-sm font-semibold wrap-break-word capitalize">{inboxCompanyOf(item) ?? buyerOf(item) ?? item.deal_number}</p>
+          <p className="mt-0.5 truncate text-xs text-neutral-600">{inboxKindLabel(item.kind)}</p>
+        </>
+      )}
+      phoneDetails={(item) => inboxPhoneDetails(item, now, buyerOf(item))}
     />
   );
 }

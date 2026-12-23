@@ -3,7 +3,9 @@
 import { can } from "@/config/roles";
 import { useUnpricedProducts } from "@/lib/api/catalogue";
 import { useSession } from "@/store/session";
-import { Button, CAPS_LABEL } from "@/components/ui";
+import { ArrowRight } from "lucide-react";
+import { CAPS_LABEL } from "@/components/ui";
+import { PhoneAction } from "@/components/PhoneAccordion";
 import { type Column, DataTable } from "@/components/DataTable";
 
 type UnpricedItem = NonNullable<ReturnType<typeof useUnpricedProducts>["data"]>[number];
@@ -30,21 +32,14 @@ export function UnpricedProducts({ onOpen }: { onOpen: (productId: string) => vo
         onRowClick={(item) => onOpen(item.id)}
         // Phone and tablet (team review, 22 Dec): the name only; a tap opens the details under it.
         mobileCard={(item) => <p className="text-sm font-semibold wrap-break-word">{item.name}</p>}
-        phoneExpanded={(item) => (
-          <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5">
-            <dl className="grid grid-cols-[4.5rem_1fr] gap-x-3 gap-y-2.5 text-sm">
-              {[["SKU", item.sku], ["Brand", item.brand ?? "—"], ["Why", WHY_LABEL[item.why]]].map(([label, value]) => (
-                <div key={label} className="contents">
-                  <dt className={`${CAPS_LABEL} pt-0.5`}>{label}</dt>
-                  <dd className="min-w-0 wrap-break-word">{value}</dd>
-                </div>
-              ))}
-            </dl>
-            <Button variant="secondary" onClick={() => onOpen(item.id)} className="mt-4">
-              Open product
-            </Button>
-          </div>
-        )}
+        phoneDetails={(item) => ({
+          facts: [
+            ["SKU", item.sku],
+            ["Brand", item.brand ?? "—"],
+            ["Why", WHY_LABEL[item.why]],
+          ],
+          actions: <PhoneAction icon={ArrowRight} label="Open product" onClick={() => onOpen(item.id)} />,
+        })}
         pageSize={Infinity}
         minWidth={560}
         header={

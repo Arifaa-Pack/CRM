@@ -1,6 +1,8 @@
 "use client";
 
+import { FileText } from "lucide-react";
 import { useState } from "react";
+import { PhoneAction } from "@/components/PhoneAccordion";
 import { hasMfaSession } from "@/lib/api/client";
 import { type DeletedItem, type DeletedKind, KIND_LABEL, restoreDeleted, useDeletedDetail, useDeletedItems } from "@/lib/api/deleted";
 import { fieldLabel, formatDateTime, humanize, isInternalField, localIsoDate, valueText } from "@/lib/format";
@@ -223,24 +225,27 @@ export function DeletedItems() {
           onRowClick={(item) => setOpenKey(keyOf(item))}
           minWidth={820}
           emptyText="Nothing has been deleted"
-          cardHasButtons
+          // Phone and tablet (team review, 23 Dec): what was deleted and its type; a tap opens who, when and why, with
+          // Restore and the full record.
           mobileCard={(item) => (
-            <div className="flex items-start gap-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">{item.label}</p>
-                <p className="text-xs text-neutral-500">
-                  {kindLabel(item.kind)} · {deletedBy(item)} · {formatDateTime(item.deleted_at)}
-                </p>
-                {item.reason && <p className="mt-1 text-xs text-neutral-600">“{item.reason}”</p>}
-              </div>
-              <div className="flex shrink-0 flex-col items-end gap-1">
-                {restoreButton(item)}
-                <button type="button" onClick={() => setOpenKey(keyOf(item))} className="press rounded-full px-3 py-1 text-xs text-neutral-500 hover-white hover:text-black">
-                  Details
-                </button>
-              </div>
-            </div>
+            <>
+              <p className="text-sm font-semibold wrap-break-word">{item.label}</p>
+              <p className="mt-0.5 text-xs text-neutral-600">{kindLabel(item.kind)}</p>
+            </>
           )}
+          phoneDetails={(item) => ({
+            facts: [
+              ["Deleted by", deletedBy(item)],
+              ["When", formatDateTime(item.deleted_at)],
+              ["Reason", item.reason ?? "—"],
+            ],
+            actions: (
+              <>
+                {restoreButton(item)}
+                <PhoneAction icon={FileText} label="Details" onClick={() => setOpenKey(keyOf(item))} />
+              </>
+            ),
+          })}
         />
       ) : (
         <LoadingState />

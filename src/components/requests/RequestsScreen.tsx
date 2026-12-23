@@ -137,6 +137,7 @@ export function RequestsScreen() {
           onRowClick={(request) => setOpenId(request.id)}
           minWidth={820}
           emptyText={isFiltered ? "Nothing matches" : `No ${status} requests`}
+          phoneOpenLabel="Open request"
           mobileCard={(request) => (
             <>
               <p className="flex justify-between gap-3 text-sm font-semibold">

@@ -387,6 +387,7 @@ export function ProductsScreen() {
               activeKey={openId}
               onRowClick={(product) => setOpenId(product.id)}
               emptyText="No products found"
+              phoneOpenLabel="Open product"
               // Phone and tablet (team review, 22 Dec): the product name and its category; a tap opens it as before.
               mobileCard={(product) => (
                 <>

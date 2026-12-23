@@ -69,6 +69,8 @@ export function PricesSettings({ canSeeFx }: { canSeeFx: boolean }) {
           columns={FX_COLUMNS}
           rowKey={(row) => row.currency}
           minWidth={480}
+          // No click here: the opened row only shows the day and where the rate came from.
+          phoneOpenLabel=""
           // Phone and tablet (team review, 22 Dec): the currency and its rate, the day under it.
           mobileCard={(row) => (
             <>

@@ -9,6 +9,7 @@ import { BarList } from "@/components/dashboards/BarList";
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { PeakSales } from "@/components/dashboards/PeakSales";
 import { CAPS_LABEL, StatCard } from "@/components/ui";
+import type { PhoneDetailsContent } from "@/components/PhoneAccordion";
 
 const aed = (value: number) => formatMoney(value, "AED");
 const minutes = (value: number | null) => (value === null ? "—" : value < 60 ? `${Math.round(value)} min` : `${(value / 60).toFixed(1)} h`);
@@ -78,6 +79,7 @@ export function TopSalespeople({ salespeople, onPick }: { salespeople: Salespers
         pageSize={Infinity}
         emptyText={needle ? "Nobody matches your search" : "No salespeople"}
         mobileCard={TopCard}
+        phoneOpenLabel="Open their deals"
         header={
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="text-lg font-medium tracking-tight">Top salespeople</h3>
@@ -110,21 +112,14 @@ const WonCard = (row: WonDeal) => (
   </p>
 );
 
-const WonDetails = (row: WonDeal) => (
-  <dl className="grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-2 text-sm">
-    {[
-      ["Product", row.product],
-      ["Quantity", `${row.quantity.toLocaleString()} ${row.unit}`],
-      ["Unit price", aed(row.unit_price_aed)],
-      ["Won on", formatDate(row.won_at)],
-    ].map(([label, value]) => (
-      <div key={label} className="contents">
-        <dt className="text-xs text-neutral-500">{label}</dt>
-        <dd className="min-w-0 wrap-break-word">{value}</dd>
-      </div>
-    ))}
-  </dl>
-);
+const wonDetails = (row: WonDeal): PhoneDetailsContent => ({
+  facts: [
+    ["Product", row.product],
+    ["Quantity", `${row.quantity.toLocaleString()} ${row.unit}`],
+    ["Unit price", aed(row.unit_price_aed)],
+    ["Won on", formatDate(row.won_at)],
+  ],
+});
 
 /** Which part of the insights a phone shows (the section chips on the page): "none" hides them, null shows everything. */
 export type InsightsPart = "insights" | "peak" | "none" | null;
@@ -158,7 +153,7 @@ export function SampleInsights({ phonePart = null }: { phonePart?: InsightsPart 
           <SearchBox value={search} onChange={setSearch} placeholder="Search" />
         </div>
         <div className={SCROLL_BOX}>
-          <DataTable rows={wonDeals} columns={WON_COLUMNS} rowKey={(row) => row.number} minWidth={720} pageSize={Infinity} emptyText={needle ? "Nothing matches your search" : "No deals won in this period"} mobileCard={WonCard} phoneExpanded={WonDetails} />
+          <DataTable rows={wonDeals} columns={WON_COLUMNS} rowKey={(row) => row.number} minWidth={720} pageSize={Infinity} emptyText={needle ? "Nothing matches your search" : "No deals won in this period"} mobileCard={WonCard} phoneDetails={wonDetails} />
         </div>
       </section>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

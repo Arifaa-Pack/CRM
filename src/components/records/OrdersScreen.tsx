@@ -144,6 +144,7 @@ export function OrdersScreen() {
           activeKey={openId}
           onRowClick={(order) => setOpenId(order.id)}
           minWidth={600}
+          phoneOpenLabel="Open order"
           mobileCard={(order) => (
             <>
               {/* Team review (22 Dec): the buyer and the deal number on the right, then one important fact, the status. */}
