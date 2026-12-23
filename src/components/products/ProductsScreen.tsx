@@ -15,7 +15,7 @@ import { FiltersButton } from "@/components/pipeline/PipelineToolbar";
 import { ChangeHistory } from "@/components/products/ChangeHistory";
 import { ProductDrawer, ProductPanel } from "@/components/products/ProductPanel";
 import { PhoneOpenList } from "@/components/PhoneAccordion";
-import { LAPTOP_ONLY, TOOL_BUTTONS, type ProductTool, ProductToolsMenu } from "@/components/products/ProductToolsMenu";
+import { LAPTOP_ONLY, PRODUCT_TOOLS, TOOL_BUTTONS, type ProductTool, ProductToolsMenu } from "@/components/products/ProductToolsMenu";
 import { ProductWorkbook } from "@/components/products/ProductWorkbook";
 import { AddProductForm } from "@/components/products/AddProductForm";
 import { ErpImport } from "@/components/products/ErpImport";
@@ -260,14 +260,23 @@ export function ProductsScreen() {
   const categories = [...new Set((allProducts ?? []).map((product) => product.category_code))].sort();
   const [search, setSearch] = useState("");
   // ?product=<id> (from the search) opens one product.
-  const [openId, setOpenId] = useState<string | null>(useSearchParams().get("product"));
+  const searchParams = useSearchParams();
+  const [openId, setOpenId] = useState<string | null>(searchParams.get("product"));
   // One catalogue tool open at a time, chosen from the Import / export menu.
-  const [tool, setTool] = useState<ProductTool | null>(null);
+  // A global search result can open a tool by its address (?tool=priceList, team review 23 Dec).
+  const [tool, setTool] = useState<ProductTool | null>(() => (PRODUCT_TOOLS as readonly string[]).includes(searchParams.get("tool") ?? "") ? (searchParams.get("tool") as ProductTool) : null);
   const { data: history } = usePriceListHistory(tool === "history");
   const { data: stock } = useStock();
   const canEditPrices = can(role, "EDIT_PRICES");
   const canUseWorkbook = can(role, "USE_WORKBOOK");
-  const closeTool = () => setTool(null);
+  const closeTool = () => {
+    setTool(null);
+    // Closed for good: a refresh does not open it again from the address.
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("tool")) return;
+    url.searchParams.delete("tool");
+    window.history.replaceState(window.history.state, "", url);
+  };
   // #317 / #205 (16 Dec): one product at a time (manager / MD)
   const [isAdding, setIsAdding] = useState(false);
   const [areFiltersOpen, setAreFiltersOpen] = useState(false);
@@ -384,7 +393,7 @@ export function ProductsScreen() {
           </div>
 
           {tool && (
-            <div className="mb-4">
+            <div data-find="catalog-tool" className="mb-4">
               {tool === "erp" && <ErpImport onClose={closeTool} />}
               {tool === "imports" && <ImportHistory onClose={closeTool} />}
               {tool === "workbook" && <ProductWorkbook onClose={closeTool} />}

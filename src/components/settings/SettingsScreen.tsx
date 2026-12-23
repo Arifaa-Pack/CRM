@@ -69,13 +69,30 @@ export function SettingsScreen() {
       </PageHeader>
       <PhoneTabBar tabs={tabsFor(role).map((item) => ({ ...item, icon: TAB_ICON[item.id] }))} value={tab} onChange={setTab} label="Section" />
       {tab === "business" && <BusinessSettings canEdit={can(role, "OPEN_SETTINGS")} />}
-      {tab === "users" && <UsersSettings canManage={can(role, "MANAGE_USERS")} />}
-      {tab === "prices" && can(role, "DECIDE_MATERIAL_PRICES") && <PricesSettings canSeeFx={can(role, "SEE_FX")} />}
+      {/* data-find: where the global search scrolls to (team review, 23 Dec). */}
+      {tab === "users" && (
+        <div data-find="users">
+          <UsersSettings canManage={can(role, "MANAGE_USERS")} />
+        </div>
+      )}
+      {tab === "prices" && can(role, "DECIDE_MATERIAL_PRICES") && (
+        <div data-find="prices">
+          <PricesSettings canSeeFx={can(role, "SEE_FX")} />
+        </div>
+      )}
       {tab === "channels" && <ChannelsSettings canEditNumbers={can(role, "EDIT_CHANNELS")} canEditTemplates={can(role, "EDIT_TEMPLATES")} />}
-      {tab === "texts" && <MessageTexts canEdit={can(role, "EDIT_TEXTS")} />}
+      {tab === "texts" && (
+        <div data-find="texts">
+          <MessageTexts canEdit={can(role, "EDIT_TEXTS")} />
+        </div>
+      )}
       {tab === "company" && <CompanySettings canEdit={can(role, "EDIT_COMPANY")} />}
       {tab === "kill-switch" && <KillSwitchPanel canSet={can(role, "SET_KILL_SWITCH")} />}
-      {tab === "deleted" && can(role, "SEE_DELETED") && <DeletedItems />}
+      {tab === "deleted" && can(role, "SEE_DELETED") && (
+        <div data-find="deleted">
+          <DeletedItems />
+        </div>
+      )}
     </>
   );
 }

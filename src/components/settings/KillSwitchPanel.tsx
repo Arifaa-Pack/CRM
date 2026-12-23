@@ -56,7 +56,7 @@ export function KillSwitchPanel({ canSet }: { canSet: boolean }) {
         {LEVELS.map((level) => {
           const isCurrent = state.level === level.id;
           return (
-            <li key={level.id}>
+            <li key={level.id} data-find={`kill-${level.id}`}>
               <button
                 disabled={!canSet || isCurrent}
                 onClick={ask(() => setAsking(level.id))}
@@ -76,7 +76,7 @@ export function KillSwitchPanel({ canSet }: { canSet: boolean }) {
         {CHANNELS.map((channel) => {
           const isOff = Boolean(state.channels?.[channel.id]);
           return (
-            <li key={channel.id}>
+            <li key={channel.id} data-find={`kill-${channel.id}`}>
               <button
                 disabled={!canSet}
                 onClick={ask(() => setAskingChannel(channel.id))}

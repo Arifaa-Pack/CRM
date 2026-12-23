@@ -1,4 +1,5 @@
 import { CommandPalette } from "@/components/CommandPalette";
+import { FindHighlighter } from "@/components/search/FindHighlighter";
 import { GlassBackdrop } from "@/components/GlassBackdrop";
 import { NavigationSpinner } from "@/components/PageSpinner";
 import { Sidebar } from "@/components/Sidebar";
@@ -22,6 +23,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {/* Reads the URL, so it waits inside Suspense (deal pages are made at runtime). */}
       <Suspense fallback={null}>
         <NavigationSpinner />
+        <FindHighlighter />
       </Suspense>
     </SessionProvider>
   );

@@ -299,3 +299,15 @@ input::-ms-clear {
     padding-bottom: 0.25rem;
   }
 }
+
+/* Global search (team review, 23 Dec): the spot a result opens is outlined for a moment. */
+@keyframes find-flash {
+  0%, 60% { outline-color: #000; }
+  100% { outline-color: transparent; }
+}
+.find-flash {
+  outline: 2px solid #000;
+  outline-offset: 4px;
+  border-radius: 1rem;
+  animation: find-flash 2.4s ease-out forwards;
+}

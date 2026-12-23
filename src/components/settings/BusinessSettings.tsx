@@ -28,6 +28,9 @@ const KNOWN: Record<string, { label: string; unit?: string }> = {
   "features.voice_calls": { label: "AI voice calls" },
 };
 
+/** Every known setting's name by key, for the global search (team review, 23 Dec). */
+export const SETTING_NAMES = Object.fromEntries(Object.entries(KNOWN).map(([key, value]) => [key, value.label]));
+
 const nameOf = (key: string) => KNOWN[key]?.label ?? humanize(key.replace(FLAG_PREFIX, "").replace(/\./g, " ")).replace(/\b(sla|vat|ai|fx)\b/gi, (word) => word.toUpperCase());
 
 type Value = Setting["value"];
@@ -72,7 +75,7 @@ function SettingRow({ setting, canEdit }: { setting: Setting; canEdit: boolean }
 
   return (
     // A group of boxes (business hours) needs more room: its label sits above it until the screen is wide.
-    <li className={`group grid grid-cols-1 gap-3 py-5 max-sm:gap-1.5 max-sm:py-3 ${isGroup(draft) ? "xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] xl:items-center" : "sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:items-center"}`}>
+    <li data-find={setting.key} className={`group grid grid-cols-1 gap-3 py-5 max-sm:gap-1.5 max-sm:py-3 ${isGroup(draft) ? "xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] xl:items-center" : "sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:items-center"}`}>
       <div className="min-w-0" title={`Changed ${formatDateTime(setting.updated_at)}`}>
         {/* Team review (21 Dec): the name only, no description line under it. */}
         <p className="text-sm font-medium transition-transform duration-500 ease-(--ease-smooth) group-hover:translate-x-1">{label}</p>
@@ -114,7 +117,7 @@ function FeatureSwitches({ canEdit }: { canEdit: boolean }) {
           const key = `${FLAG_PREFIX}${flag.key}`;
           const label = nameOf(key);
           return (
-            <li key={flag.key} className="flex items-center gap-4 py-5 max-sm:py-3" title={`Changed ${formatDateTime(flag.updated_at)}`}>
+            <li key={flag.key} data-find={key} className="flex items-center gap-4 py-5 max-sm:py-3" title={`Changed ${formatDateTime(flag.updated_at)}`}>
               <div className="min-w-0 flex-1">
                 {/* The switch says On or Off itself; the name only (team review, 21 Dec). */}
                 <p className="text-sm font-medium">{label}</p>

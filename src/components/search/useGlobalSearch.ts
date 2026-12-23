@@ -10,6 +10,7 @@ import { humanize } from "@/lib/format";
 import { useSession } from "@/store/session";
 import { NAV_ITEMS } from "@/components/Sidebar";
 import { tabsFor } from "@/components/settings/SettingsScreen";
+import { searchIndex } from "@/components/search/searchIndex";
 
 export interface SearchResult {
   key: string;
@@ -21,6 +22,7 @@ export interface SearchResult {
 }
 
 const RESULTS_PER_KIND = 5;
+const FIELD_RESULTS = 12;
 const TYPING_PAUSE_MS = 250;
 /** Contacts and companies are searched by the backend (?q=), so only after two letters. */
 const MIN_SERVER_QUERY = 2;
@@ -71,6 +73,11 @@ export function useGlobalSearch(query: string): SearchResult[] {
   if (!needle) return dealResults;
 
   const placeResults = placesFor(role).filter((place) => matches(needle, place.title, place.subtitle));
+  // Team review (23 Dec): every field, column and setting too ("country" lists each place a country is set).
+  const fieldResults = searchIndex(role, needle)
+    .filter((field) => !placeResults.some((place) => place.title === field.title && place.href === field.href.split("&")[0]))
+    .slice(0, FIELD_RESULTS)
+    .map((field) => ({ key: field.key, title: field.title, subtitle: field.where, trailing: field.where.split(" → ")[0], href: field.href }));
   const buyerResults = (buyers ?? [])
     .filter((buyer) => matches(needle, buyer.name, buyer.company?.name, buyer.phone, buyer.email))
     .slice(0, RESULTS_PER_KIND)
@@ -91,5 +98,5 @@ export function useGlobalSearch(query: string): SearchResult[] {
     .slice(0, RESULTS_PER_KIND)
     .map((order) => ({ key: `order-${order.id}`, title: order.number, subtitle: [dealOf(order.deal_id)?.buyer_name, humanize(order.status)].filter(Boolean).join(" · "), trailing: "Order", href: `/deals/${order.deal_id}` }));
 
-  return [...placeResults, ...dealResults, ...buyerResults, ...contactResults, ...companyResults, ...productResults, ...orderResults];
+  return [...placeResults, ...fieldResults, ...dealResults, ...buyerResults, ...contactResults, ...companyResults, ...productResults, ...orderResults];
 }

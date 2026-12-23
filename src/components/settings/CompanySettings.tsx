@@ -124,7 +124,7 @@ function CompanyForm({ saved, printed, hasLogo, canEdit }: { saved: Draft; print
     // Team review (19 Dec): no grey example text in the boxes; the card on the right shows what is printed now.
     const props = { label: LABELS[key], value: draft[key], disabled: !canEdit, onChange };
     return (
-      <div key={key} className={isWide ? "sm:col-span-2" : undefined}>
+      <div key={key} data-find={BANK_KEYS.includes(key as never) ? undefined : `company-${key}`} className={isWide ? "sm:col-span-2" : undefined}>
         {key === "address" ? <TextArea {...props} rows={2} maxLength={500} /> : <TextInput {...props} maxLength={200} />}
         {problem && <p className="mt-1 px-1 text-xs font-medium">{problem}</p>}
       </div>
@@ -145,11 +145,17 @@ function CompanyForm({ saved, printed, hasLogo, canEdit }: { saved: Draft; print
         {/* Usability review (18 Dec): no "Letterhead" heading; the fields say what they are. */}
         <section className="animate-enter lift panel space-y-4 p-5" style={enterDelay(1)}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{COMPANY_KEYS.map((key) => field(key, key === "name" || key === "address"))}</div>
-          {canEdit && <LogoControls hasLogo={hasLogo} />}
+          {canEdit && (
+            <div data-find="company-logo">
+              <LogoControls hasLogo={hasLogo} />
+            </div>
+          )}
         </section>
-        <Section title="Bank details" index={2}>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{BANK_KEYS.map((key) => field(key, key === "iban"))}</div>
-        </Section>
+        <div data-find="company-bank">
+          <Section title="Bank details" index={2}>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{BANK_KEYS.map((key) => field(key, key === "iban"))}</div>
+          </Section>
+        </div>
 
         {isConfirmingBank ? (
           <div className="animate-enter space-y-3 rounded-3xl bg-black p-5 text-sm text-white">
@@ -177,7 +183,7 @@ function CompanyForm({ saved, printed, hasLogo, canEdit }: { saved: Draft; print
       </form>
 
       {/* The preview in the same card as the form beside it, its note inside, so both cards start on one line. */}
-      <div className="lg:sticky lg:top-4">
+      <div data-find="company-printed" className="lg:sticky lg:top-4">
         <Section title="Printed on quotes now" index={3}>
           <p className="-mt-2 mb-4 text-sm font-semibold text-neutral-700">Empty fields use the default</p>
           <PrintedPreview printed={printed} hasLogo={hasLogo} />

@@ -19,7 +19,8 @@ export const PHONE_NOTE = "max-lg:rounded-2xl max-lg:border-0 max-lg:bg-white ma
 /** The panel's own long help and its top Close: laptop only (phone has Close among the buttons). */
 export const LAPTOP_ONLY = "max-lg:hidden";
 
-export type ProductTool = "workbook" | "priceList" | "erp" | "imports" | "history";
+export const PRODUCT_TOOLS = ["workbook", "priceList", "erp", "imports", "history"] as const;
+export type ProductTool = (typeof PRODUCT_TOOLS)[number];
 
 const TOOLS: { id: ProductTool; label: string; hint: string; icon: typeof History; needsWorkbook: boolean }[] = [
   { id: "workbook", label: "Product workbook", hint: "Main way: products, prices and website in one Excel", icon: FileSpreadsheet, needsWorkbook: true },

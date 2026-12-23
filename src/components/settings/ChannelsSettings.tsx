@@ -198,29 +198,31 @@ export function ChannelsSettings({ canEditNumbers, canEditTemplates }: { canEdit
     <div className="space-y-4 md:space-y-5">
       {openAccountId === "new" && <NewChannelAccountForm onClose={() => setOpenAccountId(null)} />}
       {openAccount && <AccountEditor key={openAccount.id} account={openAccount} onClose={() => setOpenAccountId(null)} />}
-      <DataTable
-        rows={shownAccounts}
-        columns={accountColumns}
-        rowKey={(account) => account.id}
-        activeKey={openAccountId}
-        onRowClick={canEditNumbers ? (account) => (setOpenAccountId(account.id), window.scrollTo({ top: 0, behavior: "smooth" })) : undefined}
-        emptyText="Nothing matches"
-        // Phone and tablet (team review, 22 Dec): the number or address and its channel; a tap opens it as before.
-        mobileCard={(account) => phoneRow(account.address, channelLabel(account.channel))}
-        phoneOpenLabel="Edit number or address"
-        phoneSkip={["Channel"]}
-        header={cardHeader(
-          "Numbers and addresses",
-          accountSearch,
-          setAccountSearch,
-          canEditNumbers && openAccountId !== "new" && (
-            // The same button as + User (team review, 21 Dec).
-            <Button aria-label="Add a number or address" onClick={() => setOpenAccountId("new")} className="max-lg:size-10 max-lg:px-0">
-              <Plus className="size-4" /> <span className="max-lg:hidden">Number or address</span>
-            </Button>
-          ),
-        )}
-      />
+      <div data-find="channel-numbers">
+        <DataTable
+          rows={shownAccounts}
+          columns={accountColumns}
+          rowKey={(account) => account.id}
+          activeKey={openAccountId}
+          onRowClick={canEditNumbers ? (account) => (setOpenAccountId(account.id), window.scrollTo({ top: 0, behavior: "smooth" })) : undefined}
+          emptyText="Nothing matches"
+          // Phone and tablet (team review, 22 Dec): the number or address and its channel; a tap opens it as before.
+          mobileCard={(account) => phoneRow(account.address, channelLabel(account.channel))}
+          phoneOpenLabel="Edit number or address"
+          phoneSkip={["Channel"]}
+          header={cardHeader(
+            "Numbers and addresses",
+            accountSearch,
+            setAccountSearch,
+            canEditNumbers && openAccountId !== "new" && (
+              // The same button as + User (team review, 21 Dec).
+              <Button aria-label="Add a number or address" onClick={() => setOpenAccountId("new")} className="max-lg:size-10 max-lg:px-0">
+                <Plus className="size-4" /> <span className="max-lg:hidden">Number or address</span>
+              </Button>
+            ),
+          )}
+        />
+      </div>
 
       {(openTemplate || openTemplateId === "new") && <TemplateEditor key={openTemplateId} template={openTemplate ?? null} versions={openGroup?.versions ?? []} onClose={() => setOpenTemplateId(null)} />}
       {statusChange && (
@@ -235,27 +237,29 @@ export function ChannelsSettings({ canEditNumbers, canEditTemplates }: { canEdit
           }}
         />
       )}
-      <DataTable
-        rows={shownTemplates}
-        columns={templateColumns}
-        rowKey={(template) => template.id}
-        activeKey={openTemplateId}
-        onRowClick={canEditTemplates ? (template) => (setOpenTemplateId(template.id), window.scrollTo({ top: 0, behavior: "smooth" })) : undefined}
-        emptyText="Nothing matches"
-        mobileCard={(template) => phoneRow(humanize(template.name), channelLabel(template.channel))}
-        phoneOpenLabel="Edit template"
-        phoneSkip={["Channel"]}
-        header={cardHeader(
-          "Message templates",
-          templateSearch,
-          setTemplateSearch,
-          canEditTemplates && openTemplateId !== "new" && (
-            <Button aria-label="Add a template" onClick={() => setOpenTemplateId("new")} className="max-lg:size-10 max-lg:px-0">
-              <Plus className="size-4" /> <span className="max-lg:hidden">Template</span>
-            </Button>
-          ),
-        )}
-      />
+      <div data-find="channel-templates">
+        <DataTable
+          rows={shownTemplates}
+          columns={templateColumns}
+          rowKey={(template) => template.id}
+          activeKey={openTemplateId}
+          onRowClick={canEditTemplates ? (template) => (setOpenTemplateId(template.id), window.scrollTo({ top: 0, behavior: "smooth" })) : undefined}
+          emptyText="Nothing matches"
+          mobileCard={(template) => phoneRow(humanize(template.name), channelLabel(template.channel))}
+          phoneOpenLabel="Edit template"
+          phoneSkip={["Channel"]}
+          header={cardHeader(
+            "Message templates",
+            templateSearch,
+            setTemplateSearch,
+            canEditTemplates && openTemplateId !== "new" && (
+              <Button aria-label="Add a template" onClick={() => setOpenTemplateId("new")} className="max-lg:size-10 max-lg:px-0">
+                <Plus className="size-4" /> <span className="max-lg:hidden">Template</span>
+              </Button>
+            ),
+          )}
+        />
+      </div>
     </div>
   );
 }
