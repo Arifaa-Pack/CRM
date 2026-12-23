@@ -161,8 +161,31 @@ export function RequestCard({ request, dealNumber, buyerName, index = 0, isPage 
         </dl>
       )}
 
-      {request.ai_notes && <p className="text-sm font-semibold text-neutral-700">AI note: {request.ai_notes}</p>}
-      {footer && <p className="text-sm font-semibold text-neutral-700">{footer}</p>}
+      {request.ai_notes && <p className="text-sm font-semibold text-neutral-700 max-lg:hidden">AI note: {request.ai_notes}</p>}
+      {footer && <p className="text-sm font-semibold text-neutral-700 max-lg:hidden">{footer}</p>}
+      {/* Phone and tablet (team, 23 Dec): the AI note, who handles it and when it was asked in one card of labelled rows. */}
+      {(request.ai_notes || request.assigned_to || now !== null) && (
+        <dl className="divide-y divide-dashed divide-neutral-200 rounded-2xl border border-neutral-200 bg-white px-4 text-sm lg:hidden">
+          {request.ai_notes && (
+            <div className="py-3">
+              <dt className="text-xs text-neutral-500">AI note</dt>
+              <dd className="mt-1 font-medium">{request.ai_notes}</dd>
+            </div>
+          )}
+          {request.assigned_to && (
+            <div className="flex justify-between gap-4 py-3">
+              <dt className="text-xs text-neutral-500">Handled by</dt>
+              <dd className="font-medium">{nameOf(request.assigned_to)}</dd>
+            </div>
+          )}
+          {now !== null && (
+            <div className="flex justify-between gap-4 py-3">
+              <dt className="text-xs text-neutral-500">Asked</dt>
+              <dd className="font-medium">{formatRelative(request.created_at, now)}</dd>
+            </div>
+          )}
+        </dl>
+      )}
       {request.decline_reason && <p className="text-sm">Declined: {request.decline_reason}</p>}
       {/* Shown as soon as the backend sends closed_at (being added to ChangeRequestOut). */}
       {hasResult && <RequestResult request={request} />}
