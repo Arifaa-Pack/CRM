@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { type FieldChange as FieldChangeOut, type TierChange as TierChangeOut, type WorkbookApplied, type WorkbookIssue as IssueOut, type WorkbookPreview, applyWorkbook, downloadWorkbook, previewWorkbook } from "@/lib/api/catalogue";
 import { humanize } from "@/lib/format";
 import { showToast } from "@/components/Toaster";
+import { LAPTOP_ONLY, TOOL_BUTTONS } from "@/components/products/ProductToolsMenu";
 import { Button, CAPS_LABEL } from "@/components/ui";
 import { TABLE_CARD, TABLE_HEAD_ROW, TABLE_LIMITS } from "@/components/DataTable";
 
@@ -188,14 +189,14 @@ export function ProductWorkbook({ onClose }: { onClose: () => void }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-medium tracking-tight">Product workbook</h2>
-          <p className="text-xs text-neutral-500">One Excel for products, prices and website details. A blank cell keeps the value; “-” clears it; never change a code.</p>
+          <p className={`text-xs text-neutral-500 ${LAPTOP_ONLY}`}>One Excel for products, prices and website details. A blank cell keeps the value; “-” clears it; never change a code.</p>
         </div>
-        <button onClick={onClose} className="press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover-white hover:text-black">
+        <button onClick={onClose} className={`press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover-white hover:text-black ${LAPTOP_ONLY}`}>
           Close
         </button>
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className={TOOL_BUTTONS}>
         <Button variant="secondary" onClick={() => void downloadWorkbook()}>
           <FileDown className="size-4" /> 1. Download current catalogue
         </Button>
@@ -205,6 +206,9 @@ export function ProductWorkbook({ onClose }: { onClose: () => void }) {
         </Button>
         <Button disabled={!preview?.ok || isBusy} onClick={() => void apply()}>
           3. Apply
+        </Button>
+        <Button variant="secondary" onClick={onClose} className="lg:hidden">
+          Close
         </Button>
       </div>
 

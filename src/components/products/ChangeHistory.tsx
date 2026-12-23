@@ -77,10 +77,12 @@ export function ChangeHistory({ changes, nameOf, showProduct = true }: { changes
   };
   const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("en-AE", { hour: "numeric", minute: "2-digit" });
 
+  const whoOf = (change: Change) => (change.actor_type === "staff" || change.actor_type === "user" ? nameOf(change.actor_id) : humanize(change.actor_type));
+  const whatOf = (change: Change) => ACTION_TITLE[change.action] ?? humanize(change.action.replace(".", " "));
   const allColumns: Column<Change>[] = [
     { label: "Date", cell: (change) => formatDate(change.at), sub: (change) => timeOf(change.at), width: "14%" },
-    { label: "Who", cell: (change) => (change.actor_type === "staff" || change.actor_type === "user" ? nameOf(change.actor_id) : humanize(change.actor_type)), width: "14%" },
-    { label: "What", cell: (change) => ACTION_TITLE[change.action] ?? humanize(change.action.replace(".", " ")), width: "16%" },
+    { label: "Who", cell: whoOf, width: "14%" },
+    { label: "What", cell: whatOf, width: "16%" },
     { label: "Catalog", cell: (change) => productOf(change)?.name ?? "—", sub: (change) => productOf(change)?.sku, width: "22%" },
     // Wraps onto a second line instead of being cut off ("1 product updated · 1 price list changed · …").
     { label: "Change", cell: (change) => <span className="block whitespace-normal">{changeText(change)}</span>, width: "34%" },
@@ -89,8 +91,26 @@ export function ChangeHistory({ changes, nameOf, showProduct = true }: { changes
   const columns = showProduct ? allColumns : allColumns.filter((column) => column.label !== "Catalog");
 
   return (
-    <div className="scroll-thin max-h-[36rem] overflow-y-auto">
-      <DataTable rows={changes} columns={columns} rowKey={(change) => `${change.at}-${change.entity_id}-${change.action}`} minWidth={760} emptyText="No changes yet" />
+    <div className="scroll-thin max-h-[36rem] overflow-y-auto max-lg:max-h-none">
+      <DataTable
+        rows={changes}
+        columns={columns}
+        rowKey={(change) => `${change.at}-${change.entity_id}-${change.action}`}
+        minWidth={760}
+        emptyText="No changes yet"
+        // Phone (team, 23 Dec): the list format; what happened, when and who, and a tap opens the product and the change.
+        mobileCard={(change) => (
+          <>
+            <p className="truncate text-sm font-semibold">{whatOf(change)}</p>
+            <p className="mt-0.5 truncate text-xs text-neutral-600">
+              {formatDate(change.at)} {timeOf(change.at)} · {whoOf(change)}
+            </p>
+          </>
+        )}
+        phoneDetails={(change) => ({
+          facts: [...(showProduct ? [["Catalog", productOf(change)?.name ?? "—"] as [string, string]] : []), ["Change", changeText(change) || "—"]],
+        })}
+      />
     </div>
   );
 }

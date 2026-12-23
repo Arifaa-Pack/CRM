@@ -14,7 +14,7 @@ import { ExportButtons, ExportIconMenu } from "@/components/ExportButtons";
 import { FiltersButton } from "@/components/pipeline/PipelineToolbar";
 import { ChangeHistory } from "@/components/products/ChangeHistory";
 import { ProductDrawer, ProductPanel } from "@/components/products/ProductPanel";
-import { type ProductTool, ProductToolsMenu } from "@/components/products/ProductToolsMenu";
+import { LAPTOP_ONLY, TOOL_BUTTONS, type ProductTool, ProductToolsMenu } from "@/components/products/ProductToolsMenu";
 import { ProductWorkbook } from "@/components/products/ProductWorkbook";
 import { AddProductForm } from "@/components/products/AddProductForm";
 import { ErpImport } from "@/components/products/ErpImport";
@@ -182,14 +182,14 @@ function PriceListPanel({ canImport, onClose }: { canImport: boolean; onClose: (
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-medium tracking-tight">Price list</h2>
-          <p className="text-xs text-neutral-500">Keep the column headings of the downloaded file as they are: sku (product code), min_qty and max_qty (from and to quantity), list_price (maximum), min_price (minimum) and currency. Every row is checked first: if one row has an error, nothing is saved.</p>
+          <p className={`text-xs text-neutral-500 ${LAPTOP_ONLY}`}>Keep the column headings of the downloaded file as they are: sku (product code), min_qty and max_qty (from and to quantity), list_price (maximum), min_price (minimum) and currency. Every row is checked first: if one row has an error, nothing is saved.</p>
         </div>
-        <button onClick={onClose} className="press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover-white hover:text-black">
+        <button onClick={onClose} className={`press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover-white hover:text-black ${LAPTOP_ONLY}`}>
           Close
         </button>
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className={TOOL_BUTTONS}>
         <Button variant="secondary" onClick={() => void exportPriceList()}>
           <FileDown className="size-4" /> 1. Download price list
         </Button>
@@ -206,6 +206,9 @@ function PriceListPanel({ canImport, onClose }: { canImport: boolean; onClose: (
             )}
           </>
         )}
+        <Button variant="secondary" onClick={onClose} className="lg:hidden">
+          Close
+        </Button>
       </div>
 
       {preview && (preview.errors.length ? <RowErrors errors={preview.errors} /> : <PriceListPreview preview={preview} confirmed={confirmed} onConfirm={setConfirmed} />)}

@@ -72,7 +72,7 @@ function SettingRow({ setting, canEdit }: { setting: Setting; canEdit: boolean }
 
   return (
     // A group of boxes (business hours) needs more room: its label sits above it until the screen is wide.
-    <li className={`group grid grid-cols-1 gap-3 py-5 ${isGroup(draft) ? "xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] xl:items-center" : "sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:items-center"}`}>
+    <li className={`group grid grid-cols-1 gap-3 py-5 max-sm:gap-1.5 max-sm:py-3 ${isGroup(draft) ? "xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] xl:items-center" : "sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:items-center"}`}>
       <div className="min-w-0" title={`Changed ${formatDateTime(setting.updated_at)}`}>
         {/* Team review (21 Dec): the name only, no description line under it. */}
         <p className="text-sm font-medium transition-transform duration-500 ease-(--ease-smooth) group-hover:translate-x-1">{label}</p>
@@ -108,13 +108,13 @@ function FeatureSwitches({ canEdit }: { canEdit: boolean }) {
   if (flags.length === 0) return null;
   return (
     <section className="space-y-2">
-      <h2 className="px-1 text-lg font-medium tracking-tight">Feature switches</h2>
-      <ul className="animate-enter panel divide-y divide-dashed divide-neutral-200 px-6 py-1 md:px-8">
+      <h2 className="px-1 text-lg max-sm:text-base font-medium tracking-tight">Feature switches</h2>
+      <ul className="animate-enter panel divide-y divide-dashed divide-neutral-200 px-6 py-1 max-sm:px-4 md:px-8">
         {flags.map((flag) => {
           const key = `${FLAG_PREFIX}${flag.key}`;
           const label = nameOf(key);
           return (
-            <li key={flag.key} className="flex items-center gap-4 py-5" title={`Changed ${formatDateTime(flag.updated_at)}`}>
+            <li key={flag.key} className="flex items-center gap-4 py-5 max-sm:py-3" title={`Changed ${formatDateTime(flag.updated_at)}`}>
               <div className="min-w-0 flex-1">
                 {/* The switch says On or Off itself; the name only (team review, 21 Dec). */}
                 <p className="text-sm font-medium">{label}</p>
@@ -148,8 +148,8 @@ export function BusinessSettings({ canEdit }: { canEdit: boolean }) {
   // The switches have their own list now, so they are not repeated among the settings.
   const plainSettings = settings.filter((setting) => !setting.key.startsWith(FLAG_PREFIX));
   return (
-    <div className="space-y-6">
-      <ul className="animate-enter panel divide-y divide-dashed divide-neutral-200 px-6 py-1 md:px-8">
+    <div className="space-y-6 max-sm:space-y-4">
+      <ul className="animate-enter panel divide-y divide-dashed divide-neutral-200 px-6 py-1 max-sm:px-4 md:px-8">
         {plainSettings.map((setting) => (
           <SettingRow key={`${setting.key}-${setting.updated_at}`} setting={setting} canEdit={canEdit} />
         ))}

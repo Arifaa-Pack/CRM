@@ -151,7 +151,7 @@ export function MessageTexts({ canEdit }: { canEdit: boolean }) {
         )}
       </div>
 
-      <DataTable rows={visible} columns={columns} rowKey={(text) => text.key} activeKey={openKey} onRowClick={(text) => (setOpenKey(text.key), window.scrollTo({ top: 0, behavior: "smooth" }))} minWidth={640} emptyText="No texts in this group" phoneOpenLabel="Edit text"
+      <DataTable rows={visible} columns={columns} rowKey={(text) => text.key} activeKey={openKey} onRowClick={(text) => (setOpenKey(text.key), window.scrollTo({ top: 0, behavior: "smooth" }))} minWidth={640} emptyText="No texts in this group" phoneOpenLabel="Edit text" phoneSkip={["Languages", "Status"]}
         mobileCard={(text) => (
           <>
             <p className="flex justify-between gap-3 text-sm font-medium">

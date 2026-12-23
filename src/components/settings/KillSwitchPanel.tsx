@@ -25,7 +25,10 @@ const CHANNELS: { id: KillChannel; label: string }[] = [
 
 /** The kill switch: the admin, the manager or the MD (two-step sign-in) set the level or a channel; every change is logged. */
 /** Every level and channel box: one height, padding and corner, so the two rows match (usability review, 18 Dec). */
-const BOX = "flex h-28 w-full flex-col justify-start rounded-[1.75rem] p-4 text-left transition-colors disabled:cursor-default";
+// Phone (team, 23 Dec): one card per group with a short row each, not big boxes; the chosen row is black.
+const BOX = "flex w-full flex-col justify-start text-left transition-colors disabled:cursor-default lg:h-28 lg:rounded-[1.75rem] lg:p-4 max-lg:rounded-2xl max-lg:px-3.5 max-lg:py-2.5";
+const PHONE_CARD = "max-lg:panel max-lg:flex max-lg:flex-col max-lg:gap-0.5 max-lg:p-1.5";
+const boxLook = (isDark: boolean) => (isDark ? "lg:panel-dark max-lg:bg-black max-lg:text-white" : "lg:panel lg:hover-white max-lg:active:bg-neutral-100");
 
 export function KillSwitchPanel({ canSet }: { canSet: boolean }) {
   const { data: state } = useKillSwitch();
@@ -43,7 +46,7 @@ export function KillSwitchPanel({ canSet }: { canSet: boolean }) {
       </p>
       {/* Usability review (18 Dec): both rows fill the full width (5 levels, 6 channels) and every box has the same
           height, padding and text, so the two rows read as one set. */}
-      <ul className="animate-enter grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <ul className={`animate-enter grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 ${PHONE_CARD}`}>
         {LEVELS.map((level) => {
           const isCurrent = state.level === level.id;
           return (
@@ -53,17 +56,17 @@ export function KillSwitchPanel({ canSet }: { canSet: boolean }) {
                 onClick={() => setAsking(level.id)}
                 aria-pressed={isCurrent}
                 title={level.stops}
-                className={`lift ${BOX} ${isCurrent ? "panel-dark" : "panel hover-white"}`}
+                className={`lg:lift ${BOX} ${boxLook(isCurrent)}`}
               >
                 <p className="font-medium tracking-tight">{level.label}</p>
-                <p className={`mt-1 line-clamp-2 text-sm ${isCurrent ? "text-neutral-300" : "text-neutral-500"}`}>{level.stops}</p>
+                <p className={`mt-1 line-clamp-2 text-sm max-lg:mt-0.5 max-lg:text-xs ${isCurrent ? "text-neutral-300" : "text-neutral-500"}`}>{level.stops}</p>
               </button>
             </li>
           );
         })}
       </ul>
       <p className="animate-enter px-1 pt-3 text-sm font-semibold">One channel at a time</p>
-      <ul className="animate-enter grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <ul className={`animate-enter grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 ${PHONE_CARD}`}>
         {CHANNELS.map((channel) => {
           const isOff = Boolean(state.channels?.[channel.id]);
           return (
@@ -72,10 +75,10 @@ export function KillSwitchPanel({ canSet }: { canSet: boolean }) {
                 disabled={!canSet}
                 onClick={() => setAskingChannel(channel.id)}
                 aria-pressed={isOff}
-                className={`lift ${BOX} ${isOff ? "panel-dark" : "panel hover-white"}`}
+                className={`lg:lift ${BOX} ${boxLook(isOff)} max-lg:flex-row max-lg:items-center max-lg:justify-between max-lg:py-3`}
               >
                 <p className="font-medium tracking-tight">{channel.label}</p>
-                <p className={`mt-1 text-sm ${isOff ? "text-neutral-300" : "text-neutral-500"}`}>{isOff ? "Off" : "On"}</p>
+                <p className={`mt-1 text-sm max-lg:mt-0 ${isOff ? "text-neutral-300" : "text-neutral-500"}`}>{isOff ? "Off" : "On"}</p>
               </button>
             </li>
           );

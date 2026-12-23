@@ -47,7 +47,7 @@ const TopCard = (row: Ranked) => (
       <RankedName row={row} />
     </p>
     <p className="mt-1 text-xs text-neutral-500">
-      {row.deals_won} won · {minutes(row.avg_response_minutes)} response
+      {row.deals_won} won
     </p>
   </>
 );
@@ -69,7 +69,7 @@ export function TopSalespeople({ salespeople, onPick }: { salespeople: Salespers
     .filter((row) => !needle || row.name.toLowerCase().includes(needle));
   return (
     // Team review (19 Dec): its own card, the title and search inside it; a long list scrolls under fixed headings.
-    <div className="flex max-h-[26rem] flex-col [&>section]:min-h-0">
+    <div className="flex max-h-[26rem] flex-col max-lg:max-h-none [&>section]:min-h-0">
       <DataTable
         rows={rows}
         columns={TOP_COLUMNS}
@@ -80,6 +80,7 @@ export function TopSalespeople({ salespeople, onPick }: { salespeople: Salespers
         emptyText={needle ? "Nobody matches your search" : "No salespeople"}
         mobileCard={TopCard}
         phoneOpenLabel="Open their deals"
+        phoneSkip={["Won"]}
         header={
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="text-lg font-medium tracking-tight">Top salespeople</h3>

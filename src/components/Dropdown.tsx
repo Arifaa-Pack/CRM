@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ChevronDown } from "lucide-react";
-import { type CSSProperties, type KeyboardEvent, type MouseEvent, useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type MouseEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useDismiss } from "@/hooks/useDismiss";
 
@@ -68,6 +68,14 @@ export function Dropdown({
   useEffect(() => {
     if (isOpen) listRef.current?.children[activeIndex]?.scrollIntoView({ block: "nearest" });
   }, [isOpen, activeIndex]);
+
+  // A list wider than the space right of its button (Countries on a phone) moves left to stay on the screen.
+  useLayoutEffect(() => {
+    const popover = popoverRef.current;
+    if (!isOpen || !popover) return;
+    const overflow = popover.offsetLeft + popover.offsetWidth - (window.innerWidth - 8);
+    if (overflow > 0) setPlace((current) => ({ ...current, left: Math.max(8, popover.offsetLeft - overflow) }));
+  }, [isOpen]);
 
   const open = () => {
     const box = buttonRef.current?.getBoundingClientRect();

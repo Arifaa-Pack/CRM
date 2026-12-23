@@ -26,7 +26,7 @@ export function ImportHistory({ onClose }: { onClose: () => void }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-medium tracking-tight">Import history</h2>
-          <p className="text-xs text-neutral-500">Every ERP import and Excel upload: when, who, the file, and what it changed.</p>
+          <p className="text-xs text-neutral-500 max-lg:hidden">Every ERP import and Excel upload: when, who, the file, and what it changed.</p>
         </div>
         <button onClick={onClose} className="press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover-white hover:text-black">
           Close

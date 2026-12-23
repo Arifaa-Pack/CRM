@@ -71,11 +71,11 @@ export function Select({
 }
 
 /** A form inside a card: its fields, then Save / Cancel at the bottom. */
-export function FormCard({ title, submitLabel, canSubmit = true, onSubmit, onCancel, children, plain = false, extraActions }: { title?: string; submitLabel: string; canSubmit?: boolean; onSubmit: () => void; onCancel: () => void; children: ReactNode; plain?: boolean; extraActions?: ReactNode }) {
+export function FormCard({ title, submitLabel, canSubmit = true, onSubmit, onCancel, children, plain = false, extraActions, rowStart }: { title?: string; submitLabel: string; canSubmit?: boolean; onSubmit: () => void; onCancel: () => void; children: ReactNode; plain?: boolean; extraActions?: ReactNode; rowStart?: ReactNode }) {
   return (
     <form
       // `plain`: no card of its own, for a form that already sits in a panel (Mark won's side panel, team review 19 Dec).
-      className={plain ? "space-y-4" : "animate-enter panel space-y-4 p-5 sm:p-6"}
+      className={plain ? "space-y-4" : `animate-enter panel space-y-4 p-5 sm:p-6 ${rowStart ? "max-sm:p-4" : ""}`}
       onSubmit={(event) => {
         event.preventDefault();
         if (canSubmit) onSubmit();
@@ -84,16 +84,19 @@ export function FormCard({ title, submitLabel, canSubmit = true, onSubmit, onCan
       {/* Left out inside a side panel, whose own title already says it. */}
       {title && <p className="text-sm font-bold tracking-wide text-black uppercase">{title}</p>}
       {children}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={!canSubmit}>
+      <div className="flex flex-wrap items-center gap-2">
+        {/* Phone (team, 23 Dec): checkboxes such as Status at the start of the Save row, so they share one line. */}
+        {rowStart && <div className="mr-auto flex items-center gap-x-2 sm:hidden">{rowStart}</div>}
+        <Button type="submit" disabled={!canSubmit} className={rowStart ? "max-sm:h-9 max-sm:px-3 max-sm:text-[13px]" : ""}>
           {submitLabel}
         </Button>
-        <Button type="button" variant="secondary" onClick={onCancel}>
+        <Button type="button" variant="secondary" onClick={onCancel} className={rowStart ? "max-sm:h-9 max-sm:px-3 max-sm:text-[13px]" : ""}>
           Cancel
         </Button>
         {/* Other actions on the same row, at the right (the user form's Reset authenticator and Unlock, 21 Dec). */}
         {/* Phone (team review, 22 Dec): the extra buttons (Reset authenticator, …) in their own row under a line, not squeezed beside Save. */}
-        {extraActions && <div className="ml-auto flex flex-wrap gap-2 max-sm:mt-2 max-sm:ml-0 max-sm:w-full max-sm:border-t max-sm:border-neutral-200 max-sm:pt-4">{extraActions}</div>}
+        {/* Phone (team, 23 Dec): all of them on one line, the long names on two lines inside the button. */}
+        {extraActions && <div className="ml-auto flex flex-wrap gap-2 max-sm:mt-2 max-sm:ml-0 max-sm:grid max-sm:w-full max-sm:auto-cols-fr max-sm:grid-flow-col max-sm:border-t max-sm:border-neutral-200 max-sm:pt-4 max-sm:*:h-auto! max-sm:*:min-h-10 max-sm:*:px-2! max-sm:*:py-1.5 max-sm:*:text-xs max-sm:*:leading-tight max-sm:*:whitespace-normal!">{extraActions}</div>}
       </div>
     </form>
   );

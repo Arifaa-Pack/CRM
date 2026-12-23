@@ -144,6 +144,20 @@ export function UserEditor({ account, staff, canManage, selfId, onClose }: { acc
     onClose();
   };
 
+  // Away / Active: beside Backup on a laptop, on the Save row on a phone (team, 23 Dec).
+  const statusBoxes = (
+    <>
+      <label className="flex cursor-pointer items-center gap-2 text-sm">
+        <input type="checkbox" checked={isAway} onChange={(event) => setIsAway(event.target.checked)} className="size-4 accent-black" /> Away
+      </label>
+      {canManage && !isRoleFixed && (
+        <label className="flex cursor-pointer items-center gap-2 text-sm">
+          <input type="checkbox" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} className="size-4 accent-black" /> Active
+        </label>
+      )}
+    </>
+  );
+
   return (
     // Team review (21 Dec): a tighter form: Alerts by beside Countries with the same heading style, and Reset
     // authenticator / Unlock on the Save row instead of a row of their own under a divider.
@@ -153,6 +167,7 @@ export function UserEditor({ account, staff, canManage, selfId, onClose }: { acc
       canSubmit={(!phone || PHONE_PATTERN.test(phone)) && fullName.trim() !== "" && countriesValid}
       onSubmit={() => void save()}
       onCancel={onClose}
+      rowStart={statusBoxes}
       extraActions={
         canManage && (
           <>
@@ -203,18 +218,9 @@ export function UserEditor({ account, staff, canManage, selfId, onClose }: { acc
       )}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
         <Select label="Backup while away" value={backupId} onChange={(event) => setBackupId(event.target.value)} options={[{ value: "", label: "None" }, ...backups.map((member) => ({ value: member.id, label: personName(member.full_name) }))]} />
-        <div>
+        <div className="max-sm:hidden">
           <p className={`mb-1.5 px-1 ${FIELD_LABEL}`}>Status</p>
-          <div className="flex min-h-10 flex-wrap items-center gap-5 px-1">
-          <label className="flex cursor-pointer items-center gap-2 text-sm">
-            <input type="checkbox" checked={isAway} onChange={(event) => setIsAway(event.target.checked)} className="size-4 accent-black" /> Away
-          </label>
-          {canManage && !isRoleFixed && (
-            <label className="flex cursor-pointer items-center gap-2 text-sm">
-              <input type="checkbox" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} className="size-4 accent-black" /> Active
-            </label>
-          )}
-          </div>
+          <div className="flex min-h-10 flex-wrap items-center gap-5 px-1">{statusBoxes}</div>
         </div>
       </div>
       {canManage && <LockedPcs userId={account.id} />}
@@ -330,7 +336,7 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
         )}
         {areFiltersOpen && <div className="animate-enter w-full lg:hidden">{roleDropdown()}</div>}
       </div>
-      <DataTable rows={shownStaff} emptyText="Nobody matches" columns={columns} minWidth={960} rowKey={(account) => account.id} activeKey={openId} onRowClick={openRow} phoneOpenLabel="Edit user"
+      <DataTable rows={shownStaff} emptyText="Nobody matches" columns={columns} minWidth={960} rowKey={(account) => account.id} activeKey={openId} onRowClick={openRow} phoneOpenLabel="Edit user" phoneSkip={["Email"]}
         // Phone and tablet (team review, 22 Dec): the name and the email; a tap opens the person's form as before.
         mobileCard={(account) => (
           <>

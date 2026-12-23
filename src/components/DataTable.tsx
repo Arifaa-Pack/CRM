@@ -53,6 +53,8 @@ interface DataTableProps<Row> {
    * one button with this name ("Edit …" a pencil, else an arrow) that does what a row click does on a laptop.
    */
   phoneOpenLabel?: string;
+  /** Columns the opened row leaves out because its summary already shows them (team, 23 Dec). */
+  phoneSkip?: string[];
 }
 
 /**
@@ -76,7 +78,7 @@ export const TABLE_BODY = "divide-y divide-dashed divide-neutral-200";
 const STICKY_HEADINGS = "[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-white";
 
 /** The list layout every records screen shares: fixed columns, a main line and a grey line per cell. */
-export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, minWidth = 720, emptyText = "Nothing here", emptyDetail, mobileCard, cardHasButtons = false, pageSize = PAGE_SIZE, expanded, header, footer, showMoreOnPhone = false, phoneDetails: customDetails, phoneOpenLabel }: DataTableProps<Row>) {
+export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, minWidth = 720, emptyText = "Nothing here", emptyDetail, mobileCard, cardHasButtons = false, pageSize = PAGE_SIZE, expanded, header, footer, showMoreOnPhone = false, phoneDetails: customDetails, phoneOpenLabel, phoneSkip = [] }: DataTableProps<Row>) {
   const openRow = useOpenRow();
   const phoneDetails =
     customDetails ??
@@ -84,7 +86,7 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
       ? undefined
       : (row: Row): PhoneDetailsContent => ({
           // The first column is the row's own name (the card shows it); a column with no heading holds buttons.
-          facts: columns.slice(1).filter((column) => column.label).map((column) => [column.label, column.cell(row)]),
+          facts: columns.slice(1).filter((column) => column.label && !phoneSkip.includes(column.label)).map((column) => [column.label, column.cell(row)]),
           actions: onRowClick && <PhoneAction icon={phoneOpenLabel.startsWith("Edit") ? Pencil : ArrowRight} label={phoneOpenLabel} onClick={() => onRowClick(row)} />,
         }));
   const paging = usePaging(rows, pageSize);

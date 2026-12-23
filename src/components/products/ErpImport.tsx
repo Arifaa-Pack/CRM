@@ -4,6 +4,7 @@ import { FileUp } from "lucide-react";
 import { useRef, useState } from "react";
 import { type ErpImportResult, importErp } from "@/lib/api/catalogue";
 import { showToast } from "@/components/Toaster";
+import { LAPTOP_ONLY, TOOL_BUTTONS } from "@/components/products/ProductToolsMenu";
 import { Button } from "@/components/ui";
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -54,20 +55,23 @@ export function ErpImport({ onClose }: { onClose: () => void }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-medium tracking-tight">ERP import</h2>
-          <p className="text-xs text-neutral-500">The ERP stock list (CSV or Excel): PartNo, Item Description, Brand, Unit, Quantity, Category, and CostPrice (seen by the manager and the MD only). Prices are never changed.</p>
+          <p className={`text-xs text-neutral-500 ${LAPTOP_ONLY}`}>The ERP stock list (CSV or Excel): PartNo, Item Description, Brand, Unit, Quantity, Category, and CostPrice (seen by the manager and the MD only). Prices are never changed.</p>
         </div>
-        <button onClick={onClose} className="press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover-white hover:text-black">
+        <button onClick={onClose} className={`press rounded-full px-3 py-1.5 text-xs text-neutral-500 hover-white hover:text-black ${LAPTOP_ONLY}`}>
           Close
         </button>
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className={TOOL_BUTTONS}>
         <input ref={fileInput} type="file" accept=".csv,.xlsx" hidden onChange={(event) => void check(event.target.files?.[0])} />
         <Button variant="secondary" disabled={isBusy} onClick={() => fileInput.current?.click()}>
           <FileUp className="size-4" /> 1. Upload to check
         </Button>
         <Button disabled={!file || isBusy || (result?.errors.length ?? 0) > 0} onClick={() => void save()}>
           2. Save
+        </Button>
+        <Button variant="secondary" onClick={onClose} className="lg:hidden">
+          Close
         </Button>
       </div>
 

@@ -27,9 +27,22 @@ function AccountEditor({ account, onClose }: { account: ChannelAccount; onClose:
   const [isDefault, setIsDefault] = useState(account.is_default);
   const [isActive, setIsActive] = useState(account.status === "active");
 
+  // Beside each other above Save on a laptop; on a phone at the start of the Save row (team, 23 Dec).
+  const switches = (
+    <>
+      <label className="flex cursor-pointer items-center gap-2 text-sm max-sm:gap-1 max-sm:text-xs">
+        <input type="checkbox" checked={isDefault} onChange={(event) => setIsDefault(event.target.checked)} className="size-4 accent-black" /> Default number
+      </label>
+      <label className="flex cursor-pointer items-center gap-2 text-sm max-sm:gap-1 max-sm:text-xs">
+        <input type="checkbox" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} className="size-4 accent-black" /> Active
+      </label>
+    </>
+  );
+
   return (
     <FormCard
       title={account.address}
+      rowStart={switches}
       submitLabel="Save"
       canSubmit={displayName.trim() !== ""}
       onCancel={onClose}
@@ -40,14 +53,7 @@ function AccountEditor({ account, onClose }: { account: ChannelAccount; onClose:
         <TextInput label="Region" value={region} onChange={(event) => setRegion(event.target.value)} maxLength={64} />
         <CountryList label="Countries" values={codes} onChange={setCodes} />
       </div>
-      <div className="flex gap-5">
-        <label className="flex cursor-pointer items-center gap-2 text-sm">
-          <input type="checkbox" checked={isDefault} onChange={(event) => setIsDefault(event.target.checked)} className="size-4 accent-black" /> Default number
-        </label>
-        <label className="flex cursor-pointer items-center gap-2 text-sm">
-          <input type="checkbox" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} className="size-4 accent-black" /> Active
-        </label>
-      </div>
+      <div className="flex gap-5 max-sm:hidden">{switches}</div>
     </FormCard>
   );
 }
@@ -157,7 +163,7 @@ export function ChannelsSettings({ canEditNumbers, canEditTemplates }: { canEdit
               options={TEMPLATE_STATUSES.map((status) => ({ value: status, label: humanize(status) }))}
               onChange={(next) => next !== template.provider_status && setStatusChange({ template, next: next as TemplateStatus })}
               // The same dropdown as the Users page's Role filter (team review, 21 Dec).
-              className="glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide text-black shadow-sm outline-none hover-white"
+              className="glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide text-black shadow-sm outline-none hover-white max-lg:h-8 max-lg:px-3 max-lg:text-xs"
             />
           </span>
         ) : (
@@ -202,6 +208,7 @@ export function ChannelsSettings({ canEditNumbers, canEditTemplates }: { canEdit
         // Phone and tablet (team review, 22 Dec): the number or address and its channel; a tap opens it as before.
         mobileCard={(account) => phoneRow(account.address, channelLabel(account.channel))}
         phoneOpenLabel="Edit number or address"
+        phoneSkip={["Channel"]}
         header={cardHeader(
           "Numbers and addresses",
           accountSearch,
@@ -237,6 +244,7 @@ export function ChannelsSettings({ canEditNumbers, canEditTemplates }: { canEdit
         emptyText="Nothing matches"
         mobileCard={(template) => phoneRow(humanize(template.name), channelLabel(template.channel))}
         phoneOpenLabel="Edit template"
+        phoneSkip={["Channel"]}
         header={cardHeader(
           "Message templates",
           templateSearch,

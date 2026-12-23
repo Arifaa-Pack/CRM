@@ -5,6 +5,15 @@ import { useCallback, useRef, useState } from "react";
 import { useDismiss } from "@/hooks/useDismiss";
 import { Button } from "@/components/ui";
 
+/**
+ * The buttons of an Import / export panel. Phone (team, 23 Dec): equal buttons on one line with Close among them
+ * (two lines of two when there are four), the long names on two lines inside the button.
+ */
+export const TOOL_BUTTONS =
+  "flex flex-wrap gap-2 max-lg:grid max-lg:auto-cols-fr max-lg:grid-flow-col max-lg:has-[>button:nth-of-type(4)]:grid-flow-row max-lg:has-[>button:nth-of-type(4)]:grid-cols-2 max-lg:*:h-auto! max-lg:*:min-h-10 max-lg:*:px-2.5! max-lg:*:py-2 max-lg:*:text-xs max-lg:*:leading-tight max-lg:*:whitespace-normal! max-lg:[&_svg]:hidden";
+/** The panel's own long help and its top Close: laptop only (phone has Close among the buttons). */
+export const LAPTOP_ONLY = "max-lg:hidden";
+
 export type ProductTool = "workbook" | "priceList" | "erp" | "imports" | "history";
 
 const TOOLS: { id: ProductTool; label: string; hint: string; icon: typeof History; needsWorkbook: boolean }[] = [
