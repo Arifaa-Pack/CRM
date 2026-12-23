@@ -1,0 +1,86 @@
+"use client";
+
+import { Plus } from "lucide-react";
+import { useState } from "react";
+import { overrideFxRate, useFxRates } from "@/lib/api/admin";
+import { formatDate, humanize, localIsoDate } from "@/lib/format";
+import { type Column, DataTable } from "@/components/DataTable";
+import { DateInput, FormCard, TextInput } from "@/components/forms";
+import { Button, CAPS_LABEL, ErrorState, LoadingState } from "@/components/ui";
+import { CsvButton } from "@/components/ExportButtons";
+
+/** D38: a manual rate for a day replaces that day's rate. */
+function FxOverride({ onClose }: { onClose: () => void }) {
+  const [currency, setCurrency] = useState("");
+  const [rate, setRate] = useState("");
+  const [asOf, setAsOf] = useState(() => localIsoDate());
+  return (
+    <FormCard title="Set a rate" submitLabel="Save rate" canSubmit={/^[A-Z]{3}$/.test(currency) && Number(rate) > 0} onCancel={onClose} onSubmit={() => void overrideFxRate(currency, rate, asOf).then((result) => result && onClose())}>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <TextInput label="Currency" placeholder="USD" value={currency} onChange={(event) => setCurrency(event.target.value.toUpperCase())} maxLength={3} />
+        <TextInput label="1 unit = AED" type="number" min="0" step="any" value={rate} onChange={(event) => setRate(event.target.value)} />
+        <DateInput label="For the day" value={asOf} onChange={setAsOf} placeholder="Today" />
+      </div>
+    </FormCard>
+  );
+}
+
+/** §5.4 rates are stored daily by a job (source "auto:…"); a manager's rate for a day is never replaced by it. */
+const fxSourceLabel = (source: string) => (source.startsWith("auto") ? "Automatic" : source === "manual" ? "Entered by manager" : humanize(source));
+
+type FxRow = { currency: string; rate_to_aed: string; as_of: string; source: string };
+
+const FX_COLUMNS: Column<FxRow>[] = [
+  { label: "Currency", cell: (row) => row.currency, width: "25%" },
+  // Usability review (18 Dec): every column starts on the left, so the four sit evenly (a right-aligned rate ran into Day).
+  { label: "1 unit in AED", cell: (row) => <span className="tabular-nums">{row.rate_to_aed}</span>, width: "25%" },
+  { label: "Day", cell: (row) => formatDate(row.as_of), width: "25%" },
+  { label: "Source", cell: (row) => fxSourceLabel(row.source), width: "25%" },
+];
+
+/**
+ * The currency rates quotes use (§5.4). The material-rate panels belonged to the v2 cost-based pricing: their routes
+ * answer 404 in v1 (price-list mode, step 12, 16 Dec) and are gone from the API documents, so they are gone here too.
+ */
+export function PricesSettings({ canSeeFx }: { canSeeFx: boolean }) {
+  const { data: fxRates, error } = useFxRates(canSeeFx);
+  const [isSettingFx, setIsSettingFx] = useState(false);
+
+  if (!canSeeFx) return <p className="text-sm text-neutral-400">Nothing to show for your role.</p>;
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h2 className={`px-1 ${CAPS_LABEL}`}>Currency rates</h2>
+        <div className="flex items-center gap-2">
+          {fxRates && <CsvButton iconOnPhone fileName="currency-rates" rows={fxRates} columns={[["Currency", (row) => row.currency], ["1 unit in AED", (row) => row.rate_to_aed], ["Day", (row) => row.as_of], ["Source", (row) => fxSourceLabel(row.source)]]} />}
+          {!isSettingFx && (
+            // Phone and tablet (team review, 22 Dec): a round + like the other pages.
+            <Button variant="secondary" aria-label="Set a rate" onClick={() => setIsSettingFx(true)} className="max-lg:size-10 max-lg:border-0 max-lg:bg-black max-lg:px-0 max-lg:text-white">
+              <Plus className="size-4 lg:hidden" />
+              <span className="max-lg:hidden">Set a rate</span>
+            </Button>
+          )}
+        </div>
+      </div>
+      {isSettingFx && <FxOverride onClose={() => setIsSettingFx(false)} />}
+      {error && !fxRates ? <ErrorState message={error.message} /> : !fxRates ? <LoadingState /> : (
+        <DataTable
+          rows={fxRates}
+          columns={FX_COLUMNS}
+          rowKey={(row) => row.currency}
+          minWidth={480}
+          // Phone and tablet (team review, 22 Dec): the currency and its rate, the day under it.
+          mobileCard={(row) => (
+            <>
+              <p className="flex justify-between gap-3 text-sm font-semibold">
+                <span>{row.currency}</span>
+                <span className="tabular-nums">{row.rate_to_aed} AED</span>
+              </p>
+              <p className="mt-0.5 text-xs text-neutral-600">{formatDate(row.as_of)}</p>
+            </>
+          )}
+        />
+      )}
+    </div>
+  );
+}
