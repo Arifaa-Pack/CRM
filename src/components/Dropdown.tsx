@@ -26,6 +26,7 @@ export function Dropdown({
   disabled = false,
   autoFocus = false,
   searchable = false,
+  placeholder = "",
 }: {
   value: string;
   options: readonly DropdownOption[];
@@ -35,6 +36,8 @@ export function Dropdown({
   disabled?: boolean;
   autoFocus?: boolean;
   searchable?: boolean;
+  /** Shown in the button while nothing is chosen, never as a row of the list (CodeList's "Select", team 23 Dec). */
+  placeholder?: string;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -130,7 +133,7 @@ export function Dropdown({
         className={`flex cursor-pointer items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
       >
         {/* Team review (19 Dec): every word starts with a capital in every dropdown ("Any Time", "All Buyers"). */}
-        <span className="min-w-0 truncate capitalize">{options[selectedIndex]?.label ?? ""}</span>
+        <span className="min-w-0 truncate capitalize">{options[selectedIndex]?.label ?? placeholder}</span>
         <ChevronDown className={`size-4 shrink-0 text-neutral-500 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
       </button>
       {isOpen &&
@@ -148,7 +151,7 @@ export function Dropdown({
             className="mb-1.5 h-9 w-full min-w-56 rounded-xl border border-neutral-200 px-3 text-sm outline-none placeholder:font-semibold placeholder:tracking-wide placeholder:text-neutral-600 focus:border-black"
           />
         )}
-        <ul ref={listRef} id={listId} role="listbox" aria-label={label} className="scroll-thin max-h-64 overflow-y-auto">
+        <ul ref={listRef} id={listId} role="listbox" aria-label={label} className="scroll-thin max-h-64 overflow-y-auto max-lg:[scrollbar-width:none] max-lg:[&::-webkit-scrollbar]:hidden">
           {shown.length === 0 && <li className="px-3 py-2 text-sm text-neutral-500">No matches</li>}
           {shown.map((option, index) => (
             <li

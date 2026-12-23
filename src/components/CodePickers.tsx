@@ -71,7 +71,7 @@ export function CodeList({ label, values, onChange, className, emptyText, codes,
         {remaining.length > 0 && (
           // Takes the rest of the row, so the text stays left and the arrow sits in the right corner.
           <div className="min-w-28 flex-1">
-            <Dropdown label={`Add to ${label}`} value="" options={[{ value: "", label: "Select" }, ...remaining]} onChange={(code) => code && onChange([...values, code])} className="h-7 w-full rounded-full pr-2.5 pl-3 text-sm text-neutral-500 outline-none hover:text-black" searchable={searchable} />
+            <Dropdown label={`Add to ${label}`} value="" placeholder="Select" options={remaining} onChange={(code) => code && onChange([...values, code])} className="h-7 w-full rounded-full pr-2.5 pl-3 text-sm text-neutral-500 outline-none hover:text-black" searchable={searchable} />
           </div>
         )}
       </div>
