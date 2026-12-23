@@ -6,6 +6,7 @@
  */
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo } from "react";
+import { Spinner } from "@/components/PageSpinner";
 import { type Role, toRole } from "@/config/roles";
 import { ApiError, api, handleSessionEnded, hasAccessToken, renewSession, setAccessToken, unwrap, type StaffUser } from "@/lib/api/client";
 import { clearApiCache, useApi } from "@/lib/api/use-api";
@@ -44,6 +45,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [leave]);
 
   const value = useMemo<SessionValue>(() => ({ user, role: toRole(user?.role ?? ""), logOut }), [user, logOut]);
+  // Until /auth/me answers, only a spinner shows: no page is seen before the person is known to be signed in.
+  // A 401 goes to /login; any other failure (backend down) still opens the pages, which show their own errors.
+  const isChecking = !user && (!error || error.status === 401);
+  if (isChecking) {
+    return (
+      <div className="grid min-h-screen place-items-center">
+        <Spinner label="Checking sign-in" />
+      </div>
+    );
+  }
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 
