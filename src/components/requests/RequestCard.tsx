@@ -139,7 +139,8 @@ export function RequestCard({ request, dealNumber, buyerName, index = 0, isPage 
         </p>
       )}
 
-      <blockquote className={`rounded-2xl px-4 py-3 text-sm ${inDrawer ? "panel max-lg:rounded-2xl!" : "bg-black/[0.03]"}`}>
+      {/* Phone and tablet (team, 23 Dec): a flat box with a thin line, so the buyer's words read as text, not a button. */}
+      <blockquote className={`rounded-2xl px-4 py-3 text-sm ${inDrawer ? "lg:panel max-lg:border max-lg:border-neutral-200" : "bg-black/[0.03]"}`}>
         “{request.buyer_text}”
         {request.buyer_text_en && request.buyer_text_en !== request.buyer_text && <p className="mt-1.5 text-xs text-neutral-500">{request.buyer_text_en}</p>}
       </blockquote>
