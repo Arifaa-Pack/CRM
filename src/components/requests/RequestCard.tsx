@@ -92,7 +92,6 @@ export function RequestCard({ request, dealNumber, buyerName, index = 0, isPage 
   // The time limit the backend sends with every request (§13), shown like the Inbox: "Due in 3h" / "2h overdue".
   const isOverdue = isOpen && now !== null && request.sla_due_at !== null && new Date(request.sla_due_at).getTime() < now;
   const dueText = isOpen && now !== null && request.sla_due_at ? (isOverdue ? `${formatRelative(request.sla_due_at, now).replace(" ago", "")} overdue` : `Due ${formatRelative(request.sla_due_at, now)}`) : null;
-  const footer = [request.assigned_to && `Handled by ${nameOf(request.assigned_to)}`, now !== null && `Asked ${formatRelative(request.created_at, now)}`].filter(Boolean).join(" · ");
 
   return (
     <article className={inDrawer ? "flex flex-col gap-5" : `animate-enter lift panel flex flex-col gap-4 p-5 ${isOverdue ? "border-black!" : ""}`} style={inDrawer ? undefined : enterDelay(index)}>
@@ -161,11 +160,9 @@ export function RequestCard({ request, dealNumber, buyerName, index = 0, isPage 
         </dl>
       )}
 
-      {request.ai_notes && <p className="text-sm font-semibold text-neutral-700 max-lg:hidden">AI note: {request.ai_notes}</p>}
-      {footer && <p className="text-sm font-semibold text-neutral-700 max-lg:hidden">{footer}</p>}
-      {/* Phone and tablet (team, 23 Dec): the AI note, who handles it and when it was asked in one card of labelled rows. */}
+      {/* Team (23 Dec): the AI note, who handles it and when it was asked in one card of labelled rows, on every screen. */}
       {(request.ai_notes || request.assigned_to || now !== null) && (
-        <dl className="divide-y divide-dashed divide-neutral-200 rounded-2xl border border-neutral-200 bg-white px-4 text-sm lg:hidden">
+        <dl className="divide-y divide-dashed divide-neutral-200 rounded-2xl border border-neutral-200 bg-white px-4 text-sm">
           {request.ai_notes && (
             <div className="py-3">
               <dt className="text-xs text-neutral-500">AI note</dt>
