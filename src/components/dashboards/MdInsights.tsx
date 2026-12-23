@@ -41,10 +41,12 @@ const TOP_COLUMNS: Column<Ranked>[] = [
   { label: "Response", cell: (row) => minutes(row.avg_response_minutes), width: "30%" },
 ];
 
+// Phone (team, 23 Dec): the rank badge at the right end, so every badge lines up whatever the name's length.
 const TopCard = (row: Ranked) => (
   <>
-    <p className="font-medium">
-      <RankedName row={row} />
+    <p className="flex items-center justify-between gap-3 font-medium">
+      <span className="min-w-0 truncate">{row.name}</span>
+      {RANK_BADGE[row.rank - 1] && <span className="w-9 shrink-0 rounded-full bg-black py-0.5 text-center text-[10px] font-semibold text-white">{RANK_BADGE[row.rank - 1]}</span>}
     </p>
     <p className="mt-1 text-xs text-neutral-500">
       {row.deals_won} won

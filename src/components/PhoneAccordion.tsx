@@ -25,20 +25,23 @@ export function useOpenRow() {
  * a round black arrow before the row, and a tap opens the details right under it; a second tap closes it.
  */
 export function AccordionRow({ isOpen, onToggle, summary, details }: { isOpen: boolean; onToggle: () => void; summary: ReactNode; details: PhoneDetailsContent }) {
+  // Only buttons, no facts (Message texts): they sit inside the row, at the right under its top-right word (team, 23 Dec).
+  const isInline = details.facts.length === 0 && Boolean(details.actions);
   return (
-    <>
-      <button type="button" aria-expanded={isOpen} onClick={onToggle} className={`press flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover-white ${isOpen ? "bg-white" : ""}`}>
+    <div className="relative">
+      <button type="button" aria-expanded={isOpen} onClick={onToggle} className={`press flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover-white ${isOpen ? "bg-white" : ""} ${isOpen && isInline ? "pb-12" : ""}`}>
         <span className="grid size-7 shrink-0 place-items-center rounded-full bg-black text-white">
           <ChevronDown className={`size-4 transition-transform ${isOpen ? "rotate-180" : ""}`} />
         </span>
         <span className="min-w-0 flex-1">{summary}</span>
       </button>
-      {isOpen && (
+      {isOpen && isInline && <div className="animate-enter absolute right-3 bottom-3 flex gap-2">{details.actions}</div>}
+      {isOpen && !isInline && (
         <div className="animate-enter p-3">
           <PhoneDetails {...details} />
         </div>
       )}
-    </>
+    </div>
   );
 }
 
