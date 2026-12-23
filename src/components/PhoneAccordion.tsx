@@ -46,6 +46,23 @@ export function AccordionRow({ isOpen, onToggle, summary, details }: { isOpen: b
 }
 
 /**
+ * Phone and tablet: a short list that is not a table (an upload's check: products, problems, tiers) in the same
+ * tap-to-open rows, inside a white card (team, 23 Dec). A laptop shows its own layout instead.
+ */
+export function PhoneOpenList<Item>({ items, keyOf, summary, details }: { items: Item[]; keyOf: (item: Item) => string; summary: (item: Item) => ReactNode; details: (item: Item) => PhoneDetailsContent }) {
+  const openRow = useOpenRow();
+  return (
+    <ul className="divide-y divide-dashed divide-neutral-200 rounded-2xl bg-white p-1.5 ring-1 ring-black/5 lg:hidden">
+      {items.map((item) => (
+        <li key={keyOf(item)}>
+          <AccordionRow isOpen={openRow.openKey === keyOf(item)} onToggle={() => openRow.toggle(keyOf(item))} summary={summary(item)} details={details(item)} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
  * The opened details: label and value on each line, with the same space on every side (team, 23 Dec). The row's
  * buttons sit at the right of the last line, not on a line of their own, so no empty space is left (team, 23 Dec).
  */
@@ -54,7 +71,7 @@ export function PhoneDetails({ facts, actions }: PhoneDetailsContent) {
   return (
     <dl className="grid grid-cols-[5.5rem_1fr_auto] items-center gap-x-3 gap-y-2.5 text-sm">
       {facts.map(([label, value], index) => (
-        <div key={label} className="contents">
+        <div key={`${label}-${index}`} className="contents">
           <dt className="text-xs text-neutral-500">{label}</dt>
           {/* The last value leaves the third column to the buttons; the others use the whole width. */}
           <dd className={`min-w-0 wrap-break-word ${actions && index === facts.length - 1 ? "" : "col-span-2"}`}>{value}</dd>

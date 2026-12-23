@@ -11,6 +11,11 @@ import { Button } from "@/components/ui";
  */
 export const TOOL_BUTTONS =
   "flex flex-wrap gap-2 max-lg:grid max-lg:auto-cols-fr max-lg:grid-flow-col max-lg:has-[>button:nth-of-type(4)]:grid-flow-row max-lg:has-[>button:nth-of-type(4)]:grid-cols-2 max-lg:*:h-auto! max-lg:*:min-h-10 max-lg:*:px-2.5! max-lg:*:py-2 max-lg:*:text-xs max-lg:*:leading-tight max-lg:*:whitespace-normal! max-lg:[&_svg]:hidden";
+/** Phone (team, 23 Dec): a check's numbers as one card, a line each (name left, number right), not big boxes. */
+export const COUNT_LIST = "max-lg:block max-lg:divide-y max-lg:divide-dashed max-lg:divide-neutral-200 max-lg:rounded-2xl max-lg:bg-white max-lg:px-4 max-lg:ring-1 max-lg:ring-black/5";
+export const COUNT_ITEM = "max-lg:flex max-lg:flex-row-reverse max-lg:items-center max-lg:justify-between max-lg:rounded-none max-lg:bg-transparent max-lg:px-0 max-lg:py-2.5 max-lg:ring-0 max-lg:[&>p]:text-sm max-lg:[&>p:last-child]:text-neutral-600";
+/** Phone: every note of a check in one look, a white card each. */
+export const PHONE_NOTE = "max-lg:rounded-2xl max-lg:border-0 max-lg:bg-white max-lg:px-4 max-lg:py-3 max-lg:text-sm max-lg:text-black max-lg:ring-1 max-lg:ring-black/5";
 /** The panel's own long help and its top Close: laptop only (phone has Close among the buttons). */
 export const LAPTOP_ONLY = "max-lg:hidden";
 

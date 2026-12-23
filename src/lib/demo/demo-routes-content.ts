@@ -181,6 +181,8 @@ function erpImport(query: URLSearchParams) {
     link_warnings: ["AC-8342 matches two website products: confirm the link"], errors: [], saved,
     // 4 Dec: a saved import sends the linked website products' packings to the CMS as drafts.
     cms_products_updated: saved ? 4 : 0,
+    // Every field the real answer has, so the preview draws as it will with the backend.
+    cms_new_products: 1, website_not_in_erp: ["AP-PP-1500R"], no_category: 2, no_category_rows: ["Row 14: AC-7710", "Row 22: AC-7712"],
   });
 }
 

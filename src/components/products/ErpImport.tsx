@@ -4,7 +4,8 @@ import { FileUp } from "lucide-react";
 import { useRef, useState } from "react";
 import { type ErpImportResult, importErp } from "@/lib/api/catalogue";
 import { showToast } from "@/components/Toaster";
-import { LAPTOP_ONLY, TOOL_BUTTONS } from "@/components/products/ProductToolsMenu";
+import { COUNT_ITEM, COUNT_LIST, LAPTOP_ONLY, PHONE_NOTE, TOOL_BUTTONS } from "@/components/products/ProductToolsMenu";
+import { PhoneOpenList } from "@/components/PhoneAccordion";
 import { Button } from "@/components/ui";
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -78,9 +79,9 @@ export function ErpImport({ onClose }: { onClose: () => void }) {
       {result && (
         <div className="space-y-3">
           <p className="text-sm font-semibold">{result.saved ? "Saved" : `Checked ${file?.name ?? ""}: nothing saved yet`}</p>
-          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+          <ul className={`grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7 ${COUNT_LIST}`}>
             {COUNTS.map(([key, label]) => (
-              <li key={key} className="rounded-2xl bg-white px-4 py-3 ring-1 ring-black/5">
+              <li key={key} className={`rounded-2xl bg-white px-4 py-3 ring-1 ring-black/5 ${COUNT_ITEM}`}>
                 <p className="text-xl font-semibold tabular-nums">{String(result[key])}</p>
                 <p className="text-xs text-neutral-500">{label}</p>
               </li>
@@ -88,14 +89,14 @@ export function ErpImport({ onClose }: { onClose: () => void }) {
           </ul>
           {/* 4 Dec (§1.5): a saved import also sends the new packings to the CMS as drafts. */}
           {result.saved && result.cms_products_updated > 0 && (
-            <p className="rounded-2xl bg-black px-4 py-3 text-sm text-white">
+            <p className={`rounded-2xl bg-black px-4 py-3 text-sm text-white ${PHONE_NOTE}`}>
               The CMS has {result.cms_products_updated} product {result.cms_products_updated === 1 ? "draft" : "drafts"} with the new packings: publish them in the CMS.
             </p>
           )}
           {/* The import names every for-sale item with no website link and every link to confirm (WP-D12). */}
-          {result.unlinked.length > 0 && <p className="text-xs text-neutral-500">For sale with no website link: {result.unlinked.map((item) => item.sku).join(", ")}</p>}
+          {result.unlinked.length > 0 && <p className={`text-xs text-neutral-500 ${PHONE_NOTE}`}>For sale with no website link: {result.unlinked.map((item) => item.sku).join(", ")}</p>}
           {result.link_warnings.length > 0 && (
-            <ul className="space-y-1 text-xs text-neutral-500">
+            <ul className={`space-y-1 text-xs text-neutral-500 ${PHONE_NOTE}`}>
               {result.link_warnings.map((warning) => (
                 <li key={warning}>Link to check: {warning}</li>
               ))}
@@ -103,20 +104,30 @@ export function ErpImport({ onClose }: { onClose: () => void }) {
           )}
           {/* #173 (16 Dec): for-sale items with no website page go to the CMS as draft products */}
           {result.cms_new_products > 0 && (
-            <p className="rounded-2xl bg-black px-4 py-3 text-sm text-white">
+            <p className={`rounded-2xl bg-black px-4 py-3 text-sm text-white ${PHONE_NOTE}`}>
               {result.cms_new_products} for-sale {result.cms_new_products === 1 ? "item has" : "items have"} no website page: {result.saved ? "sent" : "they go"} to the CMS as draft products for the manager to check and publish.
             </p>
           )}
+          {/* Phone (team, 23 Dec): the two long lists as tap-to-open rows, like every list. */}
+          <PhoneOpenList
+            items={[
+              ...(result.website_not_in_erp.length ? [{ title: `${result.website_not_in_erp.length} published website products are not in the ERP list`, label: "Codes", values: result.website_not_in_erp }] : []),
+              ...(result.no_category > 0 ? [{ title: `${result.no_category} rows have no Category`, label: "Rows", values: result.no_category_rows }] : []),
+            ]}
+            keyOf={(list) => list.label}
+            summary={(list) => <p className="text-sm font-medium">{list.title}</p>}
+            details={(list) => ({ facts: [[list.label, list.values.join(", ")]] })}
+          />
           {/* #173: the website and the ERP must match */}
           {result.website_not_in_erp.length > 0 && (
-            <details className="rounded-2xl border border-black px-4 py-3 text-sm">
+            <details className="rounded-2xl border border-black px-4 py-3 text-sm max-lg:hidden">
               <summary className="cursor-pointer font-medium">{result.website_not_in_erp.length} published website products are not in the ERP list</summary>
               <p className="mt-2 text-xs text-neutral-600">{result.website_not_in_erp.join(", ")}</p>
             </details>
           )}
           {/* #287 (16 Dec): rows with an empty Category (the first 100 are named) */}
           {result.no_category > 0 && (
-            <details className="rounded-2xl border border-neutral-300 px-4 py-3 text-sm">
+            <details className="rounded-2xl border border-neutral-300 px-4 py-3 text-sm max-lg:hidden">
               <summary className="cursor-pointer font-medium">{result.no_category} rows have no Category</summary>
               <ul className="mt-2 space-y-0.5 text-xs text-neutral-600">
                 {result.no_category_rows.map((row) => (

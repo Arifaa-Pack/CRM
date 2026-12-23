@@ -14,6 +14,7 @@ import { ExportButtons, ExportIconMenu } from "@/components/ExportButtons";
 import { FiltersButton } from "@/components/pipeline/PipelineToolbar";
 import { ChangeHistory } from "@/components/products/ChangeHistory";
 import { ProductDrawer, ProductPanel } from "@/components/products/ProductPanel";
+import { PhoneOpenList } from "@/components/PhoneAccordion";
 import { LAPTOP_ONLY, TOOL_BUTTONS, type ProductTool, ProductToolsMenu } from "@/components/products/ProductToolsMenu";
 import { ProductWorkbook } from "@/components/products/ProductWorkbook";
 import { AddProductForm } from "@/components/products/AddProductForm";
@@ -76,10 +77,29 @@ function PriceListPreview({ preview, confirmed, onConfirm }: { preview: ImportRe
   // Team review (18 Dec): the product's name as the title, its code small and grey under it.
   const { data: products } = useProducts();
   const nameOfSku = (sku: string) => products?.find((product) => product.sku === sku)?.name;
+  const moveOf = (tier: ImportResult["tiers"][number]) => `${tier.move_pct === null ? "new" : `${Number(tier.move_pct) > 0 ? "+" : ""}${tier.move_pct}%`}${tier.big ? " · big" : ""}`;
   return (
     <div className="animate-enter space-y-4 rounded-3xl border border-neutral-200 p-5 text-sm">
       <p className="font-semibold">Check: {preview.tiers.length} price {preview.tiers.length === 1 ? "tier" : "tiers"} in the file. Nothing is saved yet.</p>
-      <div className="overflow-x-auto">
+      {/* Phone (team, 23 Dec): a tap-to-open row per tier: the product and its move, then quantity and prices. */}
+      <PhoneOpenList
+        items={preview.tiers}
+        keyOf={(tier) => `${tier.row}-${tier.sku}-${tier.min_qty}`}
+        summary={(tier) => (
+          <p className={`flex justify-between gap-3 text-sm ${tier.big ? "font-semibold" : "font-medium"}`}>
+            <span className="min-w-0 truncate">{nameOfSku(tier.sku) ?? tier.sku}</span>
+            <span className="shrink-0 tabular-nums">{moveOf(tier)}</span>
+          </p>
+        )}
+        details={(tier) => ({
+          facts: [
+            ["Quantity", `${formatCount(tier.min_qty)} – ${tier.max_qty ? formatCount(tier.max_qty) : "and up"}`],
+            ["Minimum", `${money(tier.old_min_price)} → ${money(tier.new_min_price)}`],
+            ["Maximum", `${money(tier.old_price)} → ${money(tier.new_price)}`],
+          ],
+        })}
+      />
+      <div className="overflow-x-auto max-lg:hidden">
         <table className="table-hover w-full min-w-[640px] text-sm">
           <thead>
             <tr className={TABLE_HEAD_ROW}>
@@ -107,7 +127,7 @@ function PriceListPreview({ preview, confirmed, onConfirm }: { preview: ImportRe
                 <td className="py-1.5 pr-3 text-right tabular-nums">
                   {money(tier.old_price)} → {money(tier.new_price)}
                 </td>
-                <td className="py-1.5 text-right tabular-nums">{tier.move_pct === null ? "new" : `${Number(tier.move_pct) > 0 ? "+" : ""}${tier.move_pct}%`}{tier.big ? " · big" : ""}</td>
+                <td className="py-1.5 text-right tabular-nums">{moveOf(tier)}</td>
               </tr>
             ))}
           </tbody>
@@ -253,6 +273,8 @@ export function ProductsScreen() {
   const [areFiltersOpen, setAreFiltersOpen] = useState(false);
   // WP-D12 / #112: the ERP items (manager, admin, MD) and their costs (manager, MD) beside the catalogue.
   const [view, setView] = useUrlTab<"PRODUCTS" | "ERP_ITEMS" | "ERP_COSTS" | "REPRICE">("view", "PRODUCTS", ["PRODUCTS", "ERP_ITEMS", "ERP_COSTS", "REPRICE"]);
+  // The Import / export tools belong to the catalogue: picked from ERP items, ERP costs or Reprice, they open on it.
+  const openTool = (next: ProductTool) => (setView("PRODUCTS"), setTool(next));
   const views = [
     { id: "PRODUCTS" as const, label: "Catalog" },
     ...(can(role, "SEE_ERP_ITEMS") ? [{ id: "ERP_ITEMS" as const, label: "ERP items" }] : []),
@@ -295,7 +317,7 @@ export function ProductsScreen() {
     <>
       <PageHeader title="Catalog">
         <div className="hidden flex-wrap gap-2 lg:flex">
-          <ProductToolsMenu canUseWorkbook={canUseWorkbook} onOpen={setTool} />
+          <ProductToolsMenu canUseWorkbook={canUseWorkbook} onOpen={openTool} />
           <ExportButtons entity="products" />
           {canAdd && (
             <Button onClick={() => setIsAdding(true)}>
@@ -331,7 +353,7 @@ export function ProductsScreen() {
           // Above the list under it (its cards are layers of their own), so the Import / export menu can be picked.
           <div className="animate-enter relative z-30 mt-2 flex flex-wrap items-center gap-2">
             <div className="flex w-full items-center gap-2">
-              <ProductToolsMenu canUseWorkbook={canUseWorkbook} onOpen={setTool} />
+              <ProductToolsMenu canUseWorkbook={canUseWorkbook} onOpen={openTool} />
               {views.length > 1 && (
                 <div className="min-w-0 flex-1">
                   <SegmentedControl options={views} value={view} onChange={setView} label="Catalogue view" />
