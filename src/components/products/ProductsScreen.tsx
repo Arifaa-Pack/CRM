@@ -325,7 +325,8 @@ export function ProductsScreen() {
           )}
         </div>
         {areFiltersOpen && (
-          <div className="animate-enter mt-2 flex flex-wrap items-center gap-2">
+          // Above the list under it (its cards are layers of their own), so the Import / export menu can be picked.
+          <div className="animate-enter relative z-30 mt-2 flex flex-wrap items-center gap-2">
             <div className="flex w-full items-center gap-2">
               <ProductToolsMenu canUseWorkbook={canUseWorkbook} onOpen={setTool} />
               {views.length > 1 && (

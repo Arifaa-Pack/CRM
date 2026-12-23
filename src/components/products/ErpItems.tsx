@@ -100,6 +100,14 @@ export function ErpItems() {
           columns={columns}
           rowKey={(item) => item.sku}
           minWidth={fileHeaders.length ? 1100 : 960}
+          // Phone and tablet (team, 23 Dec): the one list format of the CRM; the item and its stock, the rest when opened.
+          mobileCard={(item) => (
+            <>
+              <p className="truncate text-sm font-semibold">{item.description}</p>
+              <p className="mt-0.5 text-xs text-neutral-600">Stock {stockText(item)}</p>
+            </>
+          )}
+          phoneDetails={(item) => ({ facts: columns.filter((column) => column.label !== "Item").map((column) => [column.label, column.cell(item)]) })}
           emptyText={needle ? "Nothing matches your search" : "No ERP items here"}
         />
       ) : (
