@@ -139,13 +139,14 @@ export function RequestCard({ request, dealNumber, buyerName, index = 0, isPage 
         </p>
       )}
 
-      <blockquote className={`rounded-2xl px-4 py-3 text-sm ${inDrawer ? "panel" : "bg-black/[0.03]"}`}>
+      <blockquote className={`rounded-2xl px-4 py-3 text-sm ${inDrawer ? "panel max-lg:rounded-2xl!" : "bg-black/[0.03]"}`}>
         “{request.buyer_text}”
         {request.buyer_text_en && request.buyer_text_en !== request.buyer_text && <p className="mt-1.5 text-xs text-neutral-500">{request.buyer_text_en}</p>}
       </blockquote>
 
       {otherFields.length > 0 && (
-        <dl className={inDrawer ? "panel space-y-2 p-5" : "space-y-1.5"}>
+        // Phone and tablet (team, 23 Dec): the same box size as the quantity and the buyer's words above it.
+        <dl className={inDrawer ? "panel space-y-2 p-5 max-lg:rounded-2xl! max-lg:px-4 max-lg:py-3" : "space-y-1.5"}>
           {otherFields.map((field, fieldIndex) => {
             const { label, change } = describeField(field);
             return (
@@ -172,7 +173,8 @@ export function RequestCard({ request, dealNumber, buyerName, index = 0, isPage 
       )}
       {isOpen && mode === "VIEW" && (
         // mt-auto: in a row of cards (all as tall as the tallest), the buttons line up at the bottom.
-        <div className="mt-auto flex flex-wrap gap-2">
+        // Phone and tablet (team, 23 Dec): even buttons in two columns; with three, the first (Start) takes the full row.
+        <div className="mt-auto flex flex-wrap gap-2 max-lg:grid max-lg:grid-cols-2 max-lg:*:w-full max-lg:[&>*:first-child:nth-last-child(3)]:col-span-2 max-lg:[&>p]:col-span-2">
           {/* §13: take the request first; the time limit keeps running. */}
           {request.status === "open" && (
             <Button onClick={() => void startRequest(request)}>
