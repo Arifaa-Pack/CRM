@@ -17,7 +17,6 @@ import { openCommandPalette } from "@/components/CommandPalette";
 import { NotificationList } from "@/components/NotificationList";
 import { SearchBox } from "@/components/DataTable";
 import { PAGE_TITLE_SLOT } from "@/components/PageTitle";
-import { phoneTitleFor } from "@/components/Sidebar";
 import { PricingNeededTag, TranslatedLine } from "@/components/lists";
 import { Avatar, SegmentedControl } from "@/components/ui";
 import { POPOVER_SPRING } from "@/config/motion";
@@ -192,14 +191,12 @@ export function PhoneActions() {
 }
 
 export function TopBar() {
-  // Phone (team review, 22 Dec): a main page's name is in the top bar beside the logo, so not again here; the
-  // Overview keeps its greeting.
-  const pathname = usePathname();
-  const isNamedInPhoneBar = pathname !== "/" && phoneTitleFor(pathname) !== null;
+  // Phone (team review, 22 Dec): a main page's name is in the top bar beside the logo, so not again here (the CSS in
+  // globals.css hides this title then); the Overview keeps its greeting.
   return (
-    <header className={`flex flex-wrap items-center justify-between gap-2 px-1 pt-1 pb-4 sm:flex-nowrap md:px-4 md:pb-5 ${isNamedInPhoneBar ? "max-md:pt-0 max-md:pb-1" : ""}`}>
+    <header id="top-bar" className="flex flex-wrap items-center justify-between gap-2 px-1 pt-1 pb-4 sm:flex-nowrap md:px-4 md:pb-5">
       {/* The page's title is drawn here (PageTitle). On a phone the search and the bell sit in the top bar above. */}
-      <div id={PAGE_TITLE_SLOT} className={`min-w-0 flex-1 lg:max-w-[60%] lg:flex-none lg:shrink-0 ${isNamedInPhoneBar ? "max-md:hidden" : ""}`} />
+      <div id={PAGE_TITLE_SLOT} className="min-w-0 flex-1 lg:max-w-[60%] lg:flex-none lg:shrink-0" />
       <EmailCodeNotice />
       <div className="hidden md:flex md:min-w-0 md:items-center md:justify-end md:gap-2 lg:flex-1">
         <Suspense fallback={<GlobalSearchButton />}>

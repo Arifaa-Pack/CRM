@@ -287,3 +287,15 @@ input::-ms-reveal,
 input::-ms-clear {
   display: none;
 }
+
+/* Phone (team review, 22 Dec): when the phone bar names the page beside the logo, the same title isn't shown again on
+   the page, and the empty top bar takes no room. */
+@media (width < 48rem) {
+  body:has([data-page-named]) #page-title {
+    display: none;
+  }
+  body:has([data-page-named]) #top-bar {
+    padding-top: 0;
+    padding-bottom: 0.25rem;
+  }
+}

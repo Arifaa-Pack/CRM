@@ -68,6 +68,24 @@ export function phoneTitleFor(pathname: string): string | null {
 }
 
 /**
+ * The page's name beside the logo. A long name (Personal Information) is a step smaller and may take two lines, never cut
+ * off. data-page-named tells the CSS (globals.css) to hide the same title on the page below.
+ */
+function PhoneTitle({ title, isPageNamed = false }: { title: string; isPageNamed?: boolean }) {
+  return (
+    <span data-page-named={isPageNamed || undefined} className={`line-clamp-2 min-w-0 leading-tight font-semibold tracking-tight ${title.length > 12 ? "text-base" : "text-lg"}`}>
+      {title}
+    </span>
+  );
+}
+
+function PagePhoneTitle() {
+  const pathname = usePathname();
+  const title = phoneTitleFor(pathname);
+  return <PhoneTitle title={title ?? "Arifaa"} isPageNamed={pathname !== "/" && title !== null} />;
+}
+
+/**
  * Phone (usability review, 18 Dec): the row of small icons at the top was hard to use, so the top bar shows only the
  * logo and the person; a tap on the logo slides the full menu in from the left, with every page's name. A tap on a
  * page, outside the menu or Escape closes it.
@@ -77,15 +95,16 @@ function PhoneMenu() {
   const panelRef = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setIsOpen(false), []);
   useDismiss(panelRef, isOpen, close);
-  const title = phoneTitleFor(usePathname()) ?? "Arifaa";
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2 md:hidden">
       {/* The logo mark only, on the far left (team review, 22 Dec: no "Arifaa" word, no ☰): a tap opens the menu. */}
       <button type="button" onClick={() => setIsOpen(true)} aria-label="Open the menu" aria-expanded={isOpen} className="press flex items-center rounded-full p-1">
         <BrandMark size={32} />
       </button>
-      {/* A long name (Personal Information) is a step smaller and may take two lines, never cut off. */}
-      <span className={`line-clamp-2 min-w-0 leading-tight font-semibold tracking-tight ${title.length > 12 ? "text-base" : "text-lg"}`}>{title}</span>
+      {/* The address is read inside Suspense (a production build needs it); until then the bar says Arifaa. */}
+      <Suspense fallback={<PhoneTitle title="Arifaa" />}>
+        <PagePhoneTitle />
+      </Suspense>
       {/* Drawn on the page body: inside the glass top bar (backdrop-filter) a fixed menu would be trapped in the bar. */}
       {isOpen &&
         createPortal(
