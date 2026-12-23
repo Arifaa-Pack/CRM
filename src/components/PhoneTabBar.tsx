@@ -30,7 +30,8 @@ export function PhoneTabBar<T extends string>({ tabs, value, onChange, label }: 
             type="button"
             aria-current={isActive ? "page" : undefined}
             onClick={() => onChange(tab.id)}
-            className={`press flex min-w-[4.75rem] flex-1 shrink-0 flex-col items-center gap-1 rounded-2xl px-2 py-1.5 text-[11px] whitespace-nowrap ${isActive ? "font-semibold text-black" : "text-neutral-400"}`}
+            // Names only (team, 23 Dec): each tab as wide as its name plus the same padding, so the gaps between names are even.
+            className={`press flex flex-1 shrink-0 flex-col items-center gap-1 rounded-2xl py-1.5 text-[11px] whitespace-nowrap ${tab.icon ? "min-w-[4.75rem] px-2" : "min-w-fit px-3"} ${isActive ? "font-semibold text-black" : "text-neutral-400"}`}
           >
             {tab.icon && <tab.icon className="size-5" strokeWidth={isActive ? 2.2 : 1.8} />}
             <span className={tab.icon ? "" : "py-1 text-[13px]"}>{tab.label}</span>

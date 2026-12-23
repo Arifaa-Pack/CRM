@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import { can, type Role } from "@/config/roles";
 import { stageLabel } from "@/config/stages";
+import { useFeatureFlags, useSettings } from "@/lib/api/admin";
 import { useProducts } from "@/lib/api/catalogue";
 import { useBuyers, useDeals } from "@/lib/api/crm";
 import { useCompanies, useContacts, useOrders } from "@/lib/api/records";
 import { humanize } from "@/lib/format";
 import { useSession } from "@/store/session";
 import { NAV_ITEMS } from "@/components/Sidebar";
+import { settingNameOf } from "@/components/settings/BusinessSettings";
 import { tabsFor } from "@/components/settings/SettingsScreen";
 import { matchesWords, searchIndex } from "@/components/search/searchIndex";
 
@@ -29,6 +31,10 @@ const MIN_SERVER_QUERY = 2;
 
 const matches = (needle: string, ...texts: (string | null | undefined)[]) => texts.join(" ").toLowerCase().includes(needle);
 const ALL_BUYERS = {};
+const BUSINESS = "Settings → Business";
+
+/** The names of the boxes inside a setting (e.g. each role's limit), as the Business tab labels them. */
+const innerNames = (value: unknown) => (value && typeof value === "object" && !Array.isArray(value) ? Object.keys(value).map(humanize) : []);
 
 /** Team review (22 Dec): the pages, Settings sections and Catalog tabs the role can open, so "channel" finds Channels. */
 function placesFor(role: Role): SearchResult[] {
@@ -64,6 +70,11 @@ export function useGlobalSearch(query: string): SearchResult[] {
   const { data: companies } = useCompanies(serverQuery || null);
   const { data: products } = useProducts();
   const { data: orders } = useOrders("");
+  // Team (23 Dec): the Business tab's settings as the backend sends them, so a new one ("Approval cap limits") and
+  // the boxes inside it are found too, not only the ones named in the search list. Asked for only once something is typed.
+  const canSeeBusiness = can(role, "OPEN_SETTINGS") && tabsFor(role).some((tab) => tab.id === "business");
+  const { data: settings } = useSettings(canSeeBusiness && Boolean(needle));
+  const { data: flags } = useFeatureFlags(canSeeBusiness && Boolean(needle));
 
   const dealResults = (deals ?? [])
     .filter((deal) => matches(needle, deal.number, deal.buyer_name))
@@ -74,8 +85,20 @@ export function useGlobalSearch(query: string): SearchResult[] {
 
   const placeResults = placesFor(role).filter((place) => matchesWords(needle, `${place.title} ${place.subtitle}`));
   // Team review (23 Dec): every field, column and setting too ("country" lists each place a country is set).
+  const liveSettings = [
+    ...(settings ?? []).filter((setting) => !setting.key.startsWith("features.")).map((setting) => ({ key: setting.key, inner: innerNames(setting.value) })),
+    ...(flags ?? []).map((flag) => ({ key: `features.${flag.key}`, inner: [] })),
+  ];
+  const settingResults = liveSettings
+    .filter((setting) => matchesWords(needle, `${settingNameOf(setting.key)} ${setting.key} ${setting.inner.join(" ")}`))
+    .map((setting) => {
+      // Found by a box inside it: that box is named under the setting.
+      const box = matchesWords(needle, `${settingNameOf(setting.key)} ${setting.key}`) ? undefined : setting.inner.find((name) => matchesWords(needle, name));
+      return { key: `setting-${setting.key}`, title: settingNameOf(setting.key), subtitle: box ? `${BUSINESS} → ${box}` : BUSINESS, trailing: "Settings", href: `/settings?tab=business&find=${encodeURIComponent(setting.key)}` };
+    });
   const fieldResults = searchIndex(role, needle)
     .filter((field) => !placeResults.some((place) => place.title === field.title && place.href === field.href.split("&")[0]))
+    .filter((field) => !(field.where === BUSINESS && settingResults.some((setting) => setting.title === field.title)))
     .slice(0, FIELD_RESULTS)
     .map((field) => ({ key: field.key, title: field.title, subtitle: field.where, trailing: field.where.split(" → ")[0], href: field.href }));
   const buyerResults = (buyers ?? [])
@@ -98,5 +121,5 @@ export function useGlobalSearch(query: string): SearchResult[] {
     .slice(0, RESULTS_PER_KIND)
     .map((order) => ({ key: `order-${order.id}`, title: order.number, subtitle: [dealOf(order.deal_id)?.buyer_name, humanize(order.status)].filter(Boolean).join(" · "), trailing: "Order", href: `/deals/${order.deal_id}` }));
 
-  return [...placeResults, ...fieldResults, ...dealResults, ...buyerResults, ...contactResults, ...companyResults, ...productResults, ...orderResults];
+  return [...placeResults, ...settingResults, ...fieldResults, ...dealResults, ...buyerResults, ...contactResults, ...companyResults, ...productResults, ...orderResults];
 }

@@ -74,9 +74,10 @@ export const useDashboardSummary = (canSee: boolean) => useApi(canSee ? "dashboa
 
 // ---------- Business settings, feature switches, FX (§20.11, D38) ----------
 
-export const useSettings = () => useApi("settings", async () => unwrap(await api.GET("/v1/settings")));
+/** canSee: false asks nothing (the global search, for a role without Settings). */
+export const useSettings = (canSee = true) => useApi(canSee ? "settings" : null, async () => unwrap(await api.GET("/v1/settings")));
 /** §20.11 the feature switches and whether each is on (2 Dec: the screen can now show the state, not only switch). */
-export const useFeatureFlags = () => useApi("feature-flags", async () => unwrap(await api.GET("/v1/feature-flags")));
+export const useFeatureFlags = (canSee = true) => useApi(canSee ? "feature-flags" : null, async () => unwrap(await api.GET("/v1/feature-flags")));
 export const useFxRates = (canSee: boolean) => useApi(canSee ? "fx" : null, async () => unwrap(await api.GET("/v1/fx-rates")));
 
 export function saveSetting(key: string, value: unknown) {

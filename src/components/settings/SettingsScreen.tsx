@@ -1,6 +1,5 @@
 "use client";
 
-import { Briefcase, Building2, Coins, type LucideIcon, MessageSquare, MessageSquareText, Power, Trash2, Users } from "lucide-react";
 import { type Permission, type Role, can } from "@/config/roles";
 import { useSession } from "@/store/session";
 import { BusinessSettings } from "@/components/settings/BusinessSettings";
@@ -27,17 +26,6 @@ const TABS = [
 ] as const;
 
 type Tab = (typeof TABS)[number]["id"];
-
-const TAB_ICON: Record<Tab, LucideIcon> = {
-  business: Briefcase,
-  users: Users,
-  prices: Coins,
-  channels: MessageSquare,
-  texts: MessageSquareText,
-  company: Building2,
-  "kill-switch": Power,
-  deleted: Trash2,
-};
 
 /**
  * Tabs that need more than opening Settings. Everything on Prices (the currency rates; the v2 material rates are gone) is
@@ -67,7 +55,8 @@ export function SettingsScreen() {
           <SegmentedControl options={tabsFor(role)} value={tab} onChange={setTab} label="Section" />
         </div>
       </PageHeader>
-      <PhoneTabBar tabs={tabsFor(role).map((item) => ({ ...item, icon: TAB_ICON[item.id] }))} value={tab} onChange={setTab} label="Section" />
+      {/* Team (23 Dec): the names only, no icons. */}
+      <PhoneTabBar tabs={tabsFor(role)} value={tab} onChange={setTab} label="Section" />
       {tab === "business" && <BusinessSettings canEdit={can(role, "OPEN_SETTINGS")} />}
       {/* data-find: where the global search scrolls to (team review, 23 Dec). */}
       {tab === "users" && (

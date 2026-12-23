@@ -31,7 +31,8 @@ const KNOWN: Record<string, { label: string; unit?: string }> = {
 /** Every known setting's name by key, for the global search (team review, 23 Dec). */
 export const SETTING_NAMES = Object.fromEntries(Object.entries(KNOWN).map(([key, value]) => [key, value.label]));
 
-const nameOf = (key: string) => KNOWN[key]?.label ?? humanize(key.replace(FLAG_PREFIX, "").replace(/\./g, " ")).replace(/\b(sla|vat|ai|fx)\b/gi, (word) => word.toUpperCase());
+/** A setting's name as this tab shows it (the global search uses it too, 23 Dec). */
+export const settingNameOf = (key: string) => KNOWN[key]?.label ?? humanize(key.replace(FLAG_PREFIX, "").replace(/\./g, " ")).replace(/\b(sla|vat|ai|fx)\b/gi, (word) => word.toUpperCase());
 
 type Value = Setting["value"];
 const isList = (value: Value): value is (string | number)[] => Array.isArray(value);
@@ -50,7 +51,7 @@ function TermsInput({ value, disabled, onChange }: { value: Record<string, strin
 
 function SettingRow({ setting, canEdit }: { setting: Setting; canEdit: boolean }) {
   const [draft, setDraft] = useState<Value>(setting.value);
-  const label = nameOf(setting.key);
+  const label = settingNameOf(setting.key);
   const unit = KNOWN[setting.key]?.unit;
   const isChanged = JSON.stringify(draft) !== JSON.stringify(setting.value);
   // SettingOut.value has no fixed type, so the backend may send null (not set yet): it shows as an empty box.
@@ -115,7 +116,7 @@ function FeatureSwitches({ canEdit }: { canEdit: boolean }) {
       <ul className="animate-enter panel divide-y divide-dashed divide-neutral-200 px-6 py-1 max-sm:px-4 md:px-8">
         {flags.map((flag) => {
           const key = `${FLAG_PREFIX}${flag.key}`;
-          const label = nameOf(key);
+          const label = settingNameOf(key);
           return (
             <li key={flag.key} data-find={key} className="flex items-center gap-4 py-5 max-sm:py-3" title={`Changed ${formatDateTime(flag.updated_at)}`}>
               <div className="min-w-0 flex-1">
