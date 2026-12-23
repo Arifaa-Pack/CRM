@@ -12,10 +12,10 @@ import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { SideDrawer } from "@/components/SideDrawer";
 import { Dropdown } from "@/components/Dropdown";
 import { ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
-import { FiltersButton } from "@/components/pipeline/PipelineToolbar";
+import { FiltersButton, PHONE_FILTER, PHONE_FILTER_GRID } from "@/components/pipeline/PipelineToolbar";
 
 const TAB_LABEL: Record<RequestStatus, string> = { open: "Open", closed: "Closed" };
-const FILTER_CLASS = "glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white";
+const FILTER_CLASS = `glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white ${PHONE_FILTER}`;
 
 /** The Requests filters, kept in the browser after a refresh (team review, 18 Dec). */
 interface RequestFilters {
@@ -121,7 +121,7 @@ export function RequestsScreen() {
           </div>
           <FiltersButton isOpen={areFiltersOpen} count={filterCount} onToggle={() => setAreFiltersOpen((open) => !open)} />
         </div>
-        {areFiltersOpen && <div className="animate-enter mt-2 flex flex-wrap items-center gap-2">{pickers}</div>}
+        {areFiltersOpen && <div className={`animate-enter mt-2 ${PHONE_FILTER_GRID}`}>{pickers}</div>}
       </div>
 
       {error && !requests ? (

@@ -33,7 +33,11 @@ export const keepViewFilters = (filters: PipelineFilters, view: PipelineView): P
 
 // Filter controls read like the search box's placeholder: semibold, slightly spaced, dark grey (usability review, 18 Dec).
 export const CONTROL = "glass h-10 rounded-full text-sm font-semibold tracking-wide text-neutral-600 shadow-sm transition-[background-color,box-shadow,border-color] outline-none hover-white hover:shadow-md focus:border-black";
-const PICKER = `${CONTROL} min-w-0 flex-1 px-4 sm:flex-none`;
+/** Phone / tablet (team, 23 Dec): the filters behind the icon sit in one line of equal boxes, three to a row. */
+export const PHONE_FILTER_GRID = "max-lg:grid max-lg:grid-cols-3 max-lg:gap-2";
+/** A filter box in that line: full cell width, a little tighter so its words fit. */
+export const PHONE_FILTER = "max-lg:w-full max-lg:gap-1 max-lg:px-2.5 max-lg:text-[13px] max-lg:tracking-normal";
+const PICKER = `${CONTROL} min-w-0 flex-1 px-4 sm:flex-none ${PHONE_FILTER}`;
 
 type Option = { id: string; name: string };
 
@@ -105,7 +109,7 @@ export function PipelineToolbar({ view, areFiltersOpen, onToggleFilters, filters
       value={filters.ownerId}
       options={[{ value: "", label: "All owners" }, ...owners.map((owner) => ({ value: owner.id, label: owner.name }))]}
       onChange={(next) => update({ ownerId: next })}
-      className={`${CONTROL} min-w-0 flex-1 px-4 sm:flex-none ${filters.ownerId ? "border-black text-black" : ""}`}
+      className={`${CONTROL} min-w-0 flex-1 px-4 sm:flex-none ${PHONE_FILTER} ${filters.ownerId ? "border-black text-black" : ""}`}
     />
   );
 
@@ -137,7 +141,7 @@ export function PipelineToolbar({ view, areFiltersOpen, onToggleFilters, filters
       </div>
 
       {areFiltersOpen && (
-        <div className="animate-enter flex w-full flex-wrap items-center gap-2">
+        <div className={`animate-enter flex w-full flex-wrap items-center gap-2 ${PHONE_FILTER_GRID}`}>
           {owners.length > 0 && <div className="lg:hidden">{ownerPicker}</div>}
           {picker("productId", "Product", "All products", products)}
           {picker("dealId", "Deal", "All deals", deals)}
@@ -151,8 +155,8 @@ export function PipelineToolbar({ view, areFiltersOpen, onToggleFilters, filters
             />
           )}
           {picker("buyerId", "Buyer", "All buyers", buyers)}
-          {has("from") && <DatePicker label="From" placeholder="From Date" value={filters.from} max={filters.to || undefined} onChange={(from) => update({ from })} className={`${PICKER} sm:w-44`} />}
-          {has("to") && <DatePicker label="To" placeholder="To Date" value={filters.to} min={filters.from || undefined} onChange={(to) => update({ to })} className={`${PICKER} sm:w-44`} />}
+          {has("from") && <DatePicker label="From" placeholder="From Date" value={filters.from} max={filters.to || undefined} onChange={(from) => update({ from })} className={`${PICKER} lg:w-44`} />}
+          {has("to") && <DatePicker label="To" placeholder="To Date" value={filters.to} min={filters.from || undefined} onChange={(to) => update({ to })} className={`${PICKER} lg:w-44`} />}
         </div>
       )}
     </div>

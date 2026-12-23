@@ -133,7 +133,7 @@ export function SegmentedControl<T extends string>({
   );
   if (phoneChips && !fill) {
     // Team review (22 Dec): the tab bar look of Settings and Personal Information (PhoneTabBar): plain words in a white
-    // bar that scrolls sideways, the chosen one black with a dot under it. A click also moves it to the middle, so the
+    // bar that scrolls sideways, the chosen one black and bold (no dot: team, 23 Dec). A click also moves it to the middle, so the
     // next tab comes into view without swiping (a mouse can't swipe).
     return (
       <>
@@ -148,13 +148,12 @@ export function SegmentedControl<T extends string>({
                 type="button"
                 onClick={(event) => (onChange(option.id), centerChip(event.currentTarget, "smooth"))}
                 aria-pressed={isOn}
-                className={`press flex min-w-fit flex-1 shrink-0 flex-col items-center gap-1 rounded-2xl px-3 pt-2 pb-1 text-[13px] whitespace-nowrap transition-colors ${isOn ? "font-semibold text-black" : "text-neutral-400 hover:text-black"}`}
+                className={`press flex min-w-fit flex-1 shrink-0 flex-col items-center gap-1 rounded-2xl px-3 py-2 text-[13px] whitespace-nowrap transition-colors ${isOn ? "font-semibold text-black" : "text-neutral-400 hover:text-black"}`}
               >
                 <span>
                   {name}
                   {count && <sup className="ml-0.5 text-[10px]">{count}</sup>}
                 </span>
-                <span className={`size-1 rounded-full ${isOn ? "bg-black" : "bg-transparent"}`} />
               </button>
             );
           })}

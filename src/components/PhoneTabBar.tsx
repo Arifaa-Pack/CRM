@@ -12,7 +12,7 @@ export interface PhoneTab<T extends string> {
 
 /**
  * Phone and tablet (team review, 22 Dec): a page's sections as a tab bar, like the shared picture: an icon over a small
- * name, the chosen one black with a dot under it. It scrolls sideways; a tap brings the chosen tab to the middle.
+ * name, the chosen one black and bold (no dot: team, 23 Dec). It scrolls sideways; a tap brings the chosen tab to the middle.
  */
 export function PhoneTabBar<T extends string>({ tabs, value, onChange, label }: { tabs: PhoneTab<T>[]; value: T; onChange: (tab: T) => void; label: string }) {
   const activeRef = useRef<HTMLButtonElement>(null);
@@ -30,11 +30,10 @@ export function PhoneTabBar<T extends string>({ tabs, value, onChange, label }: 
             type="button"
             aria-current={isActive ? "page" : undefined}
             onClick={() => onChange(tab.id)}
-            className={`press flex min-w-[4.75rem] flex-1 shrink-0 flex-col items-center gap-1 rounded-2xl px-2 pt-1.5 pb-1 text-[11px] whitespace-nowrap ${isActive ? "font-semibold text-black" : "text-neutral-400"}`}
+            className={`press flex min-w-[4.75rem] flex-1 shrink-0 flex-col items-center gap-1 rounded-2xl px-2 py-1.5 text-[11px] whitespace-nowrap ${isActive ? "font-semibold text-black" : "text-neutral-400"}`}
           >
             {tab.icon && <tab.icon className="size-5" strokeWidth={isActive ? 2.2 : 1.8} />}
             <span className={tab.icon ? "" : "py-1 text-[13px]"}>{tab.label}</span>
-            <span className={`size-1 rounded-full ${isActive ? "bg-black" : "bg-transparent"}`} />
           </button>
         );
       })}

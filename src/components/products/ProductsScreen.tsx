@@ -334,7 +334,8 @@ export function ProductsScreen() {
                 </div>
               )}
             </div>
-            {view === "PRODUCTS" && catalogFilters}
+            {/* Category and Quotable only: two equal boxes in one line. */}
+            {view === "PRODUCTS" && <div className="grid w-full grid-cols-2 gap-2 *:min-w-0 [&>*>button]:w-full [&>button]:w-full">{catalogFilters}</div>}
           </div>
         )}
       </div>
