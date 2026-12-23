@@ -151,6 +151,7 @@ export function OutdatedQuotes({ showEmpty = false }: { showEmpty?: boolean }) {
         onRowClick={(quote) => setOpenDealId(quote.deal_id)}
         activeKey={openDealId}
         pageSize={Infinity}
+        showMoreOnPhone
         minWidth={640}
         emptyText="No quotes with outdated prices"
         mobileCard={(quote) => <p className="text-sm font-semibold">{quote.deal_number}</p>}

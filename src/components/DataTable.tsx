@@ -90,7 +90,8 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
           actions: onRowClick && <PhoneAction icon={phoneOpenLabel.startsWith("Edit") ? Pencil : ArrowRight} label={phoneOpenLabel} onClick={() => onRowClick(row)} />,
         }));
   const paging = usePaging(rows, pageSize);
-  const more = useShowMore(rows, pageSize);
+  // A list with no page limit on a laptop (it scrolls in its own box) still shows 20 at a time on a phone.
+  const more = useShowMore(rows, Number.isFinite(pageSize) ? pageSize : PAGE_SIZE);
   const cardRows = showMoreOnPhone && mobileCard ? more.shownItems : paging.pageItems;
   const empty = (
     <div className={`flex flex-col items-center text-center ${header ? "flex-1 justify-center py-10" : "animate-enter panel py-16"}`}>

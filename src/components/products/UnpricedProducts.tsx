@@ -41,6 +41,7 @@ export function UnpricedProducts({ onOpen }: { onOpen: (productId: string) => vo
           actions: <PhoneAction icon={ArrowRight} label="Open product" onClick={() => onOpen(item.id)} />,
         })}
         pageSize={Infinity}
+        showMoreOnPhone
         minWidth={560}
         header={
           <>

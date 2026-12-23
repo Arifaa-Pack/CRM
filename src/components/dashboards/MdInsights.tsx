@@ -156,7 +156,7 @@ export function SampleInsights({ phonePart = null }: { phonePart?: InsightsPart 
           <SearchBox value={search} onChange={setSearch} placeholder="Search" />
         </div>
         <div className={SCROLL_BOX}>
-          <DataTable rows={wonDeals} columns={WON_COLUMNS} rowKey={(row) => row.number} minWidth={720} pageSize={Infinity} emptyText={needle ? "Nothing matches your search" : "No deals won in this period"} mobileCard={WonCard} phoneDetails={wonDetails} />
+          <DataTable rows={wonDeals} columns={WON_COLUMNS} rowKey={(row) => row.number} minWidth={720} pageSize={Infinity} emptyText={needle ? "Nothing matches your search" : "No deals won in this period"} mobileCard={WonCard} phoneDetails={wonDetails} showMoreOnPhone />
         </div>
       </section>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
