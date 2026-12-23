@@ -10,7 +10,7 @@ import { humanize } from "@/lib/format";
 import { useSession } from "@/store/session";
 import { NAV_ITEMS } from "@/components/Sidebar";
 import { tabsFor } from "@/components/settings/SettingsScreen";
-import { searchIndex } from "@/components/search/searchIndex";
+import { matchesWords, searchIndex } from "@/components/search/searchIndex";
 
 export interface SearchResult {
   key: string;
@@ -72,7 +72,7 @@ export function useGlobalSearch(query: string): SearchResult[] {
   // With nothing typed, the latest deals only (the pages are already in the side menu).
   if (!needle) return dealResults;
 
-  const placeResults = placesFor(role).filter((place) => matches(needle, place.title, place.subtitle));
+  const placeResults = placesFor(role).filter((place) => matchesWords(needle, `${place.title} ${place.subtitle}`));
   // Team review (23 Dec): every field, column and setting too ("country" lists each place a country is set).
   const fieldResults = searchIndex(role, needle)
     .filter((field) => !placeResults.some((place) => place.title === field.title && place.href === field.href.split("&")[0]))

@@ -8,6 +8,7 @@ import { formatCount, formatDate, formatMoney } from "@/lib/format";
 import { DateInput, INPUT, TextInput } from "@/components/forms";
 import { TABLE_BODY, TABLE_CARD, TABLE_HEAD_ROW } from "@/components/DataTable";
 import { Button } from "@/components/ui";
+import { PhoneAction, PhoneOpenList } from "@/components/PhoneAccordion";
 
 interface TierDraft {
   minQty: string;
@@ -96,7 +97,33 @@ export function PriceTiers({ product, canEdit }: { product: Product; canEdit: bo
 
   return (
     <div>
-      <div className={TABLE_CARD}>
+      {/* Phone and tablet (team, 23 Dec): the tiers as a list; a tap opens the prices, with Edit and Remove. */}
+      <PhoneOpenList
+        items={tiers}
+        keyOf={(tier) => tier.id}
+        summary={(tier) => (
+          <span className={`block text-sm font-medium tabular-nums ${tier.status === "superseded" ? "text-neutral-400" : ""}`}>
+            {formatCount(tier.min_qty)} – {tier.max_qty ? formatCount(tier.max_qty) : "and up"}
+            {tier.status && tier.status !== "current" && <span className="block text-xs font-semibold">{TIER_STATUS[tier.status]}</span>}
+            {tier.id === overlapId && <span className="block text-xs font-semibold">Overlaps the tier you saved</span>}
+          </span>
+        )}
+        details={(tier) => ({
+          facts: [
+            ["Minimum", tier.min_price ? formatMoney(tier.min_price, tier.currency) : "—"],
+            ["Maximum", formatMoney(tier.list_price, tier.currency)],
+            ["Valid from", formatDate(tier.valid_from)],
+          ],
+          actions: canEdit && tier.status !== "superseded" && (
+            <>
+              <PhoneAction icon={Pencil} label="Edit tier" onClick={() => startEdit(tier.id, draftOf(tier))} />
+              <PhoneAction icon={Trash2} label="Remove tier" onClick={() => void removePriceTier(tier)} />
+            </>
+          ),
+        })}
+      />
+      {tiers.length === 0 && editingId !== "new" && <p className="px-1 py-2 text-sm text-neutral-500 lg:hidden">No price tiers yet</p>}
+      <div className={`${TABLE_CARD} max-lg:hidden`}>
       <table className="table-hover w-full min-w-[560px] table-fixed text-sm">
         <thead>
           <tr className={TABLE_HEAD_ROW}>
@@ -152,9 +179,10 @@ export function PriceTiers({ product, canEdit }: { product: Product; canEdit: bo
       </div>
       {/* Usability review (18 Dec): a new tier opens a form like the Quoting tab's Edit: labelled boxes, then Save and Cancel.
           Only a new tier takes a start date (PriceTierIn.valid_from; empty = now). */}
-      {editingId === "new" && (
+      {/* On a phone and tablet an existing tier is edited in this form too (the table that edits in place is hidden). */}
+      {editingId !== null && (
         <form
-          className="animate-enter mt-4 space-y-4"
+          className={`animate-enter mt-4 space-y-4 ${editingId === "new" ? "" : "lg:hidden"}`}
           onSubmit={(event) => {
             event.preventDefault();
             void save();
@@ -165,7 +193,7 @@ export function PriceTiers({ product, canEdit }: { product: Product; canEdit: bo
             {tierField("maxQty", "To")}
             {tierField("minPrice", "Minimum")}
             {tierField("listPrice", "Maximum")}
-            <DateInput label="Valid from" value={draft.validFrom} onChange={(validFrom) => setDraft({ ...draft, validFrom })} placeholder="Now" />
+            {editingId === "new" && <DateInput label="Valid from" value={draft.validFrom} onChange={(validFrom) => setDraft({ ...draft, validFrom })} placeholder="Now" />}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button type="submit" disabled={!isValid(draft)}>

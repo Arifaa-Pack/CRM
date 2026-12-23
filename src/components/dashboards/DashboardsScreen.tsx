@@ -11,7 +11,8 @@ import { SampleInsights, TopSalespeople } from "@/components/dashboards/MdInsigh
 import { useUrlTab } from "@/hooks/useRemembered";
 import { PhoneTabBar } from "@/components/PhoneTabBar";
 import { DateInput } from "@/components/forms";
-import { CAPS_LABEL, ErrorState, LoadingState, PageHeader, enterDelay } from "@/components/ui";
+import { CAPS_LABEL, ErrorState, PageHeader, enterDelay } from "@/components/ui";
+import { PageLoading } from "@/components/PageSpinner";
 
 const DAY = 86_400_000;
 const isoDate = (ms: number) => localIsoDate(ms);
@@ -140,6 +141,8 @@ function Dashboards({ today }: { today: number }) {
   // Only the MD board has more than the numbers, so the chips show only with it.
   const [part, setPart] = useUrlTab<Part>("part", "numbers", PARTS.map((item) => item.id));
   const shownPart: Part = md.data ? part : "numbers";
+  // Team (23 Dec): one spinner until every board has answered, not grey boxes per section.
+  const isLoading = [sales, manager, md].some((board) => !board.data && !board.error);
 
   return (
     <div className="space-y-4 md:space-y-5">
@@ -150,15 +153,21 @@ function Dashboards({ today }: { today: number }) {
         </div>
       </PageHeader>
       {/* The same tab bar as Settings (team review, 22 Dec). */}
+      {isLoading ? (
+        <PageLoading />
+      ) : (
+      <>
       {md.data && <PhoneTabBar tabs={[...PARTS]} value={part} onChange={setPart} label="Part of the page" />}
       {/* Mine, Team and Business: one full-width card each (team review, 19 Dec). */}
       <div className={`space-y-4 md:space-y-5 ${phoneOnly("numbers", shownPart)}`}>
-      {sales.error && !sales.data ? <ErrorState message={sales.error.message} /> : sales.data ? <SalesSection board={sales.data} /> : <LoadingState />}
+      {sales.error && !sales.data ? <ErrorState message={sales.error.message} /> : sales.data ? <SalesSection board={sales.data} /> : null}
       {/* #257 (16 Dec): a refused board says why (422 names the parameter); one the role may not see (403) is left out. */}
-      {manager.error && !manager.data ? manager.error.status !== 403 && <ErrorState message={manager.error.message} /> : manager.data ? <ManagerSection board={manager.data} /> : <LoadingState />}
-      {md.error && !md.data ? md.error.status !== 403 && <ErrorState message={md.error.message} /> : md.data ? <MdNumbers board={md.data} team={manager.data} /> : <LoadingState />}
+      {manager.error && !manager.data ? manager.error.status !== 403 && <ErrorState message={manager.error.message} /> : manager.data ? <ManagerSection board={manager.data} /> : null}
+      {md.error && !md.data ? md.error.status !== 403 && <ErrorState message={md.error.message} /> : md.data ? <MdNumbers board={md.data} team={manager.data} /> : null}
       </div>
       {md.data && <MdLists board={md.data} team={manager.data} part={shownPart} />}
+      </>
+      )}
     </div>
   );
 }
@@ -166,5 +175,5 @@ function Dashboards({ today }: { today: number }) {
 /** Today comes from the browser (the page is pre-built without a clock), so the default period waits for it. */
 export function DashboardsScreen() {
   const today = useNow(DAY);
-  return today === null ? <LoadingState /> : <Dashboards today={today} />;
+  return today === null ? <PageLoading /> : <Dashboards today={today} />;
 }

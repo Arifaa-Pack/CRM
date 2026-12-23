@@ -36,10 +36,26 @@ const placeholdersIn = (text: string) => new Set([...text.matchAll(/\{(\w+)\}/g)
 /** A history entry's text, whichever key the backend used. */
 const textOf = (value: Record<string, unknown> | null) => String(value?.text ?? value?.en ?? Object.values(value ?? {}).find((item) => typeof item === "string") ?? "");
 
+/** The backend's note without its ticket tag in front ("#188 (15 Dec): …"), as plain words (team, 23 Dec). */
+const noteOf = (note: string | null | undefined) => {
+  const words = (note ?? "").replace(/^\s*(#\d+|[A-Z]+-\d+)(\s*\([^)]*\))?\s*:\s*/, "");
+  return words && words[0].toUpperCase() + words.slice(1);
+};
+
 function LanguageChips({ text }: { text: TextOut }) {
   if (text.group === "staff") return <p className="text-xs font-medium text-neutral-600">English only</p>;
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <>
+    {/* Phone and tablet (team, 23 Dec): one language a line, its state at the right, instead of a crowd of pills. */}
+    <ul className="divide-y divide-dashed divide-neutral-200 rounded-2xl bg-white px-4 py-1 ring-1 ring-black/5 lg:hidden">
+      {text.languages.map((language) => (
+        <li key={language.language} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+          <span className="text-neutral-600">{LANGUAGE_NAMES[language.language] ?? language.language.toUpperCase()}</span>
+          <span className={NEEDS_ATTENTION.includes(language.status) ? "font-semibold" : "font-medium"}>{STATUS_WORDS[language.status] ?? humanize(language.status)}</span>
+        </li>
+      ))}
+    </ul>
+    <div className="flex flex-wrap gap-1.5 max-lg:hidden">
       {text.languages.map((language) => (
         <span
           key={language.language}
@@ -50,6 +66,7 @@ function LanguageChips({ text }: { text: TextOut }) {
         </span>
       ))}
     </div>
+    </>
   );
 }
 
@@ -164,7 +181,7 @@ export function MessageTexts({ canEdit }: { canEdit: boolean }) {
       />
 
       {openText && (
-        <SideDrawer title={nameOf(openText)} subtitle={openText.note} onClose={() => setOpenKey(null)}>
+        <SideDrawer title={nameOf(openText)} subtitle={noteOf(openText.note)} onClose={() => setOpenKey(null)}>
           <TextEditor key={`${openText.key}-${openText.en_version}`} text={openText} canEdit={canEdit} />
         </SideDrawer>
       )}

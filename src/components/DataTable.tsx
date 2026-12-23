@@ -265,5 +265,5 @@ export function FactTable({ facts, labelWidth = "45%" }: { facts: Fact[]; labelW
     { label: "Detail", cell: ([label]) => label, width: labelWidth },
     { label: "Value", cell: ([, value]) => value, wrap: true },
   ];
-  return <DataTable rows={rows} columns={columns} rowKey={([label]) => label} minWidth={360} emptyText="No details yet" pageSize={Infinity} />;
+  return <DataTable rows={rows} columns={columns} rowKey={([label]) => label} minWidth={300} emptyText="No details yet" pageSize={Infinity} />;
 }

@@ -14,6 +14,7 @@ import { TextInput } from "@/components/forms";
 import { ChangeHistory } from "@/components/products/ChangeHistory";
 import { PriceTiers } from "@/components/products/PriceTiers";
 import { type Column, DataTable, FactTable } from "@/components/DataTable";
+import { PhoneOpenList } from "@/components/PhoneAccordion";
 import { Button, CAPS_LABEL, SegmentedControl } from "@/components/ui";
 
 const TABS = [
@@ -181,7 +182,11 @@ export function ProductPanel({ product, onClose }: { product: Product & { erp_ca
           {specEntries.length > 0 && (
             <div>
               <h3 className={`mb-3 px-1 ${CAPS_LABEL}`}>Specification</h3>
-              <FactTable facts={specEntries} />
+              <div className="max-lg:hidden">
+                <FactTable facts={specEntries} />
+              </div>
+              {/* Phone and tablet (team, 23 Dec): a list like the others; a tap on a name opens its value. */}
+              <PhoneOpenList items={specEntries} keyOf={([label]) => label} summary={([label]) => <p className="text-sm font-medium">{label}</p>} details={([, value]) => ({ facts: [["Value", value]] })} />
             </div>
           )}
           {/* 2.9 (#288): the ERP packing items that name this product's model (outer cartons, lids). */}
