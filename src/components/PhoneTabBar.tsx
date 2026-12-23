@@ -20,7 +20,7 @@ export function PhoneTabBar<T extends string>({ tabs, value, onChange, label }: 
     activeRef.current?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
   }, [value]);
   return (
-    <nav aria-label={label} className="panel scroll-thin mb-4 flex gap-1 overflow-x-auto px-2 py-2 [background:#fff] lg:hidden">
+    <nav aria-label={label} className="panel mb-4 flex gap-1 overflow-x-auto px-2 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [background:#fff] lg:hidden">
       {tabs.map((tab) => {
         const isActive = tab.id === value;
         return (

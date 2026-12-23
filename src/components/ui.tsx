@@ -137,7 +137,7 @@ export function SegmentedControl<T extends string>({
     // next tab comes into view without swiping (a mouse can't swipe).
     return (
       <>
-        <div className="panel scroll-thin relative flex w-full gap-1 overflow-x-auto px-2 py-1.5 [background:#fff] lg:hidden" role="group" aria-label={label}>
+        <div className="panel relative flex w-full gap-1 overflow-x-auto px-2 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [background:#fff] lg:hidden" role="group" aria-label={label}>
           {options.map((option) => {
             const [, name = option.label, count] = option.label.match(/^(.*?)\s*\((\d+)\)$/) ?? [];
             const isOn = value === option.id;
