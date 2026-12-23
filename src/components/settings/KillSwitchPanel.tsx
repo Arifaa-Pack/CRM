@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { type KillChannel, type KillSwitchLevel, setKillSwitch, setKillSwitchChannel, useKillSwitch } from "@/lib/api/admin";
+import { ConfirmDialog } from "@/components/ConfirmButton";
 import { Button, LoadingState } from "@/components/ui";
 
 /** D35: each level stops more, from nothing to holding every outgoing message. */
@@ -35,8 +36,13 @@ export function KillSwitchPanel({ canSet }: { canSet: boolean }) {
   // A level changes what buyers receive at once, so a click first asks to confirm.
   const [asking, setAsking] = useState<KillSwitchLevel | null>(null);
   const [askingChannel, setAskingChannel] = useState<KillChannel | null>(null);
+  // Phone and tablet (team, 23 Dec): the question pops up in the middle of the screen, not far down the page.
+  const [inPopup, setInPopup] = useState(false);
+  const ask = (open: () => void) => () => (setInPopup(window.matchMedia("(max-width: 1023px)").matches), open());
   if (!state) return <LoadingState />;
   const askingLevel = LEVELS.find((level) => level.id === asking);
+  const channelDetail = (channel: KillChannel) =>
+    state.channels?.[channel] ? "Messages go out and are answered on it again." : channel === "web_chat" ? "The website chat answers with the enquiry form instead of the AI." : "Nothing goes out or is answered on it until it is switched on.";
   // What the backend says is stopped at this level.
   const stopped = [state.marketing_stopped && "marketing messages", state.calls_stopped && "AI calls", state.voice_stopped && "voice", state.all_held && "every outgoing message (held)"].filter(Boolean);
   return (
@@ -53,7 +59,7 @@ export function KillSwitchPanel({ canSet }: { canSet: boolean }) {
             <li key={level.id}>
               <button
                 disabled={!canSet || isCurrent}
-                onClick={() => setAsking(level.id)}
+                onClick={ask(() => setAsking(level.id))}
                 aria-pressed={isCurrent}
                 title={level.stops}
                 className={`lg:lift ${BOX} ${boxLook(isCurrent)}`}
@@ -73,7 +79,7 @@ export function KillSwitchPanel({ canSet }: { canSet: boolean }) {
             <li key={channel.id}>
               <button
                 disabled={!canSet}
-                onClick={() => setAskingChannel(channel.id)}
+                onClick={ask(() => setAskingChannel(channel.id))}
                 aria-pressed={isOff}
                 className={`lg:lift ${BOX} ${boxLook(isOff)} max-lg:flex-row max-lg:items-center max-lg:justify-between max-lg:py-3`}
               >
@@ -84,13 +90,25 @@ export function KillSwitchPanel({ canSet }: { canSet: boolean }) {
           );
         })}
       </ul>
-      {askingChannel && (
+      {askingChannel && inPopup && (
+        <ConfirmDialog
+          question={`Switch ${CHANNELS.find((channel) => channel.id === askingChannel)?.label} ${state.channels?.[askingChannel] ? "on" : "off"}?`}
+          detail={channelDetail(askingChannel)}
+          confirmLabel="Yes, switch"
+          onCancel={() => setAskingChannel(null)}
+          onConfirm={() => void setKillSwitchChannel(askingChannel, !state.channels?.[askingChannel]).then(() => setAskingChannel(null))}
+        />
+      )}
+      {askingLevel && inPopup && (
+        <ConfirmDialog question={`Switch to ${askingLevel.label}?`} detail={`${askingLevel.stops}.`} confirmLabel="Yes, switch" onCancel={() => setAsking(null)} onConfirm={() => void setKillSwitch(askingLevel.id).then(() => setAsking(null))} />
+      )}
+      {askingChannel && !inPopup && (
         <div className="animate-enter panel flex flex-wrap items-center gap-3 p-4">
           <p className="text-sm">
             <span className="font-semibold">
               Switch {CHANNELS.find((channel) => channel.id === askingChannel)?.label} {state.channels?.[askingChannel] ? "on" : "off"}?
             </span>{" "}
-            {state.channels?.[askingChannel] ? "Messages go out and are answered on it again." : askingChannel === "web_chat" ? "The website chat answers with the enquiry form instead of the AI." : "Nothing goes out or is answered on it until it is switched on."}
+            {channelDetail(askingChannel)}
           </p>
           <div className="ml-auto flex gap-2">
             <Button onClick={() => void setKillSwitchChannel(askingChannel, !state.channels?.[askingChannel]).then(() => setAskingChannel(null))}>Yes, switch</Button>
@@ -100,7 +118,7 @@ export function KillSwitchPanel({ canSet }: { canSet: boolean }) {
           </div>
         </div>
       )}
-      {askingLevel && (
+      {askingLevel && !inPopup && (
         <div className="animate-enter panel flex flex-wrap items-center gap-3 p-4">
           <p className="text-sm">
             <span className="font-semibold">Switch to {askingLevel.label}?</span> {askingLevel.stops}.

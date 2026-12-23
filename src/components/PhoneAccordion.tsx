@@ -43,24 +43,22 @@ export function AccordionRow({ isOpen, onToggle, summary, details }: { isOpen: b
 }
 
 /**
- * The opened details: label and value on each line, with the same space on every side (team, 23 Dec); then the row's buttons at
- * the bottom right, with no "Action" label (team, 23 Dec).
+ * The opened details: label and value on each line, with the same space on every side (team, 23 Dec). The row's
+ * buttons sit at the right of the last line, not on a line of their own, so no empty space is left (team, 23 Dec).
  */
 export function PhoneDetails({ facts, actions }: PhoneDetailsContent) {
+  if (facts.length === 0) return actions ? <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div> : null;
   return (
-    <>
-      {facts.length > 0 && (
-        <dl className={`grid grid-cols-[5.5rem_1fr] items-center gap-x-3 gap-y-2.5 text-sm ${actions ? "mb-2" : ""}`}>
-          {facts.map(([label, value]) => (
-            <div key={label} className="contents">
-              <dt className="text-xs text-neutral-500">{label}</dt>
-              <dd className="min-w-0 wrap-break-word">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {actions && <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>}
-    </>
+    <dl className="grid grid-cols-[5.5rem_1fr_auto] items-center gap-x-3 gap-y-2.5 text-sm">
+      {facts.map(([label, value], index) => (
+        <div key={label} className="contents">
+          <dt className="text-xs text-neutral-500">{label}</dt>
+          {/* The last value leaves the third column to the buttons; the others use the whole width. */}
+          <dd className={`min-w-0 wrap-break-word ${actions && index === facts.length - 1 ? "" : "col-span-2"}`}>{value}</dd>
+        </div>
+      ))}
+      {actions && <div className="flex items-center justify-end gap-2">{actions}</div>}
+    </dl>
   );
 }
 
