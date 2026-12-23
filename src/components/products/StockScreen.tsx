@@ -165,7 +165,7 @@ export function StockScreen() {
           // Phone and tablet (team review, 22 Dec): the item name only; a tap opens its numbers and Edit under it.
           mobileCard={(item) => (
             <>
-              <p className="truncate text-sm font-semibold">{nameOf(item)}</p>
+              <p className="line-clamp-2 wrap-break-word text-sm font-semibold">{nameOf(item)}</p>
               {/* Team review (22 Dec): one important fact, what can still be promised. */}
               <p className="mt-0.5 text-xs text-neutral-600">
                 Available {formatCount(availableOf(item))} of {formatCount(item.quantity)}
@@ -182,7 +182,6 @@ export function StockScreen() {
             // While editing, Save / Cancel (already round icons); otherwise a round pencil.
             actions: canEdit ? isEditing(item) ? actions(item) : <PhoneAction icon={Pencil} label="Edit" onClick={() => setDraft({ id: item.id, value: item.quantity })} /> : undefined,
           })}
-          showMoreOnPhone
         />
       ) : (
         <LoadingState />

@@ -172,9 +172,8 @@ export function ProductPanel({ product, onClose }: { product: Product & { erp_ca
         </button>
       </header>
 
-      <div className="overflow-x-auto">
-        <SegmentedControl options={TABS} value={tab} onChange={setTab} label="Product section" />
-      </div>
+      {/* Team (24 Dec): the three tabs share the full width, with even space. */}
+      <SegmentedControl options={TABS} value={tab} onChange={setTab} label="Product section" fill />
 
       {tab === "quoting" && (
         <div className="space-y-6">

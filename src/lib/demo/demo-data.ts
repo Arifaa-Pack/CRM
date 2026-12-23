@@ -286,7 +286,7 @@ function createChangeRequests(state: DemoState, now: number): ChangeRequest[] {
   return [
     request(1045, {
       type: "price_and_quantity", buyer_text: "Can you do ₹8.50 per piece if we take 60,000?",
-      fields: [{ field: "quantity", current: "50,000", requested: "60,000" }, { field: "unit_price", current: "₹8.70", requested: "₹8.50" }],
+      fields: [{ field: "quantity", current: "50,000", requested: "60,000 pieces of the 750ml round container (instead of the quoted 50,000 pieces)" }, { field: "unit_price", current: "₹8.70", requested: "₹8.50" }],
       ai_notes: "₹8.50 is below the minimum for this quantity: the manager decides.",
     }),
     request(1005, {
@@ -299,10 +299,10 @@ function createChangeRequests(state: DemoState, now: number): ChangeRequest[] {
 
 /** The same inbox types the real backend sends (team screenshot, 17 Dec): pricing needed, AI review, final quote needed, buyer message. */
 function createTasks(state: DemoState, now: number): Task[] {
-  const task = (dealNumber: number, kind: string, dueInHours: number): Task => {
+  const task = (dealNumber: number, kind: string, dueInHours: number, idSuffix = 800): Task => {
     const dealId = demoId("deal", dealNumber);
     return {
-      id: demoId("approval", dealNumber, 800), deal_id: dealId, kind, status: "open", assigned_user_id: state.deals.find((deal) => deal.id === dealId)?.owner_user_id ?? null,
+      id: demoId("approval", dealNumber, idSuffix), deal_id: dealId, kind, status: "open", assigned_user_id: state.deals.find((deal) => deal.id === dealId)?.owner_user_id ?? null,
       due_at: toIso(now + dueInHours * HOUR), created_at: toIso(now - 2 * HOUR), done_at: null, done_by: null,
     };
   };
@@ -315,5 +315,7 @@ function createTasks(state: DemoState, now: number): Task[] {
     task(1007, "buyer_message", 6),
     // On the delivered order's deal: moves from the Inbox to Order history.
     task(1009, "pricing_needed", -24),
+    // Team (24 Dec): a long title like the real backend's, first in Waiting for you, to check that a long row wraps.
+    task(1045, "closing_reminder", 48, 801),
   ];
 }

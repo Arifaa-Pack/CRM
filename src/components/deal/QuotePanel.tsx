@@ -25,6 +25,7 @@ import { Button, CAPS_LABEL, Section } from "@/components/ui";
 import { Dropdown } from "@/components/Dropdown";
 import { QuoteCosts } from "@/components/quote/QuoteCosts";
 
+import { InlineLoading } from "@/components/PageSpinner";
 type Mode = "VIEW" | "REVISE" | "MANUAL";
 
 /**
@@ -191,7 +192,7 @@ function VersionView({ quote, isCurrent, onClose }: { quote: QuoteVersion; isCur
           </button>
         </div>
       </div>
-      {isLoading ? <div className="h-16 animate-pulse rounded-2xl bg-neutral-100" /> : <QuoteValues quote={quote} />}
+      {isLoading ? <InlineLoading /> : <QuoteValues quote={quote} />}
       {(decisionText(quote) || sentText(quote)) && <p className="text-xs text-neutral-500">{[decisionText(quote), sentText(quote)].filter(Boolean).join(" · ")}</p>}
     </div>
   );
@@ -252,7 +253,7 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
   if (!quotes) {
     return (
       <Section title="Quote">
-        <div className="h-24 animate-pulse rounded-2xl bg-neutral-100" />
+        <InlineLoading />
       </Section>
     );
   }
@@ -325,7 +326,7 @@ export function QuotePanel({ deal }: { deal: DealDetail }) {
       </div>
 
       {/* Usability review (18 Dec): the items, totals and terms in one table, and the card grows to fit it. */}
-      {isLoadingLines && <div className="mb-5 h-16 animate-pulse rounded-2xl bg-neutral-100" />}
+      {isLoadingLines && <InlineLoading />}
       <QuoteLines
         quote={isLoadingLines ? { ...currentQuote, lines: [] } : currentQuote}
         facts={[

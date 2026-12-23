@@ -309,8 +309,11 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
         </div>
       )}
       {/* Phone and tablet (team review, 22 Dec): filter, download and + icons in the right corner; All roles shows on a tap. */}
-      <div className="flex flex-wrap items-center gap-2 max-lg:justify-end">
-        <SearchBox value={search} onChange={setSearch} placeholder="Search" />
+      <div className="flex flex-wrap items-center gap-2 max-lg:flex-nowrap max-lg:justify-end">
+        {/* Phone and tablet too (team, 24 Dec): the search, with the icons beside it on one line. */}
+        <div className="min-w-0 max-lg:flex-1">
+          <SearchBox value={search} onChange={setSearch} placeholder="Search" keepOnPhone />
+        </div>
         <div className="lg:hidden">
           <FiltersButton isOpen={areFiltersOpen} count={roleFilter ? 1 : 0} onToggle={() => setAreFiltersOpen((open) => !open)} />
         </div>
@@ -340,11 +343,10 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
         // Phone and tablet (team review, 22 Dec): the name and the email; a tap opens the person's form as before.
         mobileCard={(account) => (
           <>
-            <p className="truncate text-sm font-semibold">{personName(account.full_name)}</p>
+            <p className="line-clamp-2 wrap-break-word text-sm font-semibold">{personName(account.full_name)}</p>
             <p className="mt-0.5 truncate text-xs text-neutral-600">{account.email}</p>
           </>
         )}
-        showMoreOnPhone
       />
     </div>
   );

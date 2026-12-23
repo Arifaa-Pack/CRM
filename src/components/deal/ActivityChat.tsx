@@ -14,6 +14,7 @@ import { useStaffNames } from "@/hooks/useStaffNames";
 import { CAPS_LABEL, Section } from "@/components/ui";
 import { Dropdown } from "@/components/Dropdown";
 
+import { InlineLoading } from "@/components/PageSpinner";
 const PICKER = "glass h-9 rounded-full px-4 text-xs font-semibold tracking-wide shadow-sm outline-none hover-white";
 
 const DAY = 86_400_000;
@@ -162,7 +163,7 @@ export function ActivityChat({ deal, className }: { deal: DealDetail; className?
 
   const chat = (
     <>
-      {!events && <div className="h-24 animate-pulse rounded-2xl bg-neutral-100" />}
+      {!events && <InlineLoading />}
       {events?.length === 0 && <p className="text-sm text-neutral-400">No activity yet</p>}
       {pickers}
       {allHistory.length > 0 && history.length === 0 && <p className="text-sm text-neutral-400">Nothing of this kind{olderCursor ? " yet: try Load older activity" : ""}</p>}

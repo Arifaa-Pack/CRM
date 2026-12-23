@@ -9,7 +9,7 @@ import { pauseReasonLabel } from "@/lib/format";
 import { useNow } from "@/hooks/useNow";
 import { productsLine } from "@/components/pipeline/BuyerBoard";
 import { TABLE_BODY, TABLE_CARD, TABLE_HEAD_ROW, TABLE_LIMITS } from "@/components/DataTable";
-import { useShowMore } from "@/components/Pagination";
+import { Pagination, usePaging } from "@/components/Pagination";
 import { DealStarted } from "@/components/pipeline/DealStarted";
 import { ConfirmedTick } from "@/components/ui";
 import { useOpenRow } from "@/components/PhoneAccordion";
@@ -28,7 +28,7 @@ const COLUMNS = [
 function Cell({ main, sub, subIsStrong = false }: { main: ReactNode; sub?: ReactNode; subIsStrong?: boolean }) {
   return (
     <td className="px-4 py-3.5 align-middle">
-      <p className="truncate text-sm font-medium">{main}</p>
+      <p className="line-clamp-2 wrap-break-word text-sm font-medium">{main}</p>
       <p className={`mt-0.5 truncate text-xs ${subIsStrong ? "font-medium text-black" : "text-neutral-500"}`}>{sub ?? " "}</p>
     </td>
   );
@@ -38,23 +38,20 @@ function Cell({ main, sub, subIsStrong = false }: { main: ReactNode; sub?: React
 
 /** Phone and tablet (team review, 22 Dec): a simple list, only the buyer and the deal number; the deal page shows the rest. */
 function PhoneDealList({ deals }: { deals: Deal[] }) {
-  const more = useShowMore(deals);
+  // Team (24 Dec): page numbers like the CMS, not Show more.
+  const paging = usePaging(deals);
   const now = useNow();
   const openRow = useOpenRow();
   return (
     <div className="space-y-3 lg:hidden">
       <ul className={`animate-enter panel p-1.5 ${TABLE_BODY}`}>
-        {more.shownItems.map((deal) => (
+        {paging.pageItems.map((deal) => (
           <li key={deal.id}>
             <PhoneDealRow deal={deal} now={now} isOpen={openRow.openKey === deal.id} onToggle={() => openRow.toggle(deal.id)} />
           </li>
         ))}
       </ul>
-      {more.hasMore && (
-        <button type="button" onClick={more.showMore} className="press glass block h-11 w-full rounded-full text-sm font-semibold shadow-sm hover-white">
-          Show more
-        </button>
-      )}
+      <Pagination {...paging} />
     </div>
   );
 }

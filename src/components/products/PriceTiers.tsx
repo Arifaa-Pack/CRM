@@ -10,6 +10,7 @@ import { TABLE_BODY, TABLE_CARD, TABLE_HEAD_ROW } from "@/components/DataTable";
 import { Button } from "@/components/ui";
 import { PhoneAction, PhoneOpenList } from "@/components/PhoneAccordion";
 
+import { InlineLoading } from "@/components/PageSpinner";
 interface TierDraft {
   minQty: string;
   maxQty: string;
@@ -75,7 +76,7 @@ export function PriceTiers({ product, canEdit }: { product: Product; canEdit: bo
     if (result) stopEdit();
   };
 
-  if (!tiers) return <div className="h-20 animate-pulse rounded-2xl bg-neutral-100" />;
+  if (!tiers) return <InlineLoading />;
 
   const tierField = (key: "minQty" | "maxQty" | "listPrice" | "minPrice", label: string) => (
     <TextInput label={label} type="number" min="0" step="any" value={draft[key]} onChange={(event) => setDraft({ ...draft, [key]: event.target.value })} />

@@ -166,13 +166,13 @@ function GlobalSearchButton() {
       onClick={openCommandPalette}
       aria-label="Global search: deals, contacts, companies, products and orders"
       title="Search deals, contacts, companies, products and orders (Ctrl+K)"
-      className="group press glass flex h-11 flex-1 items-center gap-3 rounded-full py-1.5 pr-4 pl-1.5 text-sm text-neutral-400 shadow-sm hover-white hover:text-black max-lg:size-11 max-lg:flex-none max-lg:justify-center max-lg:p-0 lg:w-80 lg:flex-none"
+      className="group press flex h-11 flex-1 items-center gap-3 rounded-full py-1.5 pr-4 pl-1.5 text-sm text-neutral-400 hover:text-black lg:glass lg:shadow-sm lg:hover-white max-lg:size-11 max-lg:flex-none max-lg:justify-center max-lg:p-0 lg:w-80 lg:flex-none"
     >
       <span className="grid size-8 place-items-center rounded-full bg-black text-white transition-transform duration-500 group-hover:rotate-90">
         <Search className="size-3.5" />
       </span>
       {/* Looks like the other search boxes' placeholder (usability review, 18 Dec). */}
-      {/* On a phone or tablet only the round icon shows, beside the bell, so it isn't mistaken for the page's own search (22 Dec). */}
+      {/* On a phone or tablet only the black round icon shows, with no white circle around it (24 Dec), beside the bell. */}
       <span className="min-w-0 flex-1 truncate text-left font-semibold tracking-wide text-neutral-600 group-hover:text-black max-lg:hidden">Global Search</span>
     </button>
   );

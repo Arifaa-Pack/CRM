@@ -1,7 +1,8 @@
 import { type Change, useProducts } from "@/lib/api/catalogue";
 import { formatCount, formatDate, humanize, valueText } from "@/lib/format";
 import { type Column, DataTable } from "@/components/DataTable";
-
+
+import { InlineLoading } from "@/components/PageSpinner";
 /** Short names for the logged actions; anything else is shown in words. */
 const ACTION_TITLE: Record<string, string> = {
   "price_tier.created": "Tier added",
@@ -68,7 +69,7 @@ function changeText(change: Change): string {
 /** A product's or the whole price list's change log, newest first, as a table. */
 export function ChangeHistory({ changes, nameOf, showProduct = true }: { changes: Change[] | undefined; nameOf: (id: string) => string; showProduct?: boolean }) {
   const { data: products } = useProducts();
-  if (!changes) return <div className="h-16 animate-pulse rounded-2xl bg-neutral-100" />;
+  if (!changes) return <InlineLoading />;
 
   /** The product a change is about (a tier carries product_id; a product change is the product itself). */
   const productOf = (change: Change) => {
@@ -101,7 +102,7 @@ export function ChangeHistory({ changes, nameOf, showProduct = true }: { changes
         // Phone (team, 23 Dec): the list format; what happened, when and who, and a tap opens the product and the change.
         mobileCard={(change) => (
           <>
-            <p className="truncate text-sm font-semibold">{whatOf(change)}</p>
+            <p className="line-clamp-2 wrap-break-word text-sm font-semibold">{whatOf(change)}</p>
             <p className="mt-0.5 truncate text-xs text-neutral-600">
               {formatDate(change.at)} {timeOf(change.at)} · {whoOf(change)}
             </p>

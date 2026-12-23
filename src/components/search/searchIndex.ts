@@ -1,5 +1,6 @@
 import { can, type Permission, type Role } from "@/config/roles";
 import { tabsFor } from "@/components/settings/SettingsScreen";
+import { BUTTON_SECTIONS } from "@/components/search/searchButtons";
 import { PAGE_SECTIONS } from "@/components/search/searchPages";
 import { SETTINGS_SECTIONS } from "@/components/search/searchSettings";
 
@@ -16,6 +17,8 @@ export interface Section {
   /** The Settings tab it is on: shown only when the person's role has that tab. */
   settingsTab?: string;
   permission?: Permission;
+  /** Its items are buttons (searchButtons.ts): the results say "Button". */
+  isButtons?: boolean;
   items: Item[];
 }
 
@@ -24,9 +27,10 @@ export interface IndexResult {
   title: string;
   where: string;
   href: string;
+  isButton: boolean;
 }
 
-const SECTIONS: Section[] = [...SETTINGS_SECTIONS, ...PAGE_SECTIONS];
+const SECTIONS: Section[] = [...SETTINGS_SECTIONS, ...PAGE_SECTIONS, ...BUTTON_SECTIONS];
 
 /** The address with the extra parts added after ? or &. */
 const withQuery = (href: string, parts: (string | undefined)[]) => parts.filter(Boolean).reduce<string>((url, part) => `${url}${url.includes("?") ? "&" : "?"}${part}`, href);
@@ -56,9 +60,10 @@ export function searchIndex(role: Role, needle: string): IndexResult[] {
       section.items
         .filter(([title, , words]) => matchesWords(needle, `${title} ${words ?? ""}`))
         .map(([title, find, , address]) => ({
-          key: `find-${section.where}-${title}`,
+          key: `${section.isButtons ? "button" : "find"}-${section.where}-${title}`,
           title,
           where: section.where,
+          isButton: Boolean(section.isButtons),
           href: withQuery(section.href, [address, find && `find=${find}`]),
         })),
     );

@@ -5,6 +5,7 @@ import { useCallback, useRef, useState } from "react";
 import { useDismiss } from "@/hooks/useDismiss";
 import { type ExportEntity, type ExportFormat, exportList } from "@/lib/api/records";
 import { type CsvColumn, downloadCsv } from "@/lib/csv";
+import { showToast } from "@/components/Toaster";
 
 const FORMATS: { id: ExportFormat; label: string }[] = [
   { id: "csv", label: "CSV" },
@@ -56,7 +57,8 @@ export function CsvButton<T>({ fileName, rows, columns, iconOnPhone = false }: {
   return (
     <button
       type="button"
-      onClick={() => downloadCsv(fileName, rows, columns)}
+      // Team (24 Dec): every button that does something says so in a toast.
+      onClick={() => (downloadCsv(fileName, rows, columns), showToast(`${fileName}.csv downloaded`))}
       disabled={rows.length === 0}
       aria-label="Download CSV"
       className={`press flex h-10 items-center gap-2 rounded-full bg-black/5 px-4 text-xs font-medium text-neutral-600 hover-white hover:text-black disabled:opacity-40 ${iconOnPhone ? "max-lg:glass max-lg:w-10 max-lg:justify-center max-lg:px-0 max-lg:shadow-sm" : ""}`}

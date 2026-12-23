@@ -6,7 +6,7 @@ import type { DealStage } from "@/lib/api/client";
 import type { Deal } from "@/lib/api/crm";
 import { SegmentedControl } from "@/components/ui";
 import { TABLE_BODY } from "@/components/DataTable";
-import { useShowMore } from "@/components/Pagination";
+import { Pagination, usePaging } from "@/components/Pagination";
 import { useNow } from "@/hooks/useNow";
 import { useOpenRow } from "@/components/PhoneAccordion";
 import { PhoneDealRow } from "@/components/pipeline/PhoneDealRow";
@@ -23,7 +23,8 @@ export function StageList({ deals }: { deals: Deal[] }) {
   // Until a tab is tapped: the first stage that has deals.
   const stage = chosenStage ?? STAGES.find((item) => countOf(item.id) > 0)?.id ?? STAGES[0].id;
   const stageDeals = deals.filter((deal) => deal.stage === stage);
-  const more = useShowMore(stageDeals);
+  // Team (24 Dec): page numbers like the CMS, not Show more.
+  const paging = usePaging(stageDeals);
   const now = useNow();
   const openRow = useOpenRow();
 
@@ -35,18 +36,14 @@ export function StageList({ deals }: { deals: Deal[] }) {
         <p className="animate-enter panel py-12 text-center text-sm font-medium text-neutral-500">No deals in {stageLabel(stage)}</p>
       ) : (
         <ul className={`animate-enter panel p-1.5 ${TABLE_BODY}`}>
-          {more.shownItems.map((deal) => (
+          {paging.pageItems.map((deal) => (
             <li key={deal.id}>
               <PhoneDealRow deal={deal} now={now} isOpen={openRow.openKey === deal.id} onToggle={() => openRow.toggle(deal.id)} />
             </li>
           ))}
         </ul>
       )}
-      {more.hasMore && (
-        <button type="button" onClick={more.showMore} className="press glass block h-11 w-full rounded-full text-sm font-semibold shadow-sm hover-white">
-          Show more
-        </button>
-      )}
+      <Pagination {...paging} />
     </div>
   );
 }

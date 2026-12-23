@@ -89,12 +89,13 @@ function InboxPanel({ items: unsorted, now, deals, refusedReason }: { items: Inb
     .sort(byDueLatestFirst);
   return (
     <DataTable
-      rows={items.slice(0, LIST_LIMIT)}
+      rows={items}
       columns={inboxColumns(now, buyerOf)}
       rowKey={inboxKey}
       onRowClick={(item) => router.push(`/deals/${item.deal_id}`)}
       minWidth={620}
-      pageSize={Infinity}
+      // Team (24 Dec): page tabs (1 2 3) under the list, six at a time, instead of "See all".
+      pageSize={LIST_LIMIT}
       // A role refused the inbox keeps the same card, with the backend's reason inside ("requires role manager", 21 Dec).
       emptyText={refusedReason ? "Couldn't load this" : type || due || needle ? "Nothing matches" : "Nothing waiting"}
       emptyDetail={refusedReason}
@@ -114,14 +115,6 @@ function InboxPanel({ items: unsorted, now, deals, refusedReason }: { items: Inb
             <SearchBox value={search} onChange={setSearch} placeholder="Search" small keepOnPhone />
           </div>
         </header>
-      }
-      // Phone and tablet (team review, 22 Dec): more than six waiting → a link to the rest on the Inbox page.
-      footer={
-        items.length > LIST_LIMIT && (
-          <Link href="/inbox" className="press mx-1 mt-1 mb-2 block rounded-full px-3 py-2.5 text-center text-sm font-semibold hover-white lg:hidden">
-            See all ({items.length}) →
-          </Link>
-        )
       }
       // Phone and tablet (team review, 22/23 Dec): the company name and what the task is; a tap opens it under the row.
       mobileCard={(item) => (
@@ -147,12 +140,15 @@ export function TodayDashboard() {
   const today = useNow(DAY);
   const period = today === null ? null : { from: isoDay(today - PERIOD_DAYS * DAY), to: isoDay(today) };
   const { user } = useSession();
-  const { data: board } = useSalespersonBoard(period);
-  const { nameOf } = useStaffNames();
+  const { data: board, error: boardError } = useSalespersonBoard(period);
+  const { nameOf, isReady: areNamesReady } = useStaffNames();
   const now = useNow();
 
   if (error && !deals) return <ErrorState message={error.message} />;
-  if (!deals || !inbox || now === null) return <LoadingState />;
+  // Team (24 Dec): the spinner until every call of the page has answered (deals, inbox, sales numbers, names), so the
+  // page shows once, complete, not in pieces.
+  const isBoardReady = board !== undefined || boardError !== undefined;
+  if (!deals || !inbox || now === null || !user || !isBoardReady || !areNamesReady) return <LoadingState />;
 
   const openDeals = deals.filter((deal) => !isClosedStage(deal.stage));
   const followUps = groupFollowUps(deals, now);

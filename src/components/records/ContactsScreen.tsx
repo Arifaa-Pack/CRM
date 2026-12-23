@@ -19,7 +19,8 @@ import { UserEditor } from "@/components/settings/UsersSettings";
 import { useStaffAccounts } from "@/lib/api/admin";
 import { Button, ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
 import { useUrlTab } from "@/hooks/useRemembered";
-
+
+import { InlineLoading } from "@/components/PageSpinner";
 const TABS = [
   { id: "contacts", label: "Contacts" },
   { id: "companies", label: "Companies" },
@@ -163,7 +164,7 @@ export function ContactsScreen() {
   // Phone and tablet (team review, 22 Dec): one simple row per person, the name and one grey line.
   const phoneRow = (name: string, line?: string | null) => (
     <>
-      <p className="truncate text-sm font-semibold">{name}</p>
+      <p className="line-clamp-2 wrap-break-word text-sm font-semibold">{name}</p>
       {line && <p className="mt-0.5 truncate text-xs text-neutral-600">{line}</p>}
     </>
   );
@@ -239,7 +240,7 @@ export function ContactsScreen() {
           ) : openContact.error ? (
             <ErrorState message={openContact.error.message} />
           ) : (
-            <div className="h-48 animate-pulse rounded-3xl bg-neutral-100" />
+            <InlineLoading />
           ))}
         {(openCompany || isAddingCompany) && (
           <CompanyEditor
@@ -267,7 +268,6 @@ export function ContactsScreen() {
             emptyText="No contacts found"
             phoneOpenLabel="Edit contact"
             mobileCard={(person) => phoneRow(nameOf(person), person.kind === "staff" ? "Internal Team" : person.contact.company?.name)}
-            showMoreOnPhone
           />
         ) : (
           <LoadingState />
@@ -283,7 +283,6 @@ export function ContactsScreen() {
             emptyText="No contacts found"
             phoneOpenLabel="Edit contact"
             mobileCard={(contact) => phoneRow(contact.full_name ?? "—", contact.company?.name)}
-            showMoreOnPhone
           />
         ) : (
           <LoadingState />
@@ -299,7 +298,6 @@ export function ContactsScreen() {
             emptyText="No staff found"
             phoneOpenLabel="Edit team member"
             mobileCard={(member) => phoneRow(personName(member.full_name), ROLE_LABEL[toRole(member.role)])}
-            showMoreOnPhone
           />
         ) : (
           <LoadingState />
@@ -330,7 +328,6 @@ export function ContactsScreen() {
             ],
             actions: <PhoneAction icon={Pencil} label="Edit company" onClick={() => (setOpenId(company.id), setIsAddingCompany(false))} />,
           })}
-          showMoreOnPhone
         />
       ) : (
         <LoadingState />

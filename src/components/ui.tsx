@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
 import { Dropdown } from "@/components/Dropdown";
 import { PageTitle } from "@/components/PageTitle";
+import { PageLoading } from "@/components/PageSpinner";
 import { stageLabel } from "@/config/stages";
 import type { DealStage } from "@/lib/api/client";
 import type { Deal } from "@/lib/api/crm";
@@ -16,13 +17,12 @@ const BUTTON_STYLES: Record<ButtonVariant, string> = {
   field: "border border-neutral-300 bg-neutral-50 text-black transition-colors hover:border-black hover:bg-white disabled:text-neutral-400 disabled:hover:border-neutral-300 disabled:hover:bg-neutral-50",
 };
 
+/** A button's look, also for a link that should look like one (My account → the authenticator page). */
+export const buttonClass = (variant: ButtonVariant = "primary", className = "") =>
+  `${variant === "field" ? "" : "press "}inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed ${BUTTON_STYLES[variant]} ${className}`;
+
 export function Button({ variant = "primary", className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
-  return (
-    <button
-      className={`${variant === "field" ? "" : "press "}inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed ${BUTTON_STYLES[variant]} ${className}`}
-      {...props}
-    />
-  );
+  return <button className={buttonClass(variant, className)} {...props} />;
 }
 
 /** Stagger index for the `animate-enter` utility. */
@@ -274,16 +274,7 @@ export function ErrorState({ message }: { message: string }) {
   );
 }
 
+/** While a screen's data loads: the spinner in the middle (team, 24 Dec: spinners everywhere, no grey boxes). */
 export function LoadingState() {
-  return (
-    <div className="space-y-4" aria-busy="true" aria-label="Loading">
-      <div className="h-12 w-64 animate-pulse rounded-full bg-neutral-300/50" />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((index) => (
-          <div key={index} className="h-[74px] animate-pulse rounded-[1.75rem] bg-white/60" />
-        ))}
-      </div>
-      <div className="h-64 animate-pulse rounded-[1.75rem] bg-white/50" />
-    </div>
-  );
+  return <PageLoading />;
 }

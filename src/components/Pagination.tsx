@@ -35,20 +35,6 @@ export function usePaging<Item>(items: Item[], pageSize = PAGE_SIZE) {
   };
 }
 
-/**
- * Phone "Show more" (team review, 22 Dec): the first `step` items, and `step` more per click; back to the first `step`
- * when the list changes size (a search or a tab).
- */
-export function useShowMore<Item>(items: Item[], step = PAGE_SIZE) {
-  const [count, setCount] = useState(step);
-  const [seenLength, setSeenLength] = useState(items.length);
-  if (seenLength !== items.length) {
-    setSeenLength(items.length);
-    setCount(step);
-  }
-  return { shownItems: items.slice(0, count), hasMore: items.length > count, showMore: () => setCount(count + step) };
-}
-
 interface PaginationProps {
   page: number;
   pageCount: number;

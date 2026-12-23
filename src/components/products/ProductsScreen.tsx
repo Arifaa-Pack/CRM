@@ -28,7 +28,8 @@ import { Button, ErrorState, LoadingState, PageHeader, SegmentedControl } from "
 import { Dropdown } from "@/components/Dropdown";
 import { useUrlTab } from "@/hooks/useRemembered";
 import { useSearchParams } from "next/navigation";
-
+
+import { InlineLoading } from "@/components/PageSpinner";
 /** Bug 6: the Inventory page's On hand, in the item's unit. */
 type StockOnHand = { onHand: number; unit: string };
 
@@ -425,13 +426,13 @@ export function ProductsScreen() {
               emptyText="No products found"
               phoneOpenLabel="Open product"
               // Phone and tablet (team review, 22 Dec): the product name and its category; a tap opens it as before.
+              // Real data (24 Dec): a long name wraps to two lines on a phone, not cut to "…" (as in every phone list).
               mobileCard={(product) => (
                 <>
-                  <p className="truncate text-sm font-semibold">{product.name}</p>
+                  <p className="line-clamp-2 wrap-break-word text-sm font-semibold">{product.name}</p>
                   <p className="mt-0.5 truncate text-xs text-neutral-600">{categoryOf(product)}</p>
                 </>
               )}
-              showMoreOnPhone
             />
           ) : (
             <LoadingState />
@@ -445,7 +446,7 @@ export function ProductsScreen() {
           ) : openProduct.error ? (
             <ErrorState message={openProduct.error.message} />
           ) : (
-            <div className="h-48 animate-pulse rounded-3xl bg-neutral-100" />
+            <InlineLoading />
           )}
         </ProductDrawer>
       )}

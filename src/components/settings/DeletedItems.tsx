@@ -12,7 +12,8 @@ import { Button, ErrorState, LoadingState, SegmentedControl } from "@/components
 import { useUrlTab } from "@/hooks/useRemembered";
 import { CsvButton } from "@/components/ExportButtons";
 import { FiltersButton } from "@/components/pipeline/PipelineToolbar";
-
+
+import { InlineLoading } from "@/components/PageSpinner";
 const FILTERS: { id: DeletedKind | "all"; label: string }[] = [{ id: "all", label: "All" }, ...(Object.keys(KIND_LABEL) as DeletedKind[]).map((kind) => ({ id: kind, label: KIND_LABEL[kind] }))];
 
 const kindLabel = (kind: string) => KIND_LABEL[kind as DeletedKind] ?? humanize(kind);
@@ -51,7 +52,7 @@ function ItemDetails({ item, onClose }: { item: DeletedItem; onClose: () => void
       {error && !detail ? (
         <p className="text-sm">{error.message}</p>
       ) : !detail ? (
-        <div className="h-12 animate-pulse rounded-2xl bg-neutral-100" />
+        <InlineLoading />
       ) : (
         <>
           <details className="rounded-2xl bg-black/[0.03] px-4 py-3">

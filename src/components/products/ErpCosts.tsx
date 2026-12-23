@@ -74,7 +74,7 @@ export function ErpCosts() {
         // Phone and tablet (team, 23 Dec): the one list format of the CRM; the item and its pack cost, the rest when opened.
         mobileCard={(item) => (
           <>
-            <p className="truncate text-sm font-semibold">{item.description}</p>
+            <p className="line-clamp-2 wrap-break-word text-sm font-semibold">{item.description}</p>
             <p className="mt-0.5 text-xs text-neutral-600">{money(item.cost_per_pack)} per pack{item.below_cost ? " · below cost" : ""}</p>
           </>
         )}

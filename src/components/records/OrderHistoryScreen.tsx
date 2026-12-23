@@ -14,6 +14,7 @@ import { ActivityChat } from "@/components/deal/ActivityChat";
 import { InboxRow } from "@/components/lists";
 import { ErrorState, LoadingState, Section } from "@/components/ui";
 
+import { InlineLoading } from "@/components/PageSpinner";
 /** One delivered order: its details, the inbox items that moved here, and every message of its deal. */
 function OrderHistoryPanel({ order, dealNumber, movedItems, onClose }: { order: Order; dealNumber: string | undefined; movedItems: InboxItem[]; onClose: () => void }) {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -49,7 +50,7 @@ function OrderHistoryPanel({ order, dealNumber, movedItems, onClose }: { order: 
             </ul>
           </Section>
         )}
-        {deal ? <ActivityChat deal={deal} /> : <div className="h-24 animate-pulse rounded-2xl bg-neutral-100" />}
+        {deal ? <ActivityChat deal={deal} /> : <InlineLoading />}
       </div>
     </div>
   );

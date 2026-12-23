@@ -12,7 +12,8 @@ import { useSession } from "@/store/session";
  */
 export function useStaffNames() {
   const { user, role } = useSession();
-  const { data: rawStaff } = useStaff(can(role, "LIST_STAFF"));
+  const canList = can(role, "LIST_STAFF");
+  const { data: rawStaff, error } = useStaff(canList);
   const staff = useMemo(() => rawStaff?.map((member) => ({ ...member, full_name: personName(member.full_name) })), [rawStaff]);
 
   const nameOf = useCallback(
@@ -24,5 +25,7 @@ export function useStaffNames() {
     [user, staff],
   );
 
-  return { nameOf, staff };
+  // The names have answered (or this role doesn't list staff): a page can wait for it (Overview, 24 Dec).
+  const isReady = !canList || rawStaff !== undefined || error !== undefined;
+  return { nameOf, staff, isReady };
 }

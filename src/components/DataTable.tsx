@@ -4,7 +4,7 @@ import { Fragment, type ReactNode } from "react";
 import { ArrowRight, Pencil, Search, SearchX } from "lucide-react";
 import { AccordionRow, PhoneAction, type PhoneDetailsContent, useOpenRow } from "@/components/PhoneAccordion";
 import { CAPS_LABEL } from "@/components/ui";
-import { PAGE_SIZE, Pagination, usePaging, useShowMore } from "@/components/Pagination";
+import { PAGE_SIZE, Pagination, usePaging } from "@/components/Pagination";
 import { titleCase } from "@/lib/format";
 
 export interface Column<Row> {
@@ -41,8 +41,6 @@ interface DataTableProps<Row> {
   header?: ReactNode;
   /** Drawn at the bottom, inside the card when there is a header (e.g. a "See all" link). */
   footer?: ReactNode;
-  /** Phone and tablet: a "Show more" button under the cards instead of the ‹ 1 2 3 › page tabs (team review, 22 Dec). */
-  showMoreOnPhone?: boolean;
   /**
    * Phone and tablet (team review, 23 Dec): the one way every list opens there: a tap opens these facts and actions
    * under the row (PhoneAccordion), a second tap closes it; onRowClick then belongs to an action (e.g. Open).
@@ -78,7 +76,7 @@ export const TABLE_BODY = "divide-y divide-dashed divide-neutral-200";
 const STICKY_HEADINGS = "[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-white";
 
 /** The list layout every records screen shares: fixed columns, a main line and a grey line per cell. */
-export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, minWidth = 720, emptyText = "Nothing here", emptyDetail, mobileCard, cardHasButtons = false, pageSize = PAGE_SIZE, expanded, header, footer, showMoreOnPhone = false, phoneDetails: customDetails, phoneOpenLabel, phoneSkip = [] }: DataTableProps<Row>) {
+export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, minWidth = 720, emptyText = "Nothing here", emptyDetail, mobileCard, cardHasButtons = false, pageSize = PAGE_SIZE, expanded, header, footer, phoneDetails: customDetails, phoneOpenLabel, phoneSkip = [] }: DataTableProps<Row>) {
   const openRow = useOpenRow();
   const phoneDetails =
     customDetails ??
@@ -91,8 +89,8 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
         }));
   const paging = usePaging(rows, pageSize);
   // A list with no page limit on a laptop (it scrolls in its own box) still shows 20 at a time on a phone.
-  const more = useShowMore(rows, Number.isFinite(pageSize) ? pageSize : PAGE_SIZE);
-  const cardRows = showMoreOnPhone && mobileCard ? more.shownItems : paging.pageItems;
+  // Team (24 Dec): page numbers on a phone too, like the CMS (no Show more).
+  const cardRows = paging.pageItems;
   const empty = (
     <div className={`flex flex-col items-center text-center ${header ? "flex-1 justify-center py-10" : "animate-enter panel py-16"}`}>
       {!emptyDetail && <SearchX className="mb-3 size-6 text-neutral-400" />}
@@ -165,21 +163,7 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
       </table>
     </div>
   );
-  const pages =
-    showMoreOnPhone && mobileCard ? (
-      <>
-        <div className="hidden lg:block">
-          <Pagination {...paging} />
-        </div>
-        {more.hasMore && (
-          <button type="button" onClick={more.showMore} className="press glass mt-3 block h-11 w-full rounded-full text-sm font-semibold shadow-sm hover-white lg:hidden">
-            Show more
-          </button>
-        )}
-      </>
-    ) : (
-      <Pagination {...paging} />
-    );
+  const pages = <Pagination {...paging} />;
   const mobileList = mobileCard && (
       // Phone / tablet: one white card with a compact row per record (like a contact list), not a card per row.
       <ul className={`lg:hidden ${header ? "p-0" : "animate-enter panel p-1.5"} ${TABLE_BODY}`}>

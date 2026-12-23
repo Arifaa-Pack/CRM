@@ -117,12 +117,17 @@ export function inboxItems() {
     const deal = task.deal_id ? dealById(task.deal_id) : undefined;
     if (task.status !== "open" || !canSee(deal)) return [];
     return [{
-      kind: task.kind, ref_id: task.id, deal_id: deal.id, deal_number: deal.number, title: `${companyByDeal[deal.id]}: ${TASK_TITLE[task.kind] ?? words(task.kind).toLowerCase()}`,
+      kind: task.kind, ref_id: task.id, deal_id: deal.id, deal_number: deal.number, title: LONG_TITLE[task.kind] ?? `${companyByDeal[deal.id]}: ${TASK_TITLE[task.kind] ?? words(task.kind).toLowerCase()}`,
       due_at: task.due_at, created_at: task.created_at, overdue: task.due_at !== null && new Date(task.due_at).getTime() < now,
     }];
   });
   return [...approvalItems, ...requestItems, ...taskItems];
 }
+
+/** Titles the real backend sends whole, with no company name first (team screenshot, 24 Dec). */
+const LONG_TITLE: Record<string, string> = {
+  closing_reminder: "Waiting for payment at READY_TO_CLOSE: closing reminder",
+};
 
 const TASK_TITLE: Record<string, string> = {
   phone_unreached: "buyer not reached on the phone",

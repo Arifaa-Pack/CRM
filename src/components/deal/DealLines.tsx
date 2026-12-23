@@ -17,6 +17,7 @@ import { useSession } from "@/store/session";
 import { DateInput, FormCard, Select, TextInput } from "@/components/forms";
 import { Button, DetailList, Section } from "@/components/ui";
 import { CountrySelect } from "@/components/CodePickers";
+import { PhoneAction, PhoneOpenList } from "@/components/PhoneAccordion";
 
 const SMALL = "press grid size-8 shrink-0 place-items-center rounded-full text-neutral-500 hover-white hover:text-black";
 const itemLabel = (product: Product) => `${product.name} · ${product.sku}`;
@@ -124,6 +125,8 @@ export function DealLines({ deal }: { deal: DealDetail }) {
     return request && requestedChangesOf(request).quantity;
   };
   const editingLine = lines.find((line) => line.id === editing?.lineId);
+  const productOf = (line: DealLine) => line.product_text ?? products?.find((product) => product.id === line.product_id)?.name ?? "—";
+  const deliverTo = (line: DealLine) => [line.delivery_city, line.delivery_country && countryName(line.delivery_country)].filter(Boolean).join(", ");
 
   if (lines.length === 0 && !canEdit) return null;
   return (
@@ -145,31 +148,68 @@ export function DealLines({ deal }: { deal: DealDetail }) {
         {editing?.mode === "EDIT" && editingLine && <LineForm key={editingLine.id} deal={deal} line={editingLine} products={products ?? []} onClose={() => setEditing(null)} />}
         {editing?.mode === "DELETE" && editingLine && <DeleteLine deal={deal} line={editingLine} onClose={() => setEditing(null)} />}
       </div>
-      <ul className="-mt-2 divide-y divide-dashed divide-neutral-200">
+      {/* Phone and tablet (team, 24 Dec): the lines as a neat tap-to-open list, like the price tiers. */}
+      {lines.length > 0 && (
+        <PhoneOpenList
+          items={lines}
+          keyOf={(line) => line.id}
+          summary={(line) => (
+            <>
+              <span className="block line-clamp-2 text-sm font-medium wrap-break-word">{productOf(line)}</span>
+              {line.quantity && <span className="block text-xs text-neutral-500">{formatCount(line.quantity)} {line.unit}</span>}
+            </>
+          )}
+          details={(line) => {
+            const { cartons, printing } = lineExtras(line);
+            const requested = requestedFor(line, lines.indexOf(line));
+            return {
+              facts: [
+                ["Quantity", line.quantity && `${formatCount(line.quantity)} ${line.unit}`],
+                ["Change requested", requested?.requested],
+                ["Shipping cartons", cartons],
+                ["Printing", printing],
+                ["Deliver to", deliverTo(line)],
+                ["Needed by", line.needed_by && formatDate(line.needed_by)],
+              ].filter(([, value]) => value) as [string, string][],
+              actions: canEdit && (
+                <>
+                  <PhoneAction icon={Pencil} label={`Edit ${productOf(line)}`} onClick={() => setEditing({ mode: "EDIT", lineId: line.id })} />
+                  <PhoneAction icon={Trash2} label={`Delete ${productOf(line)}`} onClick={() => setEditing({ mode: "DELETE", lineId: line.id })} />
+                </>
+              ),
+            };
+          }}
+        />
+      )}
+      <ul className="-mt-2 divide-y divide-dashed divide-neutral-200 max-lg:hidden">
         {lines.map((line, index) => {
           const { cartons, printing } = lineExtras(line);
           const requested = requestedFor(line, index);
-          const item = products?.find((product) => product.id === line.product_id);
           return (
             <li key={line.id} className="flex items-start gap-3 py-4">
               <div className="min-w-0 flex-1">
                 <DetailList
                   items={[
-                    ["Product", line.product_text ?? item?.name ?? "—"],
+                    ["Product", productOf(line)],
                     [
                       "Quantity",
                       line.quantity && (
                         <span key="quantity" className="flex flex-wrap items-center gap-2">
                           {/* Usability review (18 Dec): the quantity only ("10,000 pcs"), not "= 1 × 1,200" after it. */}
                           {formatCount(line.quantity)} {line.unit}
-                          {requested && <span className="rounded-full bg-black px-2.5 py-0.5 text-[11px] font-medium text-white">Change requested: {requested.requested}</span>}
+                          {/* Real data (24 Dec): the buyer's words can be a long sentence, so a full-width box under the quantity, not a pill. */}
+                          {requested && (
+                            <span className="block w-full rounded-2xl bg-black/5 px-3 py-2 text-xs leading-snug">
+                              <span className="font-semibold">Change requested:</span> {requested.requested}
+                            </span>
+                          )}
                         </span>
                       ),
                     ],
                     ["Shipping cartons", cartons],
                     // 17 Dec (§23 scenario 5): printing asked before the first quote: the quote is a Pricing needed task
                     ["Printing", printing],
-                    ["Deliver to", [line.delivery_city, line.delivery_country && countryName(line.delivery_country)].filter(Boolean).join(", ")],
+                    ["Deliver to", deliverTo(line)],
                     ["Needed by", line.needed_by && formatDate(line.needed_by)],
                   ]}
                 />

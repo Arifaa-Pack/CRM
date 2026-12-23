@@ -10,7 +10,8 @@ import { TEXTAREA } from "@/components/forms";
 import { SideDrawer } from "@/components/SideDrawer";
 import { Button, ErrorState, LoadingState, SegmentedControl } from "@/components/ui";
 import { useUrlTab } from "@/hooks/useRemembered";
-
+
+import { InlineLoading } from "@/components/PageSpinner";
 type Group = (typeof TEXT_GROUPS)[number]["id"];
 
 const LANGUAGE_NAMES: Record<string, string> = { ar: "Arabic", hi: "Hindi", ta: "Tamil", zh: "Chinese", si: "Sinhala" };
@@ -73,7 +74,7 @@ function LanguageChips({ text }: { text: TextOut }) {
 function TextHistory({ textKey }: { textKey: string }) {
   const { data: changes } = useTextHistory(textKey);
   const { nameOf } = useStaffNames();
-  if (!changes) return <div className="h-12 animate-pulse rounded-2xl bg-neutral-100" />;
+  if (!changes) return <InlineLoading />;
   if (changes.length === 0) return <p className="text-sm text-neutral-400">No changes yet</p>;
   return (
     <ul className="divide-y divide-dashed divide-neutral-200">

@@ -109,7 +109,6 @@ export function InboxScreen() {
             activeKey={openKey}
             onRowClick={(item) => setOpenKey(inboxKey(item))}
             minWidth={820}
-            showMoreOnPhone
             emptyText={isFiltered ? "Nothing matches" : "Nothing waiting"}
             phoneDetails={(item) => inboxPhoneDetails(item, now, buyerOf(item), () => setOpenKey(inboxKey(item)))}
             mobileCard={(item) => (

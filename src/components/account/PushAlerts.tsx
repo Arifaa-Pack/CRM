@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { type PushState, readPushState, turnOffPush, turnOnPush } from "@/lib/api/notifications";
 
+import { InlineLoading } from "@/components/PageSpinner";
 const STATE_TEXT: Record<PushState, string> = {
   on: "On: this device shows an alert when something new arrives.",
   off: "Off: notifications show only in the bell while the CRM is open.",
@@ -19,7 +20,7 @@ export function PushAlerts() {
     void readPushState().then(setState);
   }, []);
 
-  if (state === null) return <div className="h-10 animate-pulse rounded-full bg-neutral-100" />;
+  if (state === null) return <InlineLoading />;
   const isOn = state === "on";
   const canSwitch = state === "on" || state === "off";
   const toggle = async () => {

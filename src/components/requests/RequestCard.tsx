@@ -13,6 +13,7 @@ import { FormCard, TextArea } from "@/components/forms";
 import { QuoteEditForm } from "@/components/quote/QuoteEditForm";
 import { Button, DetailList, enterDelay } from "@/components/ui";
 
+import { InlineLoading } from "@/components/PageSpinner";
 type QuoteLine = QuoteVersion["lines"][number];
 
 const CLOSED_STATUSES = ["resolved", "declined", "closed"];
@@ -37,7 +38,7 @@ function describeField(field: Record<string, unknown>): { label: string; change:
  */
 function RequestResult({ request }: { request: ChangeRequest }) {
   const { data: version } = useQuoteVersion(request.resolved_version_id);
-  if (!version) return <div className="h-24 animate-pulse rounded-2xl bg-neutral-100" />;
+  if (!version) return <InlineLoading />;
   const perLine = (value: (line: QuoteLine) => string) => version.lines.map(value).join(" · ");
   return (
     <div className="rounded-2xl border border-neutral-200 p-4">
@@ -225,7 +226,7 @@ export function RequestCard({ request, dealNumber, buyerName, index = 0, isPage 
             onCancel={() => setMode("VIEW")}
           />
         ) : (
-          <div className="h-24 animate-pulse rounded-3xl bg-neutral-100" />
+          <InlineLoading />
         ))}
 
       {mode === "DECLINE" && (

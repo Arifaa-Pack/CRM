@@ -176,17 +176,20 @@ export function ChannelsSettings({ canEditNumbers, canEditTemplates }: { canEdit
   const shownTemplates = groups.map((group) => group.newest).filter((template) => matches(templateSearch, humanize(template.name), template.name, channelLabel(template.channel), template.body));
   // The title, the search and the add button inside each card (team review, 21 Dec).
   const cardHeader = (title: string, search: string, onSearch: (value: string) => void, addButton: React.ReactNode) => (
-    <header className="flex items-center justify-between gap-2 lg:flex-wrap">
+    <header className="flex flex-wrap items-center justify-between gap-2">
       <h2 className={CAPS_LABEL}>{title}</h2>
-      <div className="flex flex-wrap items-center gap-2">
-        <SearchBox value={search} onChange={onSearch} placeholder="Search" small />
+      {/* Phone and tablet too (team, 24 Dec): the search under the title, the add button beside it. */}
+      <div className="flex items-center gap-2 max-lg:w-full">
+        <div className="min-w-0 max-lg:flex-1">
+          <SearchBox value={search} onChange={onSearch} placeholder="Search" small keepOnPhone />
+        </div>
         {addButton}
       </div>
     </header>
   );
   const phoneRow = (name: string, line: string) => (
     <>
-      <p className="truncate text-sm font-semibold">{name}</p>
+      <p className="line-clamp-2 wrap-break-word text-sm font-semibold">{name}</p>
       <p className="mt-0.5 truncate text-xs text-neutral-600">{line}</p>
     </>
   );

@@ -96,11 +96,14 @@ export function useGlobalSearch(query: string): SearchResult[] {
       const box = matchesWords(needle, `${settingNameOf(setting.key)} ${setting.key}`) ? undefined : setting.inner.find((name) => matchesWords(needle, name));
       return { key: `setting-${setting.key}`, title: settingNameOf(setting.key), subtitle: box ? `${BUSINESS} → ${box}` : BUSINESS, trailing: "Settings", href: `/settings?tab=business&find=${encodeURIComponent(setting.key)}` };
     });
-  const fieldResults = searchIndex(role, needle)
+  const indexResults = searchIndex(role, needle);
+  // Team (24 Dec): a button and a field with the same name in the same place show once, as the button.
+  const fieldResults = indexResults
+    .filter((field) => field.isButton || !indexResults.some((other) => other.isButton && other.title === field.title && other.where === field.where))
     .filter((field) => !placeResults.some((place) => place.title === field.title && place.href === field.href.split("&")[0]))
     .filter((field) => !(field.where === BUSINESS && settingResults.some((setting) => setting.title === field.title)))
     .slice(0, FIELD_RESULTS)
-    .map((field) => ({ key: field.key, title: field.title, subtitle: field.where, trailing: field.where.split(" → ")[0], href: field.href }));
+    .map((field) => ({ key: field.key, title: field.title, subtitle: field.where, trailing: field.isButton ? "Button" : field.where.split(" → ")[0], href: field.href }));
   const buyerResults = (buyers ?? [])
     .filter((buyer) => matches(needle, buyer.name, buyer.company?.name, buyer.phone, buyer.email))
     .slice(0, RESULTS_PER_KIND)

@@ -18,6 +18,7 @@ import { Button, enterDelay } from "@/components/ui";
 import { Dropdown } from "@/components/Dropdown";
 import { SideDrawer } from "@/components/SideDrawer";
 
+import { InlineLoading } from "@/components/PageSpinner";
 const FIELD = "glass h-10 rounded-full px-4 text-sm shadow-sm outline-none transition-shadow placeholder:text-neutral-400 focus:border-black focus:shadow-md";
 
 /** A small inline form: one text field, a confirm and a cancel. */
@@ -69,7 +70,7 @@ function WonForm({ deal, onClose }: { deal: DealDetail; onClose: () => void }) {
           {finalQuote && ` from quote v${finalQuote.version_no}`}
         </p>
         {order.final_quote_version_id !== shownQuoteId && <p className="text-sm font-medium">The order was made from a different quote than the one shown: these are its values.</p>}
-        {finalQuote ? <QuoteValues quote={finalQuote} /> : <div className="h-24 animate-pulse rounded-2xl bg-neutral-100" />}
+        {finalQuote ? <QuoteValues quote={finalQuote} /> : <InlineLoading />}
         <Button onClick={onClose}>Done</Button>
       </div>
     );
