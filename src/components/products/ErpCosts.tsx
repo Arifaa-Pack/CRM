@@ -66,7 +66,7 @@ export function ErpCosts() {
           </p>
         )}
       </div>
-      <DataTable
+      <DataTable phoneSearch={{ value: search, onChange: setSearch }}
         rows={shown}
         columns={columns}
         rowKey={(item) => item.sku}

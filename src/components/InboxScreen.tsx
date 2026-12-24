@@ -102,7 +102,7 @@ export function InboxScreen() {
               )}
             </div>
           )}
-          <DataTable
+          <DataTable phoneSearch={{ value: search, onChange: setSearch }}
             rows={items}
             columns={columns}
             rowKey={inboxKey}

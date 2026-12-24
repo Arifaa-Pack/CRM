@@ -417,7 +417,7 @@ export function ProductsScreen() {
           {error && !products ? (
             <ErrorState message={error.message} />
           ) : products ? (
-            <DataTable
+            <DataTable phoneSearch={{ value: search, onChange: setSearch }}
               rows={visible}
               columns={columnsFor(stockOf, categoryOf)}
               rowKey={(product) => product.id}

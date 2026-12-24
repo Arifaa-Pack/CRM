@@ -129,6 +129,10 @@ export function PipelineToolbar({ view, areFiltersOpen, onToggleFilters, filters
     <div ref={marker} aria-hidden className="h-px" />
     <div className={`animate-enter sticky top-0 z-20 -mx-1 mb-4 flex flex-wrap items-center gap-2 rounded-b-3xl px-1 py-2.5 transition-[background-color,box-shadow] duration-300 md:-mx-4 md:px-4 ${isStuck ? "bg-background/95 shadow-[0_12px_24px_-18px_rgb(0_0_0/0.35)] backdrop-blur-md" : ""}`}>
       <SearchBox value={filters.search} onChange={(search) => update({ search })} placeholder="Search" />
+      {/* Team (24 Dec): the page's own search on a phone or tablet too, beside the Filters and download icons. */}
+      <div className="min-w-0 flex-1 lg:hidden">
+        <SearchBox value={filters.search} onChange={(search) => update({ search })} placeholder="Search" small keepOnPhone />
+      </div>
 
       {/* From a laptop up the owner stays in view; on a phone or tablet it is the first filter behind the icon. */}
       {owners.length > 0 && <div className="max-lg:hidden">{ownerPicker}</div>}

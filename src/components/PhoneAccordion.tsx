@@ -11,6 +11,8 @@ export type PhoneFact = [label: string, value: ReactNode];
 export interface PhoneDetailsContent {
   facts: PhoneFact[];
   actions?: ReactNode;
+  /** Long labels and values (a deal's product lines): each label above its value, short ones side by side. */
+  stacked?: boolean;
 }
 
 /** Which row of a phone list is open: one at a time; a second tap on it closes it. */
@@ -66,7 +68,8 @@ export function PhoneOpenList<Item>({ items, keyOf, summary, details }: { items:
  * The opened details: label and value on each line, with the same space on every side (team, 23 Dec). The row's
  * buttons sit at the right of the last line, not on a line of their own, so no empty space is left (team, 23 Dec).
  */
-export function PhoneDetails({ facts, actions }: PhoneDetailsContent) {
+export function PhoneDetails({ facts, actions, stacked = false }: PhoneDetailsContent) {
+  if (stacked) return <StackedDetails facts={facts} actions={actions} />;
   if (facts.length === 0) return actions ? <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div> : null;
   return (
     <dl className="grid grid-cols-[5.5rem_1fr_auto] items-center gap-x-3 gap-y-2.5 text-sm">
@@ -78,6 +81,26 @@ export function PhoneDetails({ facts, actions }: PhoneDetailsContent) {
         </div>
       ))}
       {actions && <div className="flex items-center justify-end gap-2">{actions}</div>}
+    </dl>
+  );
+}
+
+/**
+ * Team (24 Dec, deal product lines): a small grey label above each value, so no label breaks onto two lines. The
+ * buttons sit at the right of the last value, as in every other list, not on a line of their own.
+ */
+function StackedDetails({ facts, actions }: Omit<PhoneDetailsContent, "stacked">) {
+  return (
+    <dl className="space-y-3 text-sm">
+      {facts.map(([label, value], index) => (
+        <div key={`${label}-${index}`} className="flex items-end gap-3">
+          <div className="min-w-0 flex-1">
+            <dt className="text-xs text-neutral-500">{label}</dt>
+            <dd className="mt-0.5 leading-snug wrap-break-word">{value}</dd>
+          </div>
+          {actions && index === facts.length - 1 && <div className="flex shrink-0 gap-2">{actions}</div>}
+        </div>
+      ))}
     </dl>
   );
 }

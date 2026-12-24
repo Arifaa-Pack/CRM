@@ -258,7 +258,7 @@ export function ContactsScreen() {
         <ErrorState message={active.error.message} />
       ) : showAll ? (
         allRows ? (
-          <DataTable
+          <DataTable phoneSearch={{ value: search, onChange: setSearch }}
             rows={allRows}
             columns={allColumns}
             rowKey={(person) => `${person.kind}-${person.kind === "staff" ? person.member.id : person.contact.id}`}
@@ -274,7 +274,7 @@ export function ContactsScreen() {
         )
       ) : listsClients ? (
         contacts.data ? (
-          <DataTable
+          <DataTable phoneSearch={{ value: search, onChange: setSearch }}
             rows={contacts.data}
             columns={contactColumns}
             rowKey={(contact) => contact.id}
@@ -289,7 +289,7 @@ export function ContactsScreen() {
         )
       ) : showTeam ? (
         teamRows ? (
-          <DataTable
+          <DataTable phoneSearch={{ value: search, onChange: setSearch }}
             rows={teamRows}
             columns={teamColumns}
             rowKey={(member) => member.id}
@@ -303,7 +303,7 @@ export function ContactsScreen() {
           <LoadingState />
         )
       ) : companyRows ? (
-        <DataTable
+        <DataTable phoneSearch={{ value: search, onChange: setSearch }}
           rows={companyRows}
           columns={companyColumns}
           rowKey={(company) => company.id}

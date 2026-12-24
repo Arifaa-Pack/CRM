@@ -156,7 +156,7 @@ export function StockScreen() {
       {error && !stock ? (
         <ErrorState message={error.message} />
       ) : stock ? (
-        <DataTable
+        <DataTable phoneSearch={{ value: search, onChange: setSearch }}
           rows={shown}
           columns={columns}
           rowKey={(item) => item.id}

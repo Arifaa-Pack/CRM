@@ -218,7 +218,7 @@ export function DeletedItems() {
       {error && !items ? (
         <ErrorState message={error.message} />
       ) : items ? (
-        <DataTable
+        <DataTable phoneSearch={{ value: search, onChange: setSearch }}
           rows={shownItems}
           columns={columns}
           rowKey={keyOf}

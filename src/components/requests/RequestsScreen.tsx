@@ -129,7 +129,7 @@ export function RequestsScreen() {
       ) : !requests ? (
         <LoadingState />
       ) : (
-        <DataTable
+        <DataTable phoneSearch={{ value: search, onChange: setSearch }}
           rows={shown}
           columns={columns}
           rowKey={(request) => request.id}

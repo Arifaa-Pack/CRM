@@ -137,7 +137,7 @@ export function OrdersScreen() {
           <p className="mt-1 text-sm text-neutral-500">{status ? "Orders show here when they reach this step." : "Orders appear when a deal is marked Won."}</p>
         </div>
       ) : (
-        <DataTable
+        <DataTable phoneSearch={{ value: search, onChange: setSearch }}
           rows={shown}
           columns={columns}
           rowKey={(order) => order.id}

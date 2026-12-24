@@ -95,7 +95,7 @@ export function ErpItems() {
       {error && !items ? (
         <ErrorState message={error.message} />
       ) : items ? (
-        <DataTable
+        <DataTable phoneSearch={{ value: search, onChange: setSearch }}
           rows={shown}
           columns={columns}
           rowKey={(item) => item.sku}

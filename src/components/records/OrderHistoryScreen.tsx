@@ -85,7 +85,7 @@ export function OrderHistoryList() {
       <div className="mb-4">
         <SearchBox value={search} onChange={setSearch} placeholder="Search" />
       </div>
-      <DataTable
+      <DataTable phoneSearch={{ value: search, onChange: setSearch }}
         rows={shown}
         columns={columns}
         rowKey={(order) => order.id}

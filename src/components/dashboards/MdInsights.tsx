@@ -86,7 +86,7 @@ export function TopSalespeople({ salespeople, onPick }: { salespeople: Salespers
         header={
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="text-lg font-medium tracking-tight">Top salespeople</h3>
-            <SearchBox value={search} onChange={setSearch} placeholder="Search" />
+            <SearchBox value={search} onChange={setSearch} placeholder="Search" small keepOnPhone />
           </div>
         }
       />
@@ -156,7 +156,7 @@ export function SampleInsights({ phonePart = null }: { phonePart?: InsightsPart 
           <SearchBox value={search} onChange={setSearch} placeholder="Search" />
         </div>
         <div className={SCROLL_BOX}>
-          <DataTable rows={wonDeals} columns={WON_COLUMNS} rowKey={(row) => row.number} minWidth={720} pageSize={Infinity} emptyText={needle ? "Nothing matches your search" : "No deals won in this period"} mobileCard={WonCard} phoneDetails={wonDetails} />
+          <DataTable phoneSearch={{ value: search, onChange: setSearch }} rows={wonDeals} columns={WON_COLUMNS} rowKey={(row) => row.number} minWidth={720} pageSize={Infinity} emptyText={needle ? "Nothing matches your search" : "No deals won in this period"} mobileCard={WonCard} phoneDetails={wonDetails} />
         </div>
       </section>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

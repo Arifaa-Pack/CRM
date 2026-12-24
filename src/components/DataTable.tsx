@@ -53,6 +53,8 @@ interface DataTableProps<Row> {
   phoneOpenLabel?: string;
   /** Columns the opened row leaves out because its summary already shows them (team, 23 Dec). */
   phoneSkip?: string[];
+  /** Team (24 Dec): the page's own search, at the top inside the list's card on a phone or tablet (a laptop has it above). */
+  phoneSearch?: { value: string; onChange: (value: string) => void };
 }
 
 /**
@@ -76,7 +78,7 @@ export const TABLE_BODY = "divide-y divide-dashed divide-neutral-200";
 const STICKY_HEADINGS = "[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-white";
 
 /** The list layout every records screen shares: fixed columns, a main line and a grey line per cell. */
-export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, minWidth = 720, emptyText = "Nothing here", emptyDetail, mobileCard, cardHasButtons = false, pageSize = PAGE_SIZE, expanded, header, footer, phoneDetails: customDetails, phoneOpenLabel, phoneSkip = [] }: DataTableProps<Row>) {
+export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, minWidth = 720, emptyText = "Nothing here", emptyDetail, mobileCard, cardHasButtons = false, pageSize = PAGE_SIZE, expanded, header, footer, phoneDetails: customDetails, phoneOpenLabel, phoneSkip = [], phoneSearch }: DataTableProps<Row>) {
   const openRow = useOpenRow();
   const phoneDetails =
     customDetails ??
@@ -98,7 +100,8 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
       {emptyDetail && <p className="mt-1 text-sm text-neutral-500">{emptyDetail}</p>}
     </div>
   );
-  if (rows.length === 0 && !header) return empty;
+  // With a phone search, a search that finds nothing keeps the card (and its box) on a phone.
+  if (rows.length === 0 && !header && !(phoneSearch && mobileCard)) return empty;
   const tableClass = header ? `scroll-thin min-h-0 flex-1 overflow-auto ${STICKY_HEADINGS}` : `animate-enter lift ${TABLE_CARD} ${TABLE_LIMITS}`;
   const table = (
     <div className={`${tableClass} ${mobileCard ? "hidden lg:block" : ""}`}>
@@ -164,9 +167,9 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
     </div>
   );
   const pages = <Pagination {...paging} />;
-  const mobileList = mobileCard && (
+  const rowList = mobileCard && (
       // Phone / tablet: one white card with a compact row per record (like a contact list), not a card per row.
-      <ul className={`lg:hidden ${header ? "p-0" : "animate-enter panel p-1.5"} ${TABLE_BODY}`}>
+      <ul className={`lg:hidden ${header || phoneSearch ? "p-0" : "animate-enter panel p-1.5"} ${TABLE_BODY}`}>
         {cardRows.map((row) => (
           <li key={rowKey(row)}>
             {/* A row that opens something is a button; one with its own buttons inside (e.g. Stock's Edit) is a plain box. */}
@@ -184,6 +187,22 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
         ))}
       </ul>
   );
+  const mobileList = phoneSearch && !header && rowList ? (
+    <div className="animate-enter panel p-1.5 lg:hidden">
+      <div className="px-1.5 pt-1.5 pb-1">
+        <SearchBox value={phoneSearch.value} onChange={phoneSearch.onChange} placeholder="Search" small keepOnPhone />
+      </div>
+      {rows.length === 0 ? <p className="px-3 py-6 text-center text-sm text-neutral-500">{emptyText}</p> : rowList}
+    </div>
+  ) : rowList;
+  if (rows.length === 0 && mobileList && !header) {
+    return (
+      <>
+        {mobileList}
+        <div className="hidden lg:block">{empty}</div>
+      </>
+    );
+  }
   if (header) {
     // Team review (19 Dec): the title and filters sit inside the card, which keeps its height; the rows scroll under fixed headings.
     return (

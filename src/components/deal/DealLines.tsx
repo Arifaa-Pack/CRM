@@ -164,13 +164,14 @@ export function DealLines({ deal }: { deal: DealDetail }) {
             const requested = requestedFor(line, lines.indexOf(line));
             return {
               facts: [
-                ["Quantity", line.quantity && `${formatCount(line.quantity)} ${line.unit}`],
+                // The quantity is already under the name in the row, so it isn't repeated here (team, 24 Dec).
                 ["Change requested", requested?.requested],
                 ["Shipping cartons", cartons],
                 ["Printing", printing],
                 ["Deliver to", deliverTo(line)],
                 ["Needed by", line.needed_by && formatDate(line.needed_by)],
               ].filter(([, value]) => value) as [string, string][],
+              stacked: true,
               actions: canEdit && (
                 <>
                   <PhoneAction icon={Pencil} label={`Edit ${productOf(line)}`} onClick={() => setEditing({ mode: "EDIT", lineId: line.id })} />
@@ -191,21 +192,10 @@ export function DealLines({ deal }: { deal: DealDetail }) {
                 <DetailList
                   items={[
                     ["Product", productOf(line)],
-                    [
-                      "Quantity",
-                      line.quantity && (
-                        <span key="quantity" className="flex flex-wrap items-center gap-2">
-                          {/* Usability review (18 Dec): the quantity only ("10,000 pcs"), not "= 1 × 1,200" after it. */}
-                          {formatCount(line.quantity)} {line.unit}
-                          {/* Real data (24 Dec): the buyer's words can be a long sentence, so a full-width box under the quantity, not a pill. */}
-                          {requested && (
-                            <span className="block w-full rounded-2xl bg-black/5 px-3 py-2 text-xs leading-snug">
-                              <span className="font-semibold">Change requested:</span> {requested.requested}
-                            </span>
-                          )}
-                        </span>
-                      ),
-                    ],
+                    // Usability review (18 Dec): the quantity only ("10,000 pcs"), not "= 1 × 1,200" after it.
+                    ["Quantity", line.quantity && `${formatCount(line.quantity)} ${line.unit}`],
+                    // Team (24 Dec): the buyer's asked change on its own row, like the other details, not a grey box under the quantity.
+                    ["Change requested", requested?.requested],
                     ["Shipping cartons", cartons],
                     // 17 Dec (§23 scenario 5): printing asked before the first quote: the quote is a Pricing needed task
                     ["Printing", printing],
