@@ -18,7 +18,8 @@ function FxOverride({ onClose }: { onClose: () => void }) {
   const [asOf, setAsOf] = useState(() => localIsoDate());
   return (
     <FormCard title="Set a rate" submitLabel="Save rate" canSubmit={/^[A-Z]{3}$/.test(currency) && Number(rate) > 0} onCancel={onClose} onSubmit={() => void overrideFxRate(currency, rate, asOf).then((result) => result && onClose())}>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      {/* Team (26 Dec): the day takes the width its date needs ("26 Dec 2026", never "26 Dec …"); the other two share the rest. */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
         <TextInput label="Currency" placeholder="USD" value={currency} onChange={(event) => setCurrency(event.target.value.toUpperCase())} maxLength={3} />
         <TextInput label="1 unit = AED" type="number" min="0" step="any" value={rate} onChange={(event) => setRate(event.target.value)} />
         <DateInput label="For the day" value={asOf} onChange={setAsOf} placeholder="Today" />

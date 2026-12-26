@@ -26,14 +26,15 @@ const text = (value: string) => value.trim() || null;
  */
 export function AddProductForm({ categories, onClose }: { categories: string[]; onClose: () => void }) {
   const [form, setForm] = useState({
-    code: "", name: "", category: categories[0] ?? NEW_CATEGORY, categoryCode: "", categoryName: "", unit: "pcs", moq: "", piecesPerUnit: "", unitsPerCarton: "",
+    code: "", name: "", category: categories.length ? "" : NEW_CATEGORY, categoryCode: "", categoryName: "", unit: "pcs", moq: "", piecesPerUnit: "", unitsPerCarton: "",
     leadMin: "", leadMax: "", customPrinting: false, active: true, website: true, shortDescription: "", descriptionText: "",
     material: "", capacity: "", dimensions: "", thickness: "", colours: "", lidOptions: "",
   });
   const update = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
   const [problem, setProblem] = useState<{ message: string; fields: { field: string; error: string }[] } | null>(null);
   const isNewCategory = form.category === NEW_CATEGORY;
-  const canSave = form.code.trim() !== "" && form.name.trim() !== "" && (!isNewCategory || form.categoryCode.trim() !== "");
+  // Team (26 Dec): no category picked at first ("Select"), so the product can only be added once one is chosen.
+  const canSave = form.code.trim() !== "" && form.name.trim() !== "" && form.category !== "" && (!isNewCategory || form.categoryCode.trim() !== "");
 
   const save = async () => {
     const product: NewProduct = {
@@ -75,7 +76,7 @@ export function AddProductForm({ categories, onClose }: { categories: string[]; 
           label="Category"
           value={form.category}
           onChange={(event) => update({ category: event.target.value })}
-          options={[...categories.map((code) => ({ value: code, label: tidyCategory(code) })), { value: NEW_CATEGORY, label: "A new category…" }]}
+          options={[{ value: "", label: "Select" }, ...categories.map((code) => ({ value: code, label: tidyCategory(code) })), { value: NEW_CATEGORY, label: "A new category…" }]}
         />
         {isNewCategory && (
           <>

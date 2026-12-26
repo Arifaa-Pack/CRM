@@ -19,7 +19,7 @@ import { UserEditor } from "@/components/settings/UsersSettings";
 import { useStaffAccounts } from "@/lib/api/admin";
 import { Button, ErrorState, LoadingState, PageHeader, SegmentedControl } from "@/components/ui";
 import { useUrlTab } from "@/hooks/useRemembered";
-
+
 import { InlineLoading } from "@/components/PageSpinner";
 const TABS = [
   { id: "contacts", label: "Contacts" },
@@ -51,6 +51,9 @@ const locationOf = (company: Company) => [company.city, company.country_code && 
 const isInLocation = (company: Company, needle: string) => locationOf(company).toLowerCase().includes(needle) || company.country_code?.toLowerCase() === needle;
 
 /** Bug 21: opens the contact's latest deal at its Activity chat (the conversation on their channel). */
+/** Team (26 Dec): the email on one line wherever the table has room for it (from 1180 px); narrower, it wraps rather than run out of the box. */
+const OneLineEmail = ({ email }: { email?: string | null }) => (email ? <span className="wrap-anywhere min-[1180px]:whitespace-nowrap">{email}</span> : "—");
+
 function ViewChannelLink({ contactId }: { contactId: string }) {
   const router = useRouter();
   const open = async (event: MouseEvent) => {
@@ -121,13 +124,13 @@ export function ContactsScreen() {
     { label: "Name", cell: (contact) => contact.full_name ?? "—", width: "18%" },
     { label: "Company", cell: (contact) => contact.company?.name ?? "—", width: "16%" },
     { label: "Phone", cell: phoneOf, sub: (contact) => phoneProblem(contact), width: "16%" },
-    { label: "Email", cell: (contact) => contact.email ?? "—", width: "20%" },
+    { label: "Email", cell: (contact) => <OneLineEmail email={contact.email} />, width: "20%" },
     { label: "Contact via", cell: (contact) => (contact.preferred_channel ? channelLabel(contact.preferred_channel) : "—"), sub: (contact) => <ViewChannelLink contactId={contact.id} />, width: "15%" },
     { label: "Added", cell: (contact) => formatDate(contact.created_at), sub: (contact) => contact.source && contactSourceLabel(contact.source), width: "15%" },
   ];
   const teamColumns: Column<StaffMember>[] = [
     { label: "Name", cell: (member) => personName(member.full_name), width: "28%" },
-    { label: "Email", cell: (member) => member.email, width: "32%" },
+    { label: "Email", cell: (member) => <OneLineEmail email={member.email} />, width: "32%" },
     { label: "Role", cell: (member) => ROLE_LABEL[toRole(member.role)], width: "20%" },
     { label: "Status", cell: staffStatus, width: "20%" },
   ];
@@ -143,7 +146,7 @@ export function ContactsScreen() {
       sub: (person) => (person.kind === "staff" ? undefined : phoneProblem(person.contact)),
       width: "16%",
     },
-    { label: "Email", cell: (person) => (person.kind === "staff" ? person.member.email : (person.contact.email ?? "—")), width: "22%" },
+    { label: "Email", cell: (person) => <OneLineEmail email={person.kind === "staff" ? person.member.email : person.contact.email} />, width: "22%" },
     {
       label: "Contact via",
       cell: (person) => (person.kind === "client" && person.contact.preferred_channel ? channelLabel(person.contact.preferred_channel) : "—"),

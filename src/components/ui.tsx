@@ -69,7 +69,8 @@ export function StatCard({ label, value, index = 0, icon: Icon, href }: StatCard
       )}
       <div className="min-w-0 flex-1">
         {/* Long labels wrap to two lines on a phone instead of being cut off. */}
-        <p className={`line-clamp-2 sm:truncate ${CAPS_LABEL}`}>{label}</p>
+        {/* Team (26 Dec, iPad Pro): two lines up to a wide laptop, so "Waiting for you" is never "Waiting f…". */}
+        <p className={`line-clamp-2 xl:truncate ${CAPS_LABEL}`}>{label}</p>
         <div className="mt-0.5 truncate text-xl font-semibold tracking-tight tabular-nums sm:text-2xl">{value}</div>
       </div>
     </Box>
@@ -148,7 +149,7 @@ export function SegmentedControl<T extends string>({
                 type="button"
                 onClick={(event) => (onChange(option.id), centerChip(event.currentTarget, "smooth"))}
                 aria-pressed={isOn}
-                className={`press flex min-w-fit flex-1 shrink-0 flex-col items-center gap-1 rounded-2xl px-3 py-2 text-[13px] whitespace-nowrap transition-colors ${isOn ? "font-semibold text-black" : "text-neutral-400 hover:text-black"}`}
+                className={`press ms-auto flex shrink-0 flex-col items-center gap-1 rounded-2xl px-3 py-2 text-[13px] last:me-auto whitespace-nowrap transition-colors ${isOn ? "font-semibold text-black" : "text-neutral-400 hover:text-black"}`}
               >
                 <span>
                   {name}

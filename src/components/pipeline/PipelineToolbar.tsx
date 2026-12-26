@@ -49,8 +49,8 @@ export function FiltersButton({ isOpen, count, onToggle }: { isOpen: boolean; co
       aria-expanded={isOpen}
       onClick={onToggle}
       aria-label="Filters"
-      // Phone and tablet (team review, 22 Dec): only the three-line icon; black while a filter is set.
-      className={`press flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm transition-colors max-lg:w-10 max-lg:justify-center max-lg:px-0 ${count ? "bg-black text-white" : "glass text-neutral-600 hover-white"}`}
+      // Phone and tablet (team review, 22 Dec): only the three-line icon. Always grey, like every other icon (team, 26 Dec).
+      className={`press flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm transition-colors max-lg:w-10 max-lg:justify-center max-lg:px-0 glass text-neutral-600 hover-white`}
     >
       <SlidersHorizontal className="size-4" />
       <span className="max-lg:hidden">Filters{count ? ` (${count})` : ""}</span>

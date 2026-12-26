@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, type ReactNode } from "react";
+import { type CSSProperties, Fragment, type ReactNode } from "react";
 import { ArrowRight, Pencil, Search, SearchX } from "lucide-react";
 import { AccordionRow, PhoneAction, type PhoneDetailsContent, useOpenRow } from "@/components/PhoneAccordion";
 import { CAPS_LABEL } from "@/components/ui";
@@ -73,6 +73,8 @@ export const TABLE_CARD = "panel [background:#fff] overflow-x-auto p-2";
 export const TABLE_LIMITS = "scroll-thin lg:max-h-[70vh] lg:overflow-y-auto lg:pt-0 lg:[&_thead_th]:pt-5 [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-white";
 export const TABLE_HEAD_ROW = `text-left ${CAPS_LABEL}`;
 export const TABLE_TH = "px-4 py-3";
+/** A run of 16 or more characters with no space: an email, a link or a code, which may break anywhere to fit. */
+const LONG_RUN = /\S{16,}/;
 export const TABLE_TD = "px-4 py-3.5 align-middle";
 export const TABLE_BODY = "divide-y divide-dashed divide-neutral-200";
 const STICKY_HEADINGS = "[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-white";
@@ -107,7 +109,9 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
     <div className={`${tableClass} ${mobileCard ? "hidden lg:block" : ""}`}>
       {/* Below a laptop the columns fit their text (table-auto) and the table scrolls sideways, so names show in full
           instead of "Ramesh Ku…" (team review, 22 Dec). */}
-      <table className="table-hover w-full table-fixed text-sm max-lg:table-auto" style={{ minWidth }}>
+      {/* Team (26 Dec, iPad Pro 1024 px): from a tablet's width up to a wide laptop the table fills its box and wraps long
+          text in its columns, instead of running past the box's edge; a phone keeps its sideways scroll, a wide laptop its width. */}
+      <table className="table-hover w-full min-w-(--table-min) table-fixed text-sm max-lg:table-auto lg:min-w-0 lg:table-auto" style={{ "--table-min": `${minWidth}px` } as CSSProperties}>
         <colgroup>
           {columns.map((column) => (
             <col key={column.label} style={{ width: column.width }} />
@@ -117,7 +121,7 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
           {/* Every table's headings in black bold capitals, like the reference (usability review, 18 Dec). */}
           <tr className={TABLE_HEAD_ROW}>
             {columns.map((column) => (
-              <th key={column.label} scope="col" className={`${TABLE_TH} max-lg:whitespace-nowrap ${column.alignRight ? "text-right" : ""}`}>
+              <th key={column.label} scope="col" className={`${TABLE_TH} max-lg:whitespace-nowrap lg:wrap-normal ${column.alignRight ? "text-right" : ""}`}>
                 {column.label}
               </th>
             ))}
@@ -138,16 +142,18 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
                   const raw = column.cell(row);
                   const value = typeof raw === "string" ? titleCase(raw) : raw;
                   const sub = column.sub?.(row);
+                  // From a tablet up, laptops too (team, 26 Dec: nothing cut with "…"): a word stays whole; only a long run with no spaces (an email, a link) may break.
+                  const fit = (text: unknown) => `lg:whitespace-normal ${typeof text === "string" && LONG_RUN.test(text) ? "lg:wrap-anywhere" : "lg:wrap-break-word"}`;
                   return (
                   <td
                     key={column.label}
                     className={`${TABLE_TD} ${activeKey === key ? "bg-white" : ""} ${column.alignRight ? "text-right" : ""}`}
                   >
                     {/* A text cut with "…" shows in full on hover. */}
-                    <div className={`text-sm font-medium ${column.wrap ? "wrap-break-word" : "truncate"}`} title={!column.wrap && typeof value === "string" ? value : undefined}>
+                    <div className={`text-sm font-medium ${column.wrap ? "wrap-break-word" : `truncate ${fit(value)}`}`} title={!column.wrap && typeof value === "string" ? value : undefined}>
                       {value}
                     </div>
-                    {column.sub && <div className="mt-0.5 truncate text-xs text-neutral-500">{(typeof sub === "string" ? titleCase(sub) : sub) ?? " "}</div>}
+                    {column.sub && <div className={`mt-0.5 truncate text-xs text-neutral-500 ${fit(sub)}`}>{(typeof sub === "string" ? titleCase(sub) : sub) ?? " "}</div>}
                   </td>
                   );
                 })}

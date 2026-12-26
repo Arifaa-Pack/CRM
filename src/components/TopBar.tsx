@@ -98,10 +98,10 @@ function AttentionBell() {
                   <Avatar name={item.title} size="md" inverted={item.overdue || isPricingNeeded(item.kind)} />
                   <span className="min-w-0 flex-1">
                     {isPricingNeeded(item.kind) && <PricingNeededTag />}
-                    <span className="line-clamp-2 text-sm leading-snug font-medium">{item.title}</span>
+                    <span className="block text-sm leading-snug font-medium wrap-break-word">{item.title}</span>
                     {/* §2.11: the English of a title in another language, as in the Inbox. */}
                     {item.title_en && <TranslatedLine text={item.title_en} />}
-                    <span className="mt-0.5 block truncate text-xs text-neutral-500">
+                    <span className="mt-0.5 block text-xs wrap-break-word text-neutral-500">
                       {[item.deal_number, isPricingNeeded(item.kind) ? null : inboxKindLabel(item.kind), item.overdue ? "Overdue" : null].filter(Boolean).join(" · ")}
                     </span>
                   </span>

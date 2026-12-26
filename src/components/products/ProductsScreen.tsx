@@ -350,7 +350,8 @@ export function ProductsScreen() {
       {/* Phone and tablet (team review, 22 Dec): filter, download and + icons in the right corner; a tap on the filter
           icon shows Import / export, the Catalog / ERP / Reprice picker and, on the catalogue, its filters. */}
       <div className="mb-4 lg:hidden">
-        <div className="flex items-center justify-end gap-2">
+        {/* Above the open filters (z-30) too, so the download menu opens over them, not behind them (team, 26 Dec). */}
+        <div className="relative z-40 flex items-center justify-end gap-2">
           <FiltersButton isOpen={areFiltersOpen} count={(category ? 1 : 0) + (isQuotableOnly ? 1 : 0)} onToggle={() => setAreFiltersOpen((open) => !open)} />
           <ExportIconMenu entity="products" alignRight />
           {canAdd && (

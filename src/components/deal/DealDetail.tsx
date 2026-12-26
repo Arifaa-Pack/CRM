@@ -163,7 +163,7 @@ export function DealDetail({ id }: { id: string }) {
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatCard index={3} icon={Clock} label={isOverdue ? "Overdue" : "Next action"} value={deal.next_action_at && now !== null ? capitalize(formatRelative(deal.next_action_at, now)) : "—"} />
         <StatCard index={4} icon={Package} label="Quantity" value={moreLines > 0 ? `${deal.requirements.length} lines` : firstRequirement?.quantity ? formatCount(firstRequirement.quantity) : "—"} />
         <StatCard index={5} icon={CalendarDays} label="Needed by" value={firstRequirement?.needed_by ? formatDate(firstRequirement.needed_by) : "—"} />

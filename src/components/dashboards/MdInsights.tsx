@@ -27,11 +27,15 @@ type Ranked = SalespersonBoard & { rank: number };
 
 const RANK_BADGE = ["1st", "2nd", "3rd"];
 
-/** Team review (22 Dec): the top three wear a rank badge beside the name, instead of a # column. */
+/** Team review (22 Dec): the top three wear a rank badge, instead of a # column; one fixed width, so all three match. */
+const RankBadge = ({ rank }: { rank: number }) =>
+  RANK_BADGE[rank - 1] ? <span className="w-9 shrink-0 rounded-full bg-black py-0.5 text-center text-[10px] font-semibold text-white">{RANK_BADGE[rank - 1]}</span> : null;
+
+// Laptop and tablet (team, 26 Dec): the badge at the right end of the column, like the phone, so the badges line up.
 const RankedName = ({ row }: { row: Ranked }) => (
-  <span className="inline-flex flex-wrap items-center gap-2">
-    {row.name}
-    {RANK_BADGE[row.rank - 1] && <span className="rounded-full bg-black px-2 py-0.5 text-[10px] font-semibold text-white">{RANK_BADGE[row.rank - 1]}</span>}
+  <span className="flex items-center justify-between gap-3">
+    <span className="min-w-0 truncate">{row.name}</span>
+    <RankBadge rank={row.rank} />
   </span>
 );
 
@@ -46,7 +50,7 @@ const TopCard = (row: Ranked) => (
   <>
     <p className="flex items-center justify-between gap-3 font-medium">
       <span className="min-w-0 truncate">{row.name}</span>
-      {RANK_BADGE[row.rank - 1] && <span className="w-9 shrink-0 rounded-full bg-black py-0.5 text-center text-[10px] font-semibold text-white">{RANK_BADGE[row.rank - 1]}</span>}
+      <RankBadge rank={row.rank} />
     </p>
     <p className="mt-1 text-xs text-neutral-500">
       {row.deals_won} won

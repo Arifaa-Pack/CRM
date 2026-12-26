@@ -260,7 +260,7 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
   const columns: Column<StaffAccount>[] = [
     // Team review (21 Dec): the email in its own column; no "Authenticator set up" line; long values wrap, not cut.
     { label: "Name", cell: (account) => personName(account.full_name), width: "15%", wrap: true },
-    { label: "Email", cell: (account) => <span className="break-all">{account.email}</span>, width: "20%", wrap: true },
+    { label: "Email", cell: (account) => <span className="break-all lg:max-xl:whitespace-nowrap">{account.email}</span>, width: "20%", wrap: true },
     {
       label: "Role",
       cell: (account) => roleName(account.role),
@@ -337,8 +337,9 @@ export function UsersSettings({ canManage }: { canManage: boolean }) {
             <Plus className="size-4" /> <span className="max-lg:hidden">User</span>
           </Button>
         )}
-        {areFiltersOpen && <div className="animate-enter w-full lg:hidden">{roleDropdown()}</div>}
       </div>
+      {/* Its own line under the row (the row stays on one line on a phone), so it never squeezes the search and icons. */}
+      {areFiltersOpen && <div className="animate-enter lg:hidden">{roleDropdown("w-full")}</div>}
       <DataTable rows={shownStaff} emptyText="Nobody matches" columns={columns} minWidth={960} rowKey={(account) => account.id} activeKey={openId} onRowClick={openRow} phoneOpenLabel="Edit user" phoneSkip={["Email"]}
         // Phone and tablet (team review, 22 Dec): the name and the email; a tap opens the person's form as before.
         mobileCard={(account) => (

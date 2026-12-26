@@ -26,7 +26,7 @@ const sortedEntries = (map: Record<string, number>, label = humanize): [string, 
  * its numbers as tiles inside. The tiles of a card share its width equally (3, 4 or 5 to a row), so every card is
  * filled edge to edge, whatever its count, and all three cards line up on both sides.
  */
-const TILES_PER_ROW: Record<number, string> = { 3: "lg:grid-cols-3", 4: "lg:grid-cols-4", 5: "lg:grid-cols-5" };
+const TILES_PER_ROW: Record<number, string> = { 3: "lg:grid-cols-3", 4: "lg:grid-cols-2 xl:grid-cols-4", 5: "lg:grid-cols-3 xl:grid-cols-5" };
 
 function StatGroup({ title, index, count, children }: { title?: string; index: number; count: number; children: ReactNode }) {
   return (
@@ -45,7 +45,7 @@ function StatTile({ icon: Icon, label, value }: { icon: LucideIcon; label: strin
       </span>
       <div className="min-w-0">
         {/* On a phone the label wraps instead of being cut ("Approvals wa…"). */}
-        <p className={`wrap-break-word sm:truncate ${CAPS_LABEL}`}>{label}</p>
+        <p className={`wrap-break-word sm:max-lg:truncate ${CAPS_LABEL}`}>{label}</p>
         <p className="text-xl font-semibold tracking-tight tabular-nums">{value}</p>
       </div>
     </div>

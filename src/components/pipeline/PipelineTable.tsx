@@ -29,7 +29,7 @@ function Cell({ main, sub, subIsStrong = false }: { main: ReactNode; sub?: React
   return (
     <td className="px-4 py-3.5 align-middle">
       <p className="line-clamp-2 wrap-break-word text-sm font-medium">{main}</p>
-      <p className={`mt-0.5 truncate text-xs ${subIsStrong ? "font-medium text-black" : "text-neutral-500"}`}>{sub ?? " "}</p>
+      <p className={`mt-0.5 truncate text-xs lg:whitespace-normal lg:wrap-break-word ${subIsStrong ? "font-medium text-black" : "text-neutral-500"}`}>{sub ?? " "}</p>
     </td>
   );
 }
@@ -65,7 +65,7 @@ export function PipelineTable({ deals, ownerName }: { deals: Deal[]; ownerName: 
       <PhoneDealList deals={deals} />
     <div className={`animate-enter lift hidden lg:block ${TABLE_CARD} ${TABLE_LIMITS}`}>
       {/* Below a laptop the columns fit their text (table-auto), so nothing is cut with "…". */}
-      <table className="table-hover w-full min-w-[760px] table-fixed text-sm max-lg:table-auto">
+      <table className="table-hover w-full min-w-[760px] table-fixed text-sm max-lg:table-auto lg:max-xl:min-w-0 lg:max-xl:table-auto">
         <colgroup>
           {COLUMNS.map((column) => (
             <col key={column.label} style={{ width: column.width }} />
@@ -74,7 +74,7 @@ export function PipelineTable({ deals, ownerName }: { deals: Deal[]; ownerName: 
         <thead>
           <tr className={TABLE_HEAD_ROW}>
             {COLUMNS.map((column) => (
-              <th key={column.label} scope="col" className="px-4 py-3">
+              <th key={column.label} scope="col" className="px-4 py-3 lg:max-xl:wrap-normal">
                 {column.label}
               </th>
             ))}
@@ -95,7 +95,7 @@ export function PipelineTable({ deals, ownerName }: { deals: Deal[]; ownerName: 
                       <DealStarted dealId={deal.id} className="text-xs font-medium" />
                     </span>
                   }
-                  sub={deal.opted_out_at ? "Opted out" : <span className="inline-flex max-w-full items-center gap-1">{deal.buyer_name && <ConfirmedTick confirmed={deal.buyer_confirmed} />}<span className="truncate">{[deal.buyer_name, productsLine(deal.products)].filter(Boolean).join(" · ")}</span></span>}
+                  sub={deal.opted_out_at ? "Opted out" : <span className="inline-flex max-w-full items-center gap-1">{deal.buyer_name && <ConfirmedTick confirmed={deal.buyer_confirmed} />}<span className="truncate lg:whitespace-normal lg:wrap-break-word">{[deal.buyer_name, productsLine(deal.products)].filter(Boolean).join(" · ")}</span></span>}
                   subIsStrong={Boolean(deal.opted_out_at)}
                 />
                 <Cell main={stageLabel(deal.stage)} />

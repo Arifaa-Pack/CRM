@@ -78,7 +78,6 @@ function LineForm({ deal, line, products, onClose }: { deal: DealDetail; line?: 
             step="1"
             value={draft.unitsPerCarton}
             onChange={(event) => update({ unitsPerCarton: event.target.value })}
-            placeholder="e.g. 20 (the cartons are recounted and the plan confirmed)"
           />
         )}
       </div>

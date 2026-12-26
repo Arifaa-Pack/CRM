@@ -205,8 +205,9 @@ export function TodayDashboard() {
       </div>
 
       {/* grid-cols-1 (not the default auto column): on a phone a long line can't make the cards wider than the screen. */}
-      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-3">
-        <div className="lg:col-span-2 lg:h-96">
+      {/* Team (26 Dec, iPad Pro 1024 px): side by side only from a wide laptop; below that the table gets the full width. */}
+      <div className="grid grid-cols-1 gap-4 md:gap-5 xl:grid-cols-3">
+        <div className="lg:h-96 xl:col-span-2">
           <InboxPanel items={inbox} now={now} deals={deals} refusedReason={!loadedInbox ? inboxError?.message : undefined} />
         </div>
         <div className="lg:h-96">

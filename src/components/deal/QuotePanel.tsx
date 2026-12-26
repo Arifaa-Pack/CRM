@@ -50,7 +50,7 @@ function ApprovalActions({ approval, dealId, hasDelivery }: { approval: { id: st
       <input
         value={note}
         onChange={(event) => setNote(event.target.value)}
-        placeholder="Note (needed to ask for a correction or to reject)"
+        aria-label="Note"
         className="h-10 w-full rounded-full border border-neutral-200 bg-white px-4 text-sm transition-[border-color,box-shadow] outline-none hover:border-black focus:shadow-md placeholder:text-neutral-400 focus:border-black"
       />
       {!hasDelivery && <p className="text-sm font-medium">Select a delivery date to approve this quotation.</p>}
